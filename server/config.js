@@ -13,6 +13,8 @@ const config = {
   otpProvider: env.OTP_PROVIDER || 'console',
   otpDevEcho: env.OTP_DEV_ECHO === 'true',
   mnotifyKey: (env.MNOTIFY_API_KEY || '').trim().replace(/^['"]|['"]$/g, ''), // tolerate stray spaces or quotes from pasting
+  hubtelClientId: (env.HUBTEL_CLIENT_ID || '').trim(),
+  hubtelClientSecret: (env.HUBTEL_CLIENT_SECRET || '').trim(),
   smsSender: (env.SMS_SENDER_ID || 'SwiftGo').slice(0, 11), // sender names are at most 11 characters
   paymentsMode: ['demo', 'paystack', 'off'].includes(env.PAYMENTS_MODE) ? env.PAYMENTS_MODE : 'off',
   paystackSecret: env.PAYSTACK_SECRET_KEY || '',
@@ -31,7 +33,8 @@ config.problems = () => {
   if (config.paymentsMode === 'paystack' && !config.paystackSecret) p.push('PAYSTACK_SECRET_KEY is not set');
   if (config.isProduction && config.otpDevEcho) p.push('OTP_DEV_ECHO must be off in production');
   if (config.otpProvider === 'mnotify' && !config.mnotifyKey) p.push('MNOTIFY_API_KEY is not set');
-  if (!['console', 'mnotify'].includes(config.otpProvider)) p.push('OTP_PROVIDER must be mnotify or console');
+  if (config.otpProvider === 'hubtel' && (!config.hubtelClientId || !config.hubtelClientSecret)) p.push('HUBTEL_CLIENT_ID and HUBTEL_CLIENT_SECRET are not set');
+  if (!['console', 'mnotify', 'hubtel'].includes(config.otpProvider)) p.push('OTP_PROVIDER must be mnotify, hubtel or console');
   return p;
 };
 

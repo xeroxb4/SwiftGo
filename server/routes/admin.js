@@ -590,7 +590,14 @@ router.get(
     ]);
     res.json({
       payments: { mode: config.paymentsMode, live: config.paymentsMode === 'paystack' && /^sk_live_/.test(config.paystackSecret), keySet: !!config.paystackSecret },
-      sms: { provider: config.otpProvider, ready: config.otpProvider === 'mnotify' && !!config.mnotifyKey, keySet: !!config.mnotifyKey, sender: config.smsSender, balance: await otp.balance() },
+      sms: {
+        provider: config.otpProvider,
+        name: otp.providerName(),
+        ready: (config.otpProvider === 'mnotify' && !!config.mnotifyKey) || (config.otpProvider === 'hubtel' && !!config.hubtelClientId && !!config.hubtelClientSecret),
+        keySet: config.otpProvider === 'hubtel' ? !!(config.hubtelClientId && config.hubtelClientSecret) : !!config.mnotifyKey,
+        sender: config.smsSender,
+        balance: await otp.balance(),
+      },
       tickets: { validMinutes: config.ticketValidMinutes, signing: !!(config.ticketPrivateKey && config.ticketPublicKey) },
       limits: { minTopup: config.minTopup, maxTopup: config.maxTopup, maxWallet: config.maxWallet },
       problems: config.problems(),
@@ -744,9 +751,9 @@ router.post(
 router.post(
   '/sms/test',
   asyncRoute(async (req, res) => {
-    if (config.otpProvider !== 'mnotify') throw httpError(400, 'Text messages are not switched on. Set OTP_PROVIDER to mnotify and add MNOTIFY_API_KEY on Vercel and Render.');
-    const r = await otp.mnotifySend(req.user.phone, 'SwiftGo test: text messages are working. Passengers will get their sign-in codes like this.');
-    if (!r.ok) throw httpError(502, `mNotify did not send it: ${r.message}`);
+    if (!['mnotify', 'hubtel'].includes(config.otpProvider)) throw httpError(400, 'Text messages are not switched on. Set OTP_PROVIDER to mnotify or hubtel, with its keys, on Vercel and Render.');
+    const r = await otp.sendText(req.user.phone, 'SwiftGo test: text messages are working. Passengers will get their sign-in codes like this.');
+    if (!r.ok) throw httpError(502, `${otp.providerName()} did not send it: ${r.message}`);
     res.json({ ok: true, to: req.user.phone, message: r.message });
   })
 );

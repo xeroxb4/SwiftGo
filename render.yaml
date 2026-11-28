@@ -28,6 +28,10 @@ services:
         value: mnotify
       - key: MNOTIFY_API_KEY
         sync: false
+      - key: HUBTEL_CLIENT_ID
+        sync: false
+      - key: HUBTEL_CLIENT_SECRET
+        sync: false
       - key: SMS_SENDER_ID
         value: SwiftGo
       - key: PAYMENTS_MODE
