@@ -24,6 +24,7 @@ async function mnotifySend(phone, message) {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.status === 'success') return { ok: true, message: 'Sent' };
+    if (r.status === 401) return { ok: false, message: config.mnotifyKey.includes('*') ? 'mNotify refused the key: it looks like the masked copy (with *****) was pasted, not the real key' : `mNotify refused the key (401). Check MNOTIFY_API_KEY is the full key (${config.mnotifyKey.length} characters set)` };
     return { ok: false, message: j.message || `mNotify answered ${r.status}` };
   } catch (err) {
     return { ok: false, message: err.name === 'TimeoutError' ? 'mNotify did not answer in time' : err.message };

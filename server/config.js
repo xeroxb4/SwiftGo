@@ -12,7 +12,7 @@ const config = {
   ticketValidMinutes: Math.max(10, Number(env.TICKET_VALID_MINUTES) || 120),
   otpProvider: env.OTP_PROVIDER || 'console',
   otpDevEcho: env.OTP_DEV_ECHO === 'true',
-  mnotifyKey: env.MNOTIFY_API_KEY || '',
+  mnotifyKey: (env.MNOTIFY_API_KEY || '').trim().replace(/^['"]|['"]$/g, ''), // tolerate stray spaces or quotes from pasting
   smsSender: (env.SMS_SENDER_ID || 'SwiftGo').slice(0, 11), // sender names are at most 11 characters
   paymentsMode: ['demo', 'paystack', 'off'].includes(env.PAYMENTS_MODE) ? env.PAYMENTS_MODE : 'off',
   paystackSecret: env.PAYSTACK_SECRET_KEY || '',
