@@ -2,6 +2,7 @@
 const express = require('express');
 const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting } = require('../models');
 const passes = require('../lib/passes');
+const otp = require('../lib/otp');
 const wallet = require('../lib/wallet');
 const trips = require('../lib/trips');
 const config = require('../config');
@@ -589,7 +590,7 @@ router.get(
     ]);
     res.json({
       payments: { mode: config.paymentsMode, live: config.paymentsMode === 'paystack' && /^sk_live_/.test(config.paystackSecret), keySet: !!config.paystackSecret },
-      sms: { provider: config.otpProvider, ready: config.otpProvider !== 'console' },
+      sms: { provider: config.otpProvider, ready: config.otpProvider === 'mnotify' && !!config.mnotifyKey, keySet: !!config.mnotifyKey, sender: config.smsSender, balance: await otp.balance() },
       tickets: { validMinutes: config.ticketValidMinutes, signing: !!(config.ticketPrivateKey && config.ticketPublicKey) },
       limits: { minTopup: config.minTopup, maxTopup: config.maxTopup, maxWallet: config.maxWallet },
       problems: config.problems(),
@@ -735,6 +736,18 @@ router.post(
   asyncRoute(async (req, res) => {
     if (!isId(req.params.id)) throw httpError(404, 'Pass not found.');
     res.json(await passes.cancel(req.params.id, { by: req.user._id, note: String((req.body && req.body.note) || 'Cancelled by operator').slice(0, 120) }));
+  })
+);
+
+// ---------- Text messages ----------
+// Send a test text to the operator's own phone, to check the SMS provider works
+router.post(
+  '/sms/test',
+  asyncRoute(async (req, res) => {
+    if (config.otpProvider !== 'mnotify') throw httpError(400, 'Text messages are not switched on. Set OTP_PROVIDER to mnotify and add MNOTIFY_API_KEY on Vercel and Render.');
+    const r = await otp.mnotifySend(req.user.phone, 'SwiftGo test: text messages are working. Passengers will get their sign-in codes like this.');
+    if (!r.ok) throw httpError(502, `mNotify did not send it: ${r.message}`);
+    res.json({ ok: true, to: req.user.phone, message: r.message });
   })
 );
 

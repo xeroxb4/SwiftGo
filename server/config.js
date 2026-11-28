@@ -12,6 +12,8 @@ const config = {
   ticketValidMinutes: Math.max(10, Number(env.TICKET_VALID_MINUTES) || 120),
   otpProvider: env.OTP_PROVIDER || 'console',
   otpDevEcho: env.OTP_DEV_ECHO === 'true',
+  mnotifyKey: env.MNOTIFY_API_KEY || '',
+  smsSender: (env.SMS_SENDER_ID || 'SwiftGo').slice(0, 11), // sender names are at most 11 characters
   paymentsMode: ['demo', 'paystack', 'off'].includes(env.PAYMENTS_MODE) ? env.PAYMENTS_MODE : 'off',
   paystackSecret: env.PAYSTACK_SECRET_KEY || '',
   currency: 'GHS',
@@ -28,6 +30,8 @@ config.problems = () => {
   if (!config.ticketPrivateKey || !config.ticketPublicKey) p.push('TICKET_PRIVATE_KEY / TICKET_PUBLIC_KEY are not set');
   if (config.paymentsMode === 'paystack' && !config.paystackSecret) p.push('PAYSTACK_SECRET_KEY is not set');
   if (config.isProduction && config.otpDevEcho) p.push('OTP_DEV_ECHO must be off in production');
+  if (config.otpProvider === 'mnotify' && !config.mnotifyKey) p.push('MNOTIFY_API_KEY is not set');
+  if (!['console', 'mnotify'].includes(config.otpProvider)) p.push('OTP_PROVIDER must be mnotify or console');
   return p;
 };
 
