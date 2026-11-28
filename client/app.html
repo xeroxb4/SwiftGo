@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css">
+<link rel="stylesheet" href="/assets/sg.css?v=4">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -113,6 +113,13 @@ button.item:hover{border-color:var(--line2)}
 .passcard .pc span{background:rgba(0,0,0,.16);border-radius:12px;padding:.55rem .7rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
 .passcard .pc b{display:block;font-family:var(--display);font-size:1.35rem;letter-spacing:0;text-transform:none}
 .passpromo{border-style:dashed;border-color:rgba(22,199,132,.45)}
+.rchoices{display:grid;gap:.5rem}
+.rchoice{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;font:inherit;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:.85rem 1rem;cursor:pointer}
+.rchoice .ic{min-width:42px;height:42px;padding:0 .45rem;border-radius:12px;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:.75rem;flex:none}
+.rchoice .t{flex:1;min-width:0}.rchoice .t b{display:block;font-weight:600}.rchoice .t span{font-size:.84rem;color:var(--muted);display:flex;align-items:center;gap:.4rem}
+.rchoice .r{font-family:var(--display);font-weight:600}
+.rchoice[aria-pressed=true]{border-color:var(--go);background:linear-gradient(140deg,rgba(22,199,132,.12),transparent 70%),var(--s1)}
+.livedot{width:8px;height:8px;border-radius:50%;background:var(--go);display:inline-block;animation:lp 1.8s infinite}
 .opens{padding:1rem 1.1rem;border-radius:16px;background:rgba(61,123,255,.12);border:1px solid rgba(61,123,255,.35);display:grid;gap:.25rem}
 .opens b{font-family:var(--display);font-weight:600;font-size:1.05rem}
 .opens span{font-size:.88rem;color:var(--muted)}
@@ -206,7 +213,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js"></script>
+<script src="/assets/sg.js?v=4"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -311,41 +318,66 @@ button.item:hover{border-color:var(--line2)}
   }
   const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening';};
 
+  // ---------- Finding the route: passengers pick From and To, SwiftGo finds the route(s) ----------
+  const stopName=id=>{for(const r of S.routes){const s=r.stops.find(x=>x.id===id);if(s)return s.name;}return '';};
+  const hasFare=(r,a,b)=>r.fares.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a));
+  const fareOn=(r,a,b)=>{const f=r&&r.fares.find(([x,y])=>(x===a&&y===b)||(x===b&&y===a));return f?f[2]:null;};
+  const routesFor=(a,b)=>S.routes.filter(r=>r.stops.some(s=>s.id===a)&&r.stops.some(s=>s.id===b)&&hasFare(r,a,b)).sort((x,y)=>fareOn(x,a,b)-fareOn(y,a,b));
+  // Every stop, once, with the routes that serve it
+  function stopList(){const m=new Map();for(const r of S.routes)for(const s of r.stops){const e=m.get(s.id)||{...s,codes:[]};if(!e.codes.includes(r.code))e.codes.push(r.code);m.set(s.id,e);}return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name));}
+  async function chooseStop(which,st){
+    const all=stopList(),other=which==='from'?st.to:st.from;
+    // the second stop only offers places you can actually reach from the first
+    const list=other?all.filter(s=>s.id!==other&&routesFor(other,s.id).length):all;
+    if(!list.length){SG.toast('No routes are running yet.');return null;}
+    return SG.choose({title:which==='from'?'Where are you getting on?':'Where are you getting off?',search:'Search stops',value:st[which],
+      options:list.map(s=>({value:s.id,label:s.name,sub:[s.area,(other?routesFor(other,s.id).map(r=>r.code):s.codes).join(', ')].filter(Boolean).join(' · ')}))});
+  }
+  // Buses on a route heading towards stop `a` and on to `b`
+  async function nearBuses(routeId,a,b){
+    if(!navigator.onLine)return[];
+    const j=await SG.api('GET',`/routes/${routeId}/live`);
+    return j.buses.map(x=>{const i=x.stops.indexOf(a),k=x.stops.indexOf(b);return{...x,away:i-x.at,ok:i>=0&&k>i&&x.at<=i};}).filter(x=>x.ok).sort((p,q)=>p.away-q.away);
+  }
+  // The route cards shown once both stops are chosen. Calls onPick(routeId).
+  function routeChoices(box,st,onPick,{pass}={}){
+    if(!st.from||!st.to){box.innerHTML='';return;}
+    const list=routesFor(st.from,st.to);
+    if(!list.length){box.innerHTML='<p class="empty">No SwiftGo route goes between these two stops yet.</p>';return;}
+    if(!list.some(r=>r.id===st.route)){st.route=list[0].id;onPick(st.route,true);}
+    box.innerHTML=`<span class="lbl">${list.length>1?list.length+' routes go there · choose one':'Your route'}</span><div class="rchoices">${list.map(r=>{const deps=(r.departures||[]).length;return `<button type="button" class="rchoice" data-r="${r.id}" aria-pressed="${r.id===st.route}"><span class="ic" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span><span class="t"><b>${esc(r.name)}</b><span data-live="${r.id}">${pass?(deps?deps+' timetabled buses':'No timetable yet, so no passes'):esc(r.schedule||'')}</span></span><span class="r num">${money(fareOn(r,st.from,st.to))}</span></button>`;}).join('')}</div>`;
+    box.querySelectorAll('[data-r]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.r!==st.route){st.route=b.dataset.r;onPick(st.route,false);}}));
+    if(!pass)list.forEach(r=>nearBuses(r.id,st.from,st.to).then(bs=>{const el=box.querySelector(`[data-live="${r.id}"]`);if(el&&bs.length){const n=bs[0];el.innerHTML=`<span class="livedot"></span>${esc(n.bus)} ${n.away<=0?'is at your stop':`is ${n.away} stop${n.away>1?'s':''} away`}`;}}).catch(()=>{}));
+  }
+
   // ---------- Buy ----------
   function buy(v){
     if(view.mode==='pass')return passBuy(v);
-    const st={route:view.route||(S.routes.length===1?S.routes[0].id:null),from:null,to:null};
+    const st={route:view.route||null,from:null,to:null};
     v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Buy a ticket</h1>${modeSeg('single')}
-      <div class="field"><span class="lbl">Route</span><button class="picker" id="pRoute"></button></div>
       <div class="journey"><span class="line"></span>
         <button class="stopbtn" id="pFrom"><i></i><span class="t"><small>Getting on at</small><b class="ph">Choose stop</b></span></button>
         <button class="stopbtn to" id="pTo"><i></i><span class="t"><small>Getting off at</small><b class="ph">Choose stop</b></span></button>
       </div>
+      <div class="field" id="routeBox"></div>
       <div class="summary" id="sum" hidden></div>
       <p class="err" id="eBuy" role="alert"></p>
       <button class="btn primary block" id="bPay" disabled>Choose your stops</button>`;
     v.querySelector('#bk').addEventListener('click',()=>go('home'));
     bindModes(v,st);
-    const rp=SG.picker(v.querySelector('#pRoute'),{title:'Choose your route',placeholder:'Choose route',options:S.routes.map(r=>({value:r.id,label:`${r.code} · ${r.name}`,sub:r.schedule})),onChange:val=>{st.route=val;st.from=st.to=null;paint();}});
-    if(st.route)rp.set(st.route);
-    const fareOf=()=>{const r=routeById(st.route);if(!r||!st.from||!st.to)return null;const f=r.fares.find(([a,b])=>(a===st.from&&b===st.to)||(a===st.to&&b===st.from));return f?f[2]:null;};
-    const pickStop=async(which)=>{
-      const r=routeById(st.route);if(!r){SG.toast('Choose a route first.');return;}
-      const other=which==='from'?st.to:st.from;
-      const val=await SG.choose({title:which==='from'?'Where are you getting on?':'Where are you getting off?',value:st[which],options:r.stops.map((s,i)=>({value:s.id,label:s.name,sub:s.area||`Stop ${i+1}`,disabled:s.id===other}))});
-      if(val){st[which]=val;paint();}
-    };
-    v.querySelector('#pFrom').addEventListener('click',()=>pickStop('from'));
-    v.querySelector('#pTo').addEventListener('click',()=>pickStop('to'));
+    const pick=async which=>{const val=await chooseStop(which,st);if(val){st[which]=val;if(which==='from'&&st.to&&!routesFor(st.from,st.to).length)st.to=null;paint();}};
+    v.querySelector('#pFrom').addEventListener('click',()=>pick('from'));
+    v.querySelector('#pTo').addEventListener('click',()=>pick('to'));
+    const fareOf=()=>fareOn(routeById(st.route),st.from,st.to);
     function paint(){
-      const r=routeById(st.route);const name=id=>((r&&r.stops.find(s=>s.id===id))||{}).name;
-      [['pFrom',st.from],['pTo',st.to]].forEach(([id,val])=>{const b=v.querySelector('#'+id+' b');b.textContent=val?name(val):'Choose stop';b.classList.toggle('ph',!val);});
-      const fare=fareOf(),btn=v.querySelector('#bPay'),sum=v.querySelector('#sum');
+      [['pFrom',st.from],['pTo',st.to]].forEach(([id,val])=>{const b=v.querySelector('#'+id+' b');b.textContent=val?stopName(val):'Choose stop';b.classList.toggle('ph',!val);});
+      routeChoices(v.querySelector('#routeBox'),st,(id,auto)=>{if(!auto)paint();});
+      const r=routeById(st.route),fare=st.from&&st.to?fareOf():null,btn=v.querySelector('#bPay'),sum=v.querySelector('#sum');
       v.querySelector('#eBuy').textContent='';
-      if(st.from&&st.to&&fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='No fare between these stops';return;}
+      if(st.from&&st.to&&fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='No route between these stops';return;}
       if(fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='Choose your stops';return;}
       const short=S.user.balance<fare;
-      sum.hidden=false;sum.innerHTML=`<div class="row"><span>Route</span><b>${esc(r.code)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Fare</span><b class="num">${money(fare)}</b></div>`;
+      sum.hidden=false;sum.innerHTML=`<div class="row"><span>Route</span><b>${esc(r.code)} · ${esc(r.name)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Fare</span><b class="num">${money(fare)}</b></div>`;
       btn.disabled=false;btn.textContent=short?`Top up to buy (${money(fare-S.user.balance)} more)`:`Pay ${money(fare)}`;btn.dataset.short=short?'1':'';
     }
     paint();
@@ -370,14 +402,14 @@ button.item:hover{border-color:var(--line2)}
   const addMin=(t,m)=>{const x=(+t.slice(0,2))*60+(+t.slice(3))+m;return String(Math.floor(x/60)%24).padStart(2,'0')+':'+String(x%60).padStart(2,'0');};
   const ymd=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
   function passBuy(v){
-    const st={route:view.route||(S.routes.length===1?S.routes[0].id:null),from:null,to:null,out:null,back:null,home:false,dates:[]};
+    const st={route:view.route||null,from:null,to:null,out:null,back:null,home:false,dates:[]};
     v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Buy a pass</h1>${modeSeg('pass')}
       <p class="sub">Book your seat on the same bus for the days you choose. Pay once; each day your ticket opens 15 minutes before the bus reaches your stop. Days you don't ride go back to your wallet.</p>
-      <div class="field"><span class="lbl">Route</span><button class="picker" id="pRoute"></button></div>
       <div class="journey"><span class="line"></span>
         <button class="stopbtn" id="pFrom"><i></i><span class="t"><small>Getting on at</small><b class="ph">Choose stop</b></span></button>
         <button class="stopbtn to" id="pTo"><i></i><span class="t"><small>Getting off at</small><b class="ph">Choose stop</b></span></button>
       </div>
+      <div class="field" id="routeBox"></div>
       <div class="field"><span class="lbl">Your bus</span><button class="picker" id="pOut"></button></div>
       <label class="tgl"><input type="checkbox" id="pHome"><span></span>Book the trip home too</label>
       <div class="field" id="homeF" hidden><span class="lbl">Bus home</span><button class="picker" id="pBack"></button></div>
@@ -393,15 +425,11 @@ button.item:hover{border-color:var(--line2)}
     const order=(r,dir)=>{const a=(r.allStops||r.stops.map(s=>s.id)).slice();return dir==='down'?a.reverse():a;};
     const deps=(r,a,b)=>r.departures.filter(d=>{const o=order(r,d.direction);const i=o.indexOf(a),j=o.indexOf(b);return i>=0&&j>i;}).map(d=>{const i=order(r,d.direction).indexOf(a);return{...d,at:addMin(d.time,i*(r.minutesPerStop||5)),start:(r.stops.find(s=>s.id===order(r,d.direction)[0])||{}).name||''};});
     const depOpts=(list,stop)=>list.map(d=>({value:d.id,label:`About ${d.at} at ${stop}`,sub:`Leaves ${d.start} ${d.time} · ${daysText(d.days)}`}));
-    const name=id=>((R()&&R().stops.find(s=>s.id===id))||{}).name||'';
-    const rp=SG.picker(v.querySelector('#pRoute'),{title:'Choose your route',placeholder:'Choose route',options:S.routes.map(r=>({value:r.id,label:`${r.code} · ${r.name}`,sub:r.departures&&r.departures.length?`${r.departures.length} timetabled buses`:'No timetable yet'})),onChange:x=>{st.route=x;st.from=st.to=st.out=st.back=null;st.dates=[];paint();}});
-    if(st.route)rp.set(st.route);
+    const name=stopName;
     const op=SG.picker(v.querySelector('#pOut'),{title:'Which bus?',placeholder:'Choose your stops first',options:[],onChange:x=>{st.out=x;st.dates=st.dates.filter(ok);paint();}});
     const bp=SG.picker(v.querySelector('#pBack'),{title:'Which bus home?',placeholder:'Choose your bus home',options:[],onChange:x=>{st.back=x;st.dates=st.dates.filter(ok);paint();}});
     v.querySelector('#pHome').addEventListener('change',e=>{st.home=e.target.checked;if(!st.home)st.back=null;paint();});
-    const pickStop=async which=>{const r=R();if(!r){SG.toast('Choose a route first.');return;}const other=which==='from'?st.to:st.from;
-      const val=await SG.choose({title:which==='from'?'Where do you get on?':'Where do you get off?',value:st[which],options:r.stops.map((s,i)=>({value:s.id,label:s.name,sub:s.area||`Stop ${i+1}`,disabled:s.id===other}))});
-      if(val){st[which]=val;st.out=st.back=null;paint();}};
+    const pickStop=async which=>{const val=await chooseStop(which,st);if(val){st[which]=val;if(which==='from'&&st.to&&!routesFor(st.from,st.to).length)st.to=null;st.out=st.back=null;st.dates=[];paint();}};
     v.querySelector('#pFrom').addEventListener('click',()=>pickStop('from'));
     v.querySelector('#pTo').addEventListener('click',()=>pickStop('to'));
     // A day is possible if every chosen bus runs that day and hasn't passed the stop yet
@@ -412,8 +440,9 @@ button.item:hover{border-color:var(--line2)}
     const PRE=[['This week',()=>{const d=new Date().getUTCDay();return next14.filter((x,i)=>i<=(d===0?0:6-d)&&ok(x));}],['Next week',()=>{const d=new Date().getUTCDay(),start=d===0?1:8-d;return next14.filter((x,i)=>i>=start&&i<start+7&&ok(x));}],['Next 7 days',()=>next14.slice(0,7).filter(ok)],['Today',()=>[ymd(0)].filter(ok)],['Tomorrow',()=>[ymd(1)].filter(ok)]];
     let qT=null,quote=null,key=SG.key();
     function paint(){
-      const r=R();
       [['pFrom',st.from],['pTo',st.to]].forEach(([id,val])=>{const b=v.querySelector('#'+id+' b');b.textContent=val?name(val):'Choose stop';b.classList.toggle('ph',!val);});
+      routeChoices(v.querySelector('#routeBox'),st,(id,auto)=>{st.out=st.back=null;st.dates=[];if(!auto)paint();},{pass:true});
+      const r=st.from&&st.to&&routesFor(st.from,st.to).length?R():null;
       const outs=r&&st.from&&st.to?deps(r,st.from,st.to):[],backs=r&&st.from&&st.to?deps(r,st.to,st.from):[];
       op.setOptions(depOpts(outs,name(st.from)));op.set(st.out);
       v.querySelector('#pOut').textContent=st.out?(depOpts(outs,name(st.from)).find(o=>o.value===st.out)||{}).label||'':(r&&st.from&&st.to?(outs.length?'Choose your bus':'No timetabled bus between these stops yet'):'Choose your stops first');

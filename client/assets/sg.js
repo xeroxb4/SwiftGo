@@ -78,7 +78,8 @@
   };
 
   // Bottom sheet chooser (replaces system dropdowns). Resolves with the chosen value, or null.
-  SG.choose = ({ title, options, value }) =>
+  // Pass search: true to add a filter box (for long lists such as every stop on every route).
+  SG.choose = ({ title, options, value, search }) =>
     new Promise((resolve) => {
       const back = document.createElement('div');
       back.className = 'sheet-back';
@@ -87,7 +88,7 @@
       sheet.setAttribute('role', 'dialog');
       sheet.setAttribute('aria-modal', 'true');
       sheet.setAttribute('aria-label', title);
-      sheet.innerHTML = `<div class="grab"></div><h3>${esc(title)}</h3><div class="opts" role="listbox">${options
+      sheet.innerHTML = `<div class="grab"></div><h3>${esc(title)}</h3>${search ? `<div class="sheet-search"><input class="input" type="search" placeholder="${esc(typeof search === 'string' ? search : 'Search')}" aria-label="Search" autocomplete="off"></div>` : ''}<div class="opts" role="listbox">${options
         .map(
           (o, i) => `<button type="button" class="opt" role="option" data-i="${i}" aria-selected="${o.value === value}" ${o.disabled ? 'disabled' : ''}>
           ${o.icon || ''}<span class="t"><b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</span>${o.value === value ? '<svg class="tick" width="20" height="20" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' : ''}</button>`
@@ -120,7 +121,23 @@
       });
       addEventListener('keydown', onKey);
       document.body.append(back, sheet);
-      (sheet.querySelector('.opt[aria-selected=true]') || sheet.querySelector('.opt:not([disabled])') || sheet).focus();
+      const box = sheet.querySelector('.sheet-search input');
+      if (box) {
+        const words = options.map((o) => `${o.label} ${o.sub || ''}`.toLowerCase());
+        box.addEventListener('input', () => {
+          const q = box.value.trim().toLowerCase();
+          sheet.querySelectorAll('.opt').forEach((b) => (b.hidden = !!q && !words[+b.dataset.i].includes(q)));
+        });
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const first = sheet.querySelector('.opt:not([hidden]):not([disabled])');
+            if (first) first.click();
+          }
+        });
+        // on phones the keyboard would cover the list; only focus the box on larger screens
+        if (matchMedia('(min-width: 700px)').matches) box.focus();
+        else (sheet.querySelector('.opt[aria-selected=true]') || sheet).focus();
+      } else (sheet.querySelector('.opt[aria-selected=true]') || sheet.querySelector('.opt:not([disabled])') || sheet).focus();
     });
 
   // Bottom sheet with one text box (replaces the browser's prompt box). Resolves with the text, or null.

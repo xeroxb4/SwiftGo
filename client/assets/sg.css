@@ -94,6 +94,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .sheet .grab{width:42px;height:5px;border-radius:99px;background:var(--line2);margin:.7rem auto .2rem}
 .sheet h3{font-size:1.15rem;padding:.6rem 1.25rem .8rem}
 .sheet .opts{overflow:auto;padding:0 .6rem .8rem}
+.sheet .sheet-search{padding:0 1.25rem .7rem}
+.sheet .sheet-search .input{min-height:46px}
+.sheet .opt[hidden]{display:none}
 .sheet .opt{display:flex;align-items:center;gap:.9rem;width:100%;text-align:left;font:inherit;color:var(--text);background:none;border:0;border-radius:12px;min-height:56px;padding:.65rem .75rem;cursor:pointer}
 .sheet .opt:hover,.sheet .opt:focus-visible{background:var(--s2)}
 .sheet .opt[aria-selected=true]{background:rgba(61,123,255,.12)}

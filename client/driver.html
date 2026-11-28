@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css">
+<link rel="stylesheet" href="/assets/sg.css?v=4">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js"></script>
+<script src="/assets/sg.js?v=4"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -188,32 +188,39 @@ body{min-height:100dvh}
   }
 
   function homeView(m){
-    const v=busOf(vehicle),r=v&&routeOf(v.route),s=stats();
+    const v=busOf(vehicle),anyRoute=!!v&&!v.route,rid=v?(v.route||store.get('route',null)):null,r=rid&&routeOf(rid),s=stats();
     const first=r?r.stops[0]:null,last=r?r.stops[r.stops.length-1]:null;
     m.innerHTML=`
-      <div class="card2 bus"><div><span class="lbl2">Your bus</span><b>${v?esc((v.label||v.plate)):'Choose your bus'}</b><small>${v?esc(v.plate)+(r?' · '+esc(r.code+' '+r.name):' · no route set'):'Pick the bus you are driving today'}</small></div><button class="btn ghost sm" id="bBus">${v?'Change':'Choose'}</button></div>
+      <div class="card2 bus"><div><span class="lbl2">Your bus</span><b>${v?esc((v.label||v.plate)):'Choose your bus'}</b><small>${v?esc(v.plate)+(anyRoute?' · runs any route':r?' · '+esc(r.code+' '+r.name):''):'Pick the bus you are driving today'}</small></div><button class="btn ghost sm" id="bBus">${v?'Change':'Choose'}</button></div>
+      ${anyRoute?`<div class="card2 bus"><div><span class="lbl2">Route today</span><b>${r?esc(r.code+' · '+r.name):'Choose your route'}</b><small>${r?esc(r.stops.length+' stops'+(r.schedule?' · '+r.schedule:'')):'This bus can run any route'}</small></div><button class="btn ${r?'ghost':'blue'} sm" id="bRoute">${r?'Change':'Choose'}</button></div>`:''}
       <div><h1 style="font-size:1.6rem;letter-spacing:-.03em">Start a trip</h1><p class="muted" style="margin-top:.3rem">Choose the way you are driving. SwiftGo will tell you who gets off at each stop.</p></div>
       ${r&&r.stops.length>1?`<div class="dirs">
         <button class="dir" data-dir="up"><span class="ar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>${esc(first.name)} → ${esc(last.name)}</b><small>${r.stops.length} stops · ${esc(r.code)}</small></span></button>
         <button class="dir" data-dir="down"><span class="ar" style="background:rgba(22,199,132,.14);color:var(--go-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>${esc(last.name)} → ${esc(first.name)}</b><small>${r.stops.length} stops · ${esc(r.code)}</small></span></button>
-      </div>`:`<p class="card2 muted">${v?'This bus has no route yet. Ask your operator to set one in Fleet.':'Choose your bus first.'}</p>`}
+      </div>`:`<p class="card2 muted">${!v?'Choose your bus first.':anyRoute?'Choose the route you are driving today.':'This route has no stops yet. Ask your operator.'}</p>`}
       <div class="stats"><div class="stat"><small>Boarded</small><b class="num">${s.ok}</b></div><div class="stat"><small>Rejected</small><b class="num">${s.bad}</b></div><div class="stat"><small>Trips</small><b class="num">${s.trips||0}</b></div></div>
       <button class="btn ghost block" id="bQuick">Scan without a trip</button>`;
     m.querySelector('#bBus').addEventListener('click',chooseBus);
+    const br=m.querySelector('#bRoute');if(br)br.addEventListener('click',chooseRoute);
     m.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>startTrip(b.dataset.dir,b)));
     m.querySelector('#bQuick').addEventListener('click',openCam);
   }
 
   async function chooseBus(){
     if(trip&&trip.status==='active'){SG.toast('End your trip before changing bus.','bad');return;}
-    const val=await SG.choose({title:'Which bus are you driving?',value:vehicle,options:boot.vehicles.map(v=>{const r=routeOf(v.route);return{value:v.id,label:(v.label||v.plate)+' · '+v.plate,sub:r?`${r.code} · ${r.name}`:'No route set'};})});
-    if(val){vehicle=val;store.set('vehicle',val);render();}
+    const val=await SG.choose({title:'Which bus are you driving?',value:vehicle,options:boot.vehicles.map(v=>{const r=routeOf(v.route);return{value:v.id,label:(v.label||v.plate)+' · '+v.plate,sub:r?`${r.code} · ${r.name}`:'Any route · choose it each trip'};})});
+    if(val){if(val!==vehicle)store.set('route',null);vehicle=val;store.set('vehicle',val);render();}
   }
 
+  async function chooseRoute(){
+    const cur=store.get('route',null);
+    const val=await SG.choose({title:'Which route are you driving today?',value:cur,options:boot.routes.map(r=>({value:r.id,label:`${r.code} · ${r.name}`,sub:`${r.stops[0]?r.stops[0].name:''} – ${r.stops.length?r.stops[r.stops.length-1].name:''} · ${r.stops.length} stops`}))});
+    if(val){store.set('route',val);render();}
+  }
   async function startTrip(direction,btn){
     if(!navigator.onLine){SG.toast('You need signal to start a trip. Scanning still works offline once it has started.','bad');return;}
     SG.busy(btn,true,'Starting');
-    try{const j=await api('POST','/driver/trips',{vehicle,direction,clientId:SG.key()});trip=j.trip;saveTrip();bump('trips');render();SG.toast('Trip started. Scan passengers as they board.','ok');}
+    try{const j=await api('POST','/driver/trips',{vehicle,route:(busOf(vehicle)||{}).route?undefined:store.get('route',null),direction,clientId:SG.key()});trip=j.trip;saveTrip();bump('trips');render();SG.toast('Trip started. Scan passengers as they board.','ok');}
     catch(e){SG.toast(e.message,'bad');SG.busy(btn,false);}
   }
 

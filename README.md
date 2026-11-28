@@ -42,9 +42,16 @@ Each ticket is a signed token in a QR code. Driver phones check the signature wi
 are verified on the bus even with no network. Scans are queued on the phone and sent when it is back online;
 the server makes sure each ticket boards only once.
 
+## Finding a route
+
+Passengers choose where they get on and where they get off, from every stop on every route (with search).
+SwiftGo finds the route or routes that connect them, cheapest first, and shows how far away the next bus is.
+Stops shared by several routes (e.g. Tema Station) are added once and put on each route.
+
 ## Trips: boarding and drop-offs
 
 1. The driver opens `/driver`, picks the bus and starts a trip in one direction (needs signal once).
+   A bus set to **Any route** in Fleet asks the driver which route they are driving today.
 2. Passengers show their QR ticket. The driver sees **BOARD**, the passenger's first name and **Drop at <stop>**.
    Tickets for the other direction, another route, or a stop the bus has already passed are refused.
 3. The trip screen shows the next stop and who is getting off there. Tapping **Arrived** brings up a full-screen

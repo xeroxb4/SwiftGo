@@ -124,10 +124,16 @@ const srv = app.listen(0, async () => {
     ok('offline trip syncs in order', j.results.length === 4 && j.results[0].result === 'ok', j);
     [s, j] = await call('GET', `/api/admin/trips/${TRIP2.id}`, null, OP); ok('offline trip recorded', j.trip.status === 'ended' && j.trip.at === 3 && j.trip.manifest.length === 1 && !!j.trip.manifest[0].alightedAt, j.trip);
     [s, j] = await call('GET', '/api/admin/trips?status=ended', null, OP); ok('finished trips listed', j.items.length === 2);
+    // a spare bus set to "Any route": the driver chooses the route for each trip
+    [s, j] = await call('POST', '/api/admin/vehicles', { plate: 'GT 0001-26', label: 'Spare' }, OP); const VS = j._id;
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: VS, direction: 'up', clientId: key() }, DR); ok('any-route bus needs a route', s === 400, j);
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: VS, route: R2, direction: 'down', clientId: key() }, DR); ok('any-route bus runs the chosen route', s === 201 && j.trip.route.code === 'R2' && j.trip.stops[0].name === 'Delta', j);
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: V, route: R2, direction: 'up', clientId: key() }, DR); ok('a bus with a set route ignores another route', s === 201 && j.trip.route.code === 'R1', j);
+    await call('POST', `/api/driver/trips/${j.trip.id}/end`, {}, DR);
     for (const p of ['/reports?days=7', '/system', '/vehicles', '/staff', '/stops', `/tickets/${TA.id}`, `/passengers/${(await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id}`, '/transactions?type=fare&from=2020-01-01', '/validations?result=rejected', '/tickets?q=' + TA.code]) {
       [s, j] = await call('GET', '/api/admin' + p, null, OP); ok('operator view ' + p.split('?')[0].split('/').slice(0, 2).join('/'), s === 200, j);
     }
-    [, j] = await call('GET', '/api/admin/reports?days=7', null, OP); ok('report counts trips and rejections', j.totals.trips === 2 && j.totals.rejected >= 2, j.totals);
+    [, j] = await call('GET', '/api/admin/reports?days=7', null, OP); ok('report counts trips and rejections', j.totals.trips === 4 && j.totals.rejected >= 2, j.totals);
     [, j] = await call('GET', '/api/admin/tickets?q=' + TA.code, null, OP); ok('ticket search by code', j.items.length === 1 && j.items[0].code === TA.code);
 
     // ---- Timetable and passes ----
