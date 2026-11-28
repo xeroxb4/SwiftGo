@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SwiftGo</title>
+<meta name="theme-color" content="#070B14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/sg.css">
+<style>
+/* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
+body{min-height:100dvh}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + .9rem) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 96px) max(18px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:48px;margin-bottom:1rem}
+.top .bal{font-family:var(--display);font-weight:600;font-size:.95rem;padding:.45rem .8rem;border-radius:99px;background:var(--s2);border:1px solid var(--line);cursor:pointer;color:var(--text)}
+.view{display:grid;gap:1.1rem;align-content:start;animation:fade .3s ease}
+.h1{font-size:1.7rem;letter-spacing:-.03em}
+.sub{color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:.4rem;background:none;border:0;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;padding:.4rem 0;justify-self:start}
+/* Sign in */
+.auth{flex:1;display:grid;align-content:center;gap:1.4rem;padding-block:2rem}
+.auth .hero-ic{width:76px;height:76px;margin-bottom:.4rem}
+.auth h1{font-size:2.1rem;letter-spacing:-.04em}
+.phone-row{display:flex;gap:.6rem}
+.cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
+.devcode{font-size:.9rem;padding:.7rem .9rem;border-radius:12px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.3);color:#FFC768}
+/* Wallet card */
+.wcard{position:relative;overflow:hidden;border-radius:24px;padding:1.4rem 1.4rem 1.2rem;background:var(--grad);color:#fff;box-shadow:0 26px 50px -24px rgba(61,123,255,.75)}
+.wcard::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,.12)}
+.wcard small{font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.wcard .amt{font-family:var(--display);font-size:2.6rem;font-weight:700;letter-spacing:-.04em;margin:.2rem 0 1rem}
+.wcard .row{display:flex;gap:.6rem;position:relative;z-index:1}
+.wcard .btn{background:rgba(255,255,255,.2);backdrop-filter:blur(6px);min-height:46px;flex:1}
+.wcard .btn.solid{background:#fff;color:#0A1A33}
+.demo-note{font-size:.82rem;color:#FFC768;display:flex;gap:.45rem;align-items:center}
+/* Sections and lists */
+.sec-t{display:flex;justify-content:space-between;align-items:baseline;margin-top:.6rem}
+.sec-t h2{font-size:1.1rem}
+.sec-t button{background:none;border:0;color:var(--swift-2);font:inherit;font-weight:600;cursor:pointer}
+.list{display:grid;gap:.6rem}
+.item{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line);text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
+button.item:hover{border-color:var(--line2)}
+.item .ic{min-width:42px;height:42px;padding:0 .45rem;border-radius:12px;display:grid;place-items:center;flex:none;font-family:var(--display);font-weight:700;font-size:.75rem;letter-spacing:-.01em}
+.item .t{flex:1;min-width:0}
+.item .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .t span{font-size:.85rem;color:var(--muted)}
+.item .r{text-align:right;font-family:var(--display);font-weight:600;white-space:nowrap}
+.item .r small{display:block;font-family:var(--ui);font-weight:500;font-size:.78rem;color:var(--muted)}
+.plus{color:var(--go-2)}
+.empty{padding:1.6rem;border-radius:16px;border:1px dashed var(--line2);color:var(--muted);text-align:center;font-size:.95rem}
+/* Buy */
+.journey{display:grid;gap:.7rem;position:relative}
+.journey .line{position:absolute;left:22px;top:60px;bottom:60px;width:2px;background:linear-gradient(var(--swift),var(--go));border-radius:2px}
+.stopbtn{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line);font:inherit;color:var(--text);cursor:pointer;text-align:left;min-height:64px;position:relative}
+.stopbtn i{width:14px;height:14px;border-radius:50%;border:3px solid var(--swift);background:var(--ink);flex:none;margin-left:2px}
+.stopbtn.to i{border-color:var(--go)}
+.stopbtn .t{flex:1}
+.stopbtn .t small{display:block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stopbtn .t b{font-weight:600}
+.stopbtn .t b.ph{color:var(--dim);font-weight:500}
+.summary{border-radius:18px;padding:1.1rem 1.2rem;background:var(--s1);border:1px solid var(--line);display:grid;gap:.5rem}
+.summary .row{display:flex;justify-content:space-between;color:var(--muted)}
+.summary .row b{color:var(--text);font-family:var(--display)}
+.summary .total b{font-size:1.5rem}
+/* Ticket */
+.ticket{border-radius:26px;background:#fff;color:#0A0F1C;overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.8)}
+.ticket .tk-head{padding:1.1rem 1.3rem;display:flex;justify-content:space-between;align-items:center;color:#fff}
+.ticket .tk-head b{font-family:var(--display);font-size:1.05rem}
+.ticket .tk-body{padding:1.3rem;display:grid;gap:1rem;justify-items:center;text-align:center}
+.ticket .qr{width:min(78%,300px);aspect-ratio:1}
+.ticket .qr svg{width:100%;height:100%;display:block}
+.ticket .stops{display:flex;align-items:center;gap:.7rem;font-weight:700;font-size:1.05rem;justify-content:center;flex-wrap:wrap}
+.ticket .stops span{color:#16A06A}
+.ticket .code{font-family:var(--display);letter-spacing:.18em;font-size:1.15rem;font-weight:700}
+.ticket .meta{display:flex;justify-content:space-between;width:100%;border-top:2px dashed #E2E6EE;padding-top:1rem;font-size:.88rem;color:#5E6880}
+.ticket .meta b{display:block;color:#0A0F1C;font-size:1rem}
+.ticket.dead .qr{opacity:.15}
+.ticket .stamp{font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:.1em;padding:.4rem 1rem;border:3px solid;border-radius:10px;rotate:-6deg}
+.bright{font-size:.85rem;color:var(--muted);text-align:center}
+/* Top up */
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+.chip{font:inherit;font-family:var(--display);font-weight:600;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:14px;min-height:56px;cursor:pointer;transition:all .2s}
+.chip[aria-pressed=true]{background:rgba(61,123,255,.16);border-color:var(--swift);color:#fff}
+.nets{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.net{font:inherit;font-size:.85rem;font-weight:600;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:.8rem .5rem;cursor:pointer;display:grid;gap:.45rem;justify-items:center;min-height:84px}
+.net i{width:28px;height:28px;border-radius:50%;display:block}
+.net[aria-pressed=true]{border-color:var(--go);background:rgba(22,199,132,.1)}
+.pending{display:grid;justify-items:center;gap:1rem;text-align:center;padding:2rem 1rem}
+.pending .ring{width:72px;height:72px;border-radius:50%;border:4px solid var(--s3);border-top-color:var(--go);animation:spin 1s linear infinite}
+.done-ic{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:rgba(22,199,132,.14);color:var(--go)}
+/* Tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(10,15,28,.86);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tabs button{background:none;border:0;font:inherit;font-size:.72rem;font-weight:600;color:var(--dim);display:grid;justify-items:center;gap:.25rem;padding:.65rem 0 .7rem;cursor:pointer}
+.tabs button svg{width:24px;height:24px}
+.tabs button[aria-current=page]{color:var(--text)}
+.tabs button[aria-current=page] svg{color:var(--go)}
+.offline{position:sticky;top:0;z-index:40;margin:-.2rem 0 .6rem;font-size:.85rem;padding:.55rem .8rem;border-radius:12px;background:rgba(245,165,36,.12);color:#FFC768;border:1px solid rgba(245,165,36,.3)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="offline" id="offline" hidden>You're offline. Your tickets still work.</div>
+
+  <!-- Sign in -->
+  <section class="auth" id="vAuth" hidden>
+    <div><div class="hero-ic" id="authMark"></div><h1>Ride without cash.</h1><p class="sub" style="margin-top:.6rem">Sign in with your phone number. We'll text you a 6-digit code.</p></div>
+    <form id="fPhone" class="view" novalidate>
+      <div class="field"><label for="phone">Phone number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="phone" inputmode="tel" autocomplete="tel" placeholder="24 123 4567" required></div></div>
+      <p class="err" id="ePhone" role="alert"></p>
+      <button class="btn primary block" id="bPhone">Continue</button>
+    </form>
+    <form id="fCode" class="view" novalidate hidden>
+      <div class="field"><label for="code">Code sent to <span id="sentTo"></span></label><input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div>
+      <p class="devcode" id="devcode" hidden></p>
+      <p class="err" id="eCode" role="alert"></p>
+      <button class="btn primary block" id="bCode">Verify and continue</button>
+      <button type="button" class="btn ghost block" id="bChange">Use a different number</button>
+    </form>
+    <form id="fName" class="view" novalidate hidden>
+      <div class="field"><label for="name">What should we call you?</label><input class="input" id="name" autocomplete="name" maxlength="80" placeholder="Your name"></div>
+      <p class="err" id="eName" role="alert"></p>
+      <button class="btn primary block" id="bName">Get started</button>
+    </form>
+  </section>
+
+  <!-- Signed in -->
+  <div id="shell" hidden>
+    <div class="top"><span id="topMark"></span><button class="bal num" id="topBal" aria-label="Wallet balance"></button></div>
+    <main id="main"></main>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs" hidden aria-label="Main">
+  <div class="in">
+    <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button data-tab="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V5H3z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>Tickets</button>
+    <button data-tab="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Wallet</button>
+    <button data-tab="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Account</button>
+  </div>
+</nav>
+
+<script src="/assets/sg.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
+  const sess=SG.session('passenger');
+  const S={user:null,settings:null,routes:[],tickets:[],wallet:null,tab:'home'};
+  const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgp_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgp_'+k,JSON.stringify(v))}catch{}}};
+  const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:signedOut});
+  $('authMark').innerHTML=SG.mark;$('topMark').innerHTML=SG.wordmark();
+
+  // ---------- Online / offline ----------
+  const net=()=>{$('offline').hidden=navigator.onLine;};addEventListener('online',()=>{net();refresh();});addEventListener('offline',net);net();
+
+  // ---------- Sign in ----------
+  let phoneN='';
+  function showAuth(){$('vAuth').hidden=false;$('shell').hidden=true;$('tabs').hidden=true;$('fPhone').hidden=false;$('fCode').hidden=true;$('fName').hidden=true;setTimeout(()=>$('phone').focus(),50);}
+  function signedOut(){sess.set('');S.user=null;showAuth();}
+  $('fPhone').addEventListener('submit',async e=>{
+    e.preventDefault();$('ePhone').textContent='';SG.busy($('bPhone'),true,'Sending code');
+    try{
+      const j=await SG.api('POST','/auth/otp/request',{phone:$('phone').value});
+      phoneN=j.phone;$('sentTo').textContent=phoneN.replace('+233','0');
+      $('devcode').hidden=!j.devCode;$('devcode').textContent=j.devCode?`Test mode: your code is ${j.devCode}`:'';
+      $('fPhone').hidden=true;$('fCode').hidden=false;$('code').value='';setTimeout(()=>$('code').focus(),50);
+    }catch(err){$('ePhone').textContent=err.message;}finally{SG.busy($('bPhone'),false);}
+  });
+  $('code').addEventListener('input',()=>{ $('code').value=$('code').value.replace(/\D/g,'').slice(0,6); if($('code').value.length===6)$('fCode').requestSubmit(); });
+  $('fCode').addEventListener('submit',async e=>{
+    e.preventDefault();$('eCode').textContent='';SG.busy($('bCode'),true,'Checking');
+    try{
+      const j=await SG.api('POST','/auth/otp/verify',{phone:phoneN,code:$('code').value});
+      sess.set(j.token);S.user=j.user;
+      if(!j.user.name){$('fCode').hidden=true;$('fName').hidden=false;setTimeout(()=>$('name').focus(),50);}else start();
+    }catch(err){$('eCode').textContent=err.message;$('code').select();}finally{SG.busy($('bCode'),false);}
+  });
+  $('bChange').addEventListener('click',()=>{$('fCode').hidden=true;$('fPhone').hidden=false;$('phone').focus();});
+  $('fName').addEventListener('submit',async e=>{
+    e.preventDefault();$('eName').textContent='';
+    if(!$('name').value.trim()){$('eName').textContent='Please enter your name.';return;}
+    SG.busy($('bName'),true);
+    try{const j=await api('PATCH','/me',{name:$('name').value});S.user=j.user;start();}catch(err){$('eName').textContent=err.message;}finally{SG.busy($('bName'),false);}
+  });
+
+  // ---------- Data ----------
+  async function loadMe(){const j=await api('GET','/me');S.user=j.user;S.settings=j.settings;store.set('me',j);}
+  async function loadRoutes(){const j=await SG.api('GET','/routes');S.routes=j.routes;store.set('routes',j.routes);}
+  async function loadTickets(){const j=await api('GET','/tickets');S.tickets=j.tickets;store.set('tickets',j.tickets);}
+  async function loadWallet(){const j=await api('GET','/wallet');S.wallet=j;S.user.balance=j.balance;}
+  async function refresh(){if(!sess.get())return;try{await Promise.all([loadMe(),loadRoutes(),loadTickets()]);paintBal();render();}catch(e){if(!e.offline)SG.toast(e.message,'bad');}}
+  function paintBal(){$('topBal').textContent=S.user?money(S.user.balance):'';}
+  $('topBal').addEventListener('click',()=>go('wallet'));
+
+  async function start(){
+    $('vAuth').hidden=true;$('shell').hidden=false;$('tabs').hidden=false;
+    const cached=store.get('me',null);if(cached){S.user=cached.user;S.settings=cached.settings;}
+    S.routes=store.get('routes',[]);S.tickets=store.get('tickets',[]);
+    if(S.user){paintBal();go('home');}
+    try{await Promise.all([loadMe(),loadRoutes(),loadTickets()]);paintBal();render();}
+    catch(e){if(e.offline&&S.user){render();}else if(!S.user){SG.toast(e.message,'bad');}}
+  }
+
+  // ---------- Navigation ----------
+  let view={name:'home'};
+  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',ticket:'tickets',topup:'wallet'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
+  document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
+  function render(){const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup}[view.name]||home)(v);}
+
+  const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
+  const routeById=id=>S.routes.find(r=>r.id===id);
+  const ticketItem=t=>`<button class="item" data-ticket="${t.id}"><span class="ic" style="background:${esc((t.route&&t.route.color)||'#3D7BFF')}22;color:${esc((t.route&&t.route.color)||'#3D7BFF')}">${esc(t.route?t.route.code:'')}</span><span class="t"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${live(t)?'Valid until '+SG.time(t.expiresAt):statusText(t)}</span></span><span class="r">${money(t.fare)}</span></button>`;
+  const statusText=t=>({used:'Used '+(t.usedAt?SG.when(t.usedAt):''),expired:'Expired',refunded:'Refunded',issued:new Date(t.expiresAt)<new Date()?'Expired':'Valid'}[t.status]);
+  function bindTickets(v){v.querySelectorAll('[data-ticket]').forEach(b=>b.addEventListener('click',()=>go('ticket',{id:b.dataset.ticket})));}
+
+  // ---------- Home ----------
+  function home(v){
+    const first=(S.user.name||'').split(' ')[0];
+    const active=S.tickets.filter(live);
+    v.innerHTML=`<div><p class="sub">${greet()}${first?', '+esc(first):''}</p><h1 class="h1">Where are you going?</h1></div>
+      <div class="wcard"><small>Wallet balance</small><div class="amt num">${money(S.user.balance)}</div>
+        <div class="row"><button class="btn solid" id="hBuy">Buy a ticket</button><button class="btn" id="hTop">Top up</button></div></div>
+      ${S.settings&&S.settings.paymentsMode==='demo'?'<p class="demo-note">● Pilot test mode: top-ups use demo money, not real cedis.</p>':''}
+      ${active.length?`<div class="sec-t"><h2>Your active tickets</h2></div><div class="list">${active.map(ticketItem).join('')}</div>`:''}
+      <div class="sec-t"><h2>Routes</h2></div>
+      <div class="list">${S.routes.length?S.routes.map(r=>`<button class="item" data-route="${r.id}"><span class="ic" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.stops[0]?r.stops[0].name:'')} → ${esc(r.stops.length?r.stops[r.stops.length-1].name:'')}${r.schedule?' · '+esc(r.schedule):''}</span></span></button>`).join(''):'<p class="empty">No routes are running yet. Check back soon.</p>'}</div>`;
+    v.querySelector('#hBuy').addEventListener('click',()=>go('buy'));
+    v.querySelector('#hTop').addEventListener('click',()=>go('topup'));
+    v.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>go('buy',{route:b.dataset.route})));
+    bindTickets(v);
+  }
+  const greet=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening';};
+
+  // ---------- Buy ----------
+  function buy(v){
+    const st={route:view.route||(S.routes.length===1?S.routes[0].id:null),from:null,to:null};
+    v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Buy a ticket</h1>
+      <div class="field"><span class="lbl">Route</span><button class="picker" id="pRoute"></button></div>
+      <div class="journey"><span class="line"></span>
+        <button class="stopbtn" id="pFrom"><i></i><span class="t"><small>Getting on at</small><b class="ph">Choose stop</b></span></button>
+        <button class="stopbtn to" id="pTo"><i></i><span class="t"><small>Getting off at</small><b class="ph">Choose stop</b></span></button>
+      </div>
+      <div class="summary" id="sum" hidden></div>
+      <p class="err" id="eBuy" role="alert"></p>
+      <button class="btn primary block" id="bPay" disabled>Choose your stops</button>`;
+    v.querySelector('#bk').addEventListener('click',()=>go('home'));
+    const rp=SG.picker(v.querySelector('#pRoute'),{title:'Choose your route',placeholder:'Choose route',options:S.routes.map(r=>({value:r.id,label:`${r.code} · ${r.name}`,sub:r.schedule})),onChange:val=>{st.route=val;st.from=st.to=null;paint();}});
+    if(st.route)rp.set(st.route);
+    const fareOf=()=>{const r=routeById(st.route);if(!r||!st.from||!st.to)return null;const f=r.fares.find(([a,b])=>(a===st.from&&b===st.to)||(a===st.to&&b===st.from));return f?f[2]:null;};
+    const pickStop=async(which)=>{
+      const r=routeById(st.route);if(!r){SG.toast('Choose a route first.');return;}
+      const other=which==='from'?st.to:st.from;
+      const val=await SG.choose({title:which==='from'?'Where are you getting on?':'Where are you getting off?',value:st[which],options:r.stops.map((s,i)=>({value:s.id,label:s.name,sub:s.area||`Stop ${i+1}`,disabled:s.id===other}))});
+      if(val){st[which]=val;paint();}
+    };
+    v.querySelector('#pFrom').addEventListener('click',()=>pickStop('from'));
+    v.querySelector('#pTo').addEventListener('click',()=>pickStop('to'));
+    function paint(){
+      const r=routeById(st.route);const name=id=>((r&&r.stops.find(s=>s.id===id))||{}).name;
+      [['pFrom',st.from],['pTo',st.to]].forEach(([id,val])=>{const b=v.querySelector('#'+id+' b');b.textContent=val?name(val):'Choose stop';b.classList.toggle('ph',!val);});
+      const fare=fareOf(),btn=v.querySelector('#bPay'),sum=v.querySelector('#sum');
+      v.querySelector('#eBuy').textContent='';
+      if(st.from&&st.to&&fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='No fare between these stops';return;}
+      if(fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='Choose your stops';return;}
+      const short=S.user.balance<fare;
+      sum.hidden=false;sum.innerHTML=`<div class="row"><span>Route</span><b>${esc(r.code)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Fare</span><b class="num">${money(fare)}</b></div>`;
+      btn.disabled=false;btn.textContent=short?`Top up to buy (${money(fare-S.user.balance)} more)`:`Pay ${money(fare)}`;btn.dataset.short=short?'1':'';
+    }
+    paint();
+    let key=SG.key();
+    v.querySelector('#bPay').addEventListener('click',async()=>{
+      const btn=v.querySelector('#bPay');
+      if(btn.dataset.short){go('topup',{need:fareOf()-S.user.balance,then:{route:st.route}});return;}
+      SG.busy(btn,true,'Paying');
+      try{
+        const j=await api('POST','/tickets',{route:st.route,from:st.from,to:st.to,key});
+        S.user.balance=j.balance;paintBal();S.tickets=[j.ticket,...S.tickets.filter(t=>t.id!==j.ticket.id)];store.set('tickets',S.tickets);
+        SG.toast('Ticket ready. Have a good trip!','ok');go('ticket',{id:j.ticket.id,fresh:true});
+      }catch(err){v.querySelector('#eBuy').textContent=err.message;if(err.code==='insufficient_funds')loadMe().then(()=>{paintBal();paint();});key=err.offline?key:SG.key();SG.busy(btn,false);}
+    });
+  }
+
+  // ---------- Ticket ----------
+  function ticket(v){
+    const t=S.tickets.find(x=>x.id===view.id);
+    if(!t){v.innerHTML='<p class="empty">Ticket not found.</p>';return;}
+    const ok=live(t),color=(t.route&&t.route.color)||'#3D7BFF';
+    v.innerHTML=`<button class="back" id="bk">‹ Tickets</button>
+      <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${ok?'Valid':statusText(t)}</span></div>
+        <div class="tk-body">
+          ${ok&&t.qr?`<div class="qr" role="img" aria-label="Ticket QR code">${t.qr}</div>`:`<div class="stamp" style="color:${t.status==='used'?'#16A06A':'#C2364A'}">${esc((statusText(t)||'').split(' ')[0].toUpperCase())}</div>`}
+          <div class="stops">${esc(t.from)} <span>→</span> ${esc(t.to)}</div>
+          <div class="code" aria-label="Ticket code">${esc(t.code)}</div>
+          <div class="meta"><span>Fare<b class="num">${money(t.fare)}</b></span><span>Bought<b>${SG.when(t.createdAt)}</b></span><span>${ok?'Valid until':'Status'}<b>${ok?SG.time(t.expiresAt):esc(statusText(t))}</b></span></div>
+        </div></div>
+      ${ok?'<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>':''}`;
+    v.querySelector('#bk').addEventListener('click',()=>go('tickets'));
+  }
+
+  // ---------- Tickets ----------
+  function tickets(v){
+    const act=S.tickets.filter(live),old=S.tickets.filter(t=>!live(t));
+    v.innerHTML=`<h1 class="h1">Tickets</h1>
+      <div class="sec-t"><h2>Active</h2></div><div class="list">${act.length?act.map(ticketItem).join(''):'<p class="empty">No active tickets. Buy one from Home.</p>'}</div>
+      ${old.length?`<div class="sec-t"><h2>Past</h2></div><div class="list">${old.map(ticketItem).join('')}</div>`:''}`;
+    bindTickets(v);
+  }
+
+  // ---------- Wallet ----------
+  function wallet(v){
+    v.innerHTML=`<h1 class="h1">Wallet</h1>
+      <div class="wcard"><small>Balance</small><div class="amt num">${money(S.user.balance)}</div><div class="row"><button class="btn solid" id="wTop">Top up</button></div></div>
+      <div class="sec-t"><h2>Activity</h2></div><div class="list" id="act"><p class="empty">Loading…</p></div>`;
+    v.querySelector('#wTop').addEventListener('click',()=>go('topup'));
+    loadWallet().then(()=>{paintBal();const box=v.querySelector('#act');if(!box)return;
+      const label={topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'};
+      box.innerHTML=S.wallet.items.length?S.wallet.items.map(x=>`<div class="item"><span class="ic" style="background:${x.amount>0?'rgba(22,199,132,.14)':'rgba(61,123,255,.14)'};color:${x.amount>0?'var(--go-2)':'var(--swift-2)'}">${x.amount>0?'+':'−'}</span><span class="t"><b>${esc(label[x.type]||x.type)}${x.note?' · '+esc(x.note):''}</b><span>${SG.when(x.createdAt)}${x.status==='pending'?' · waiting for payment':''}</span></span><span class="r num ${x.amount>0?'plus':''}">${x.amount>0?'+':'−'}${money(Math.abs(x.amount))}</span></div>`).join(''):'<p class="empty">No activity yet.</p>';
+    }).catch(e=>{const box=v.querySelector('#act');if(box)box.innerHTML=`<p class="empty">${esc(e.message)}</p>`;});
+  }
+
+  // ---------- Top up ----------
+  function topup(v){
+    const s=S.settings||{networks:{mtn:'MTN MoMo',vod:'Telecel Cash',atl:'AirtelTigo Money'},paymentsMode:'demo',minTopup:100,maxTopup:50000};
+    const presets=[5,10,20,50];let amount=view.need?Math.max(5,Math.ceil(view.need/100)):10,network='mtn';
+    const netColor={mtn:'#FFCB05',vod:'#E60000',atl:'#0055A5'};
+    if(s.paymentsMode==='off'){v.innerHTML='<button class="back" id="bk">‹ Back</button><h1 class="h1">Top up</h1><p class="empty">Top-ups are not available yet.</p>';v.querySelector('#bk').addEventListener('click',()=>go('wallet'));return;}
+    v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Top up your wallet</h1>
+      ${s.paymentsMode==='demo'?'<p class="demo-note">● Pilot test mode: no real money will be taken.</p>':''}
+      <div class="field"><span class="lbl">Amount</span><div class="chips">${presets.map(p=>`<button class="chip" data-amt="${p}" aria-pressed="${p===amount}">GH₵ ${p}</button>`).join('')}</div>
+        <input class="input num" id="amt" inputmode="decimal" placeholder="Other amount (GH₵)" value="${presets.includes(amount)?'':amount}"></div>
+      <div class="field"><span class="lbl">Pay with</span><div class="nets">${Object.entries(s.networks).map(([k,n])=>`<button class="net" data-net="${k}" aria-pressed="${k===network}"><i style="background:${netColor[k]}"></i>${esc(n)}</button>`).join('')}</div></div>
+      <div class="field"><label for="mm">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="mm" inputmode="tel" value="${esc(S.user.phone.replace('+233',''))}"></div></div>
+      <p class="err" id="eTop" role="alert"></p>
+      <button class="btn primary block" id="bTop"></button>`;
+    v.querySelector('#bk').addEventListener('click',()=>go(view.then?'buy':'wallet',view.then||{}));
+    const paint=()=>{v.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.amt===amount&&!v.querySelector('#amt').value)));v.querySelectorAll('.net').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.net===network)));v.querySelector('#bTop').textContent=amount?`Top up GH₵ ${amount.toFixed(2)}`:'Enter an amount';v.querySelector('#bTop').disabled=!amount;};
+    v.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{amount=+c.dataset.amt;v.querySelector('#amt').value='';paint();}));
+    v.querySelector('#amt').addEventListener('input',e=>{const n=parseFloat(e.target.value.replace(/[^\d.]/g,''));amount=Number.isFinite(n)?Math.round(n*100)/100:0;paint();});
+    v.querySelectorAll('.net').forEach(c=>c.addEventListener('click',()=>{network=c.dataset.net;paint();}));
+    paint();
+    let key=SG.key();
+    v.querySelector('#bTop').addEventListener('click',async()=>{
+      const btn=v.querySelector('#bTop');v.querySelector('#eTop').textContent='';SG.busy(btn,true,'Processing');
+      try{
+        const j=await api('POST','/wallet/topups',{amount,network,phone:'0'+v.querySelector('#mm').value.replace(/\D/g,'').replace(/^0/,''),key});
+        if(j.status==='success')return done(v,j);
+        if(j.status==='pending')return waitFor(v,j);
+        throw new Error(j.message||'The top-up did not go through.');
+      }catch(err){v.querySelector('#eTop').textContent=err.message;if(!err.offline)key=SG.key();SG.busy(btn,false);}
+    });
+  }
+  function done(v,j){
+    S.user.balance=j.balance;paintBal();
+    v.innerHTML=`<div class="pending"><div class="done-ic"><svg width="40" height="40" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><h1 class="h1">Wallet topped up</h1><p class="sub">New balance <b class="num" style="color:var(--text)">${money(j.balance)}</b>${j.demo?'<br>(demo money for testing)':''}</p><button class="btn primary block" id="dGo">${view.then?'Continue to ticket':'Done'}</button></div>`;
+    v.querySelector('#dGo').addEventListener('click',()=>view.then?go('buy',view.then):go('home'));
+  }
+  async function waitFor(v,j){
+    v.innerHTML=`<div class="pending"><div class="ring"></div><h1 class="h1">Approve on your phone</h1><p class="sub">${esc(j.message||'Check your phone and enter your mobile money PIN to approve the payment.')}</p><button class="btn ghost" id="cancelWait">I'll check later</button></div>`;
+    let stop=false;v.querySelector('#cancelWait').addEventListener('click',()=>{stop=true;go('wallet');});
+    for(let i=0;i<40&&!stop;i++){
+      await new Promise(r=>setTimeout(r,4000));
+      try{const s=await api('GET','/wallet/topups/'+encodeURIComponent(j.reference));if(s.status==='success'){if(!stop)done(v,s);return;}if(s.status==='failed'){if(!stop){SG.toast(s.message||'The payment was not approved.','bad');go('topup',view);}return;}}catch{}
+    }
+    if(!stop){SG.toast('Still waiting. Your wallet will update when the payment comes through.');go('wallet');}
+  }
+
+  // ---------- Account ----------
+  function account(v){
+    v.innerHTML=`<h1 class="h1">Account</h1>
+      <div class="card" style="padding:1.2rem;display:grid;gap:1rem">
+        <div class="field"><label for="aName">Name</label><input class="input" id="aName" maxlength="80" value="${esc(S.user.name)}"></div>
+        <div class="field"><span class="lbl">Phone</span><div class="input" style="display:flex;align-items:center;color:var(--muted)">${esc(S.user.phone)}</div></div>
+        <button class="btn blue" id="aSave">Save</button>
+      </div>
+      <button class="btn ghost block" id="aOut">Sign out</button>
+      <button class="btn danger block" id="aAll">Sign out on all devices</button>
+      <p class="hint" style="text-align:center">SwiftGo · a Lymexa company</p>`;
+    v.querySelector('#aSave').addEventListener('click',async e=>{SG.busy(e.currentTarget,true);try{const j=await api('PATCH','/me',{name:v.querySelector('#aName').value});S.user=j.user;SG.toast('Saved','ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(v.querySelector('#aSave'),false);}});
+    v.querySelector('#aOut').addEventListener('click',()=>{store.set('tickets',[]);store.set('me',null);signedOut();});
+    v.querySelector('#aAll').addEventListener('click',async()=>{try{await api('POST','/auth/signout-all');}catch{}store.set('tickets',[]);store.set('me',null);signedOut();SG.toast('Signed out everywhere.');});
+  }
+
+  // Keep "valid until" times and expiries fresh
+  setInterval(()=>{if(['home','tickets','ticket'].includes(view.name)&&!$('shell').hidden&&!document.querySelector('.sheet'))render();},60000);
+
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  sess.get()?start():showAuth();
+})();
+</script>
+</body>
+</html>

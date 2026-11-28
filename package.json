@@ -1,0 +1,24 @@
+{
+  "name": "swiftgo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SwiftGo by Lymexa: cashless scheduled minibus system. Passenger app, driver validator and operator dashboard (client/) with an Express + MongoDB API (server/) in one repository.",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "seed:demo": "node --env-file-if-exists=.env scripts/seed.js --demo",
+    "keys": "node scripts/make-ticket-keys.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.13.1",
+    "qrcode": "^1.5.4"
+  }
+}

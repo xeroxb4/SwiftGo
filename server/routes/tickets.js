@@ -1,0 +1,124 @@
+// Passenger tickets: buy (pays from wallet), list, view with QR code.
+const crypto = require('crypto');
+const express = require('express');
+const QRCode = require('qrcode');
+const { Route, Ticket, User, Transaction } = require('../models');
+const wallet = require('../lib/wallet');
+const { fareFor } = require('../lib/network');
+const { signTicket } = require('../lib/ticketsign');
+const config = require('../config');
+const { asyncRoute, httpError, isId } = require('../lib/util');
+const { requireUser } = require('../middleware/auth');
+
+const router = express.Router();
+
+// Short human code, e.g. "K7Q-4M2" (no 0/O/1/I to avoid mix-ups)
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const shortCode = () => {
+  const b = crypto.randomBytes(6);
+  const s = Array.from(b, (x) => ALPH[x % ALPH.length]).join('');
+  return `${s.slice(0, 3)}-${s.slice(3)}`;
+};
+
+const qrSvg = (token) => QRCode.toString(token, { type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#0A0F1C', light: '#FFFFFF' } });
+
+async function present(t, withQr) {
+  await t.populate([
+    { path: 'route', select: 'code name color' },
+    { path: 'from', select: 'name' },
+    { path: 'to', select: 'name' },
+  ]);
+  const out = {
+    id: String(t._id),
+    code: t.code,
+    status: t.status,
+    fare: t.fare,
+    route: t.route && { id: String(t.route._id), code: t.route.code, name: t.route.name, color: t.route.color },
+    from: t.from && t.from.name,
+    to: t.to && t.to.name,
+    createdAt: t.createdAt,
+    expiresAt: t.expiresAt,
+    usedAt: t.usedAt,
+  };
+  if (withQr && t.status === 'issued') {
+    out.token = t.token;
+    out.qr = await qrSvg(t.token);
+  }
+  return out;
+}
+
+// Mark old unused tickets as expired
+const expireOld = (user) => Ticket.updateMany({ user, status: 'issued', expiresAt: { $lt: new Date() } }, { status: 'expired' });
+
+router.post(
+  '/',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    const { route: routeId, from, to, key } = req.body || {};
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(key || ''))) throw httpError(400, 'Something went wrong. Please refresh and try again.');
+    if (![routeId, from, to].every(isId)) throw httpError(400, 'Choose a route and two stops.');
+    if (from === to) throw httpError(400, 'Your start and end stops must be different.');
+    const route = await Route.findOne({ _id: routeId, active: true }).lean();
+    if (!route) throw httpError(404, 'This route is not running right now.');
+    const ids = route.stops.map(String);
+    if (!ids.includes(from) || !ids.includes(to)) throw httpError(400, 'Those stops are not on this route.');
+    const fare = await fareFor(routeId, from, to);
+    if (fare == null) throw httpError(404, 'There is no fare between these stops yet.');
+
+    const reference = `fare_${req.user._id}_${key}`;
+    const { txn, replay } = await wallet.debit({ user: req.user._id, amount: fare, reference, note: `${route.code} ticket` });
+    if (replay) {
+      if (txn.status !== 'success' || !txn.ticket) throw httpError(409, 'This purchase did not go through. Please try again.');
+      const existing = await Ticket.findById(txn.ticket);
+      return res.json({ ticket: await present(existing, true), balance: (await User.findById(req.user._id)).balance, replay: true });
+    }
+
+    let ticket;
+    try {
+      const _id = new Ticket()._id;
+      const expiresAt = new Date(Date.now() + config.ticketValidMinutes * 60 * 1000);
+      const base = { _id, user: req.user._id, route: routeId, from, to, fare, expiresAt };
+      for (let i = 0; i < 4 && !ticket; i++) {
+        try {
+          ticket = await Ticket.create({ ...base, code: shortCode(), token: signTicket(base) });
+        } catch (err) {
+          if (err.code !== 11000) throw err; // retry only if the short code clashed
+        }
+      }
+      if (!ticket) throw new Error('Could not create ticket code');
+      await Transaction.updateOne({ _id: txn._id }, { ticket: ticket._id });
+    } catch (err) {
+      // Never keep the money without a ticket: give it back straight away
+      await wallet.refund({ user: req.user._id, amount: fare, reference: `rf_auto_${txn._id}`, note: 'Ticket could not be created' });
+      throw err;
+    }
+    const balance = (await User.findById(req.user._id)).balance;
+    res.status(201).json({ ticket: await present(ticket, true), balance });
+  })
+);
+
+router.get(
+  '/',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    await expireOld(req.user._id);
+    const list = await Ticket.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(40);
+    const tickets = [];
+    for (const t of list) tickets.push(await present(t, t.status === 'issued'));
+    res.json({ tickets });
+  })
+);
+
+router.get(
+  '/:id',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Ticket not found.');
+    await expireOld(req.user._id);
+    const t = await Ticket.findOne({ _id: req.params.id, user: req.user._id });
+    if (!t) throw httpError(404, 'Ticket not found.');
+    res.json({ ticket: await present(t, true) });
+  })
+);
+
+module.exports = router;

@@ -1,0 +1,34 @@
+# SwiftGo backup on Render: one Node web service runs the server (server/) and serves the apps (client/).
+# The main deployment is Vercel. Secrets are typed in on Render (sync: false), never stored here.
+services:
+  - type: web
+    name: swiftgo
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_DB
+        value: swiftgo
+      - key: MONGODB_URI
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: TICKET_PRIVATE_KEY
+        sync: false
+      - key: TICKET_PUBLIC_KEY
+        sync: false
+      - key: OTP_PROVIDER
+        value: console
+      - key: PAYMENTS_MODE
+        value: demo
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: TICKET_VALID_MINUTES
+        value: "120"

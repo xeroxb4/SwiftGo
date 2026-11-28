@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SwiftGo Driver</title>
+<meta name="theme-color" content="#070B14">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/sg.css">
+<style>
+/* Driver validator: one big camera window, huge pass/fail results readable at arm's length. */
+body{min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:1rem;padding:calc(env(safe-area-inset-top,0px) + .9rem) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 1rem) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:48px}
+.auth{flex:1;display:grid;align-content:center;gap:1.2rem}
+.auth h1{font-size:2rem;letter-spacing:-.04em}
+.phone-row{display:flex;gap:.6rem}
+.cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
+.bus{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.bus b{font-family:var(--display)}
+.bus small{display:block;color:var(--muted);font-size:.82rem}
+.cam{position:relative;border-radius:24px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:62vh;width:100%}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .frame{position:absolute;inset:16%;border-radius:22px;box-shadow:0 0 0 999px rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.85)}
+.cam .frame::after{content:"";position:absolute;left:8%;right:8%;height:3px;border-radius:3px;background:var(--go);top:10%;animation:scan 2.2s ease-in-out infinite;box-shadow:0 0 18px var(--go)}
+@keyframes scan{50%{top:86%}}
+.cam .msg{position:absolute;left:0;right:0;bottom:0;padding:1rem;text-align:center;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.cam .off{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:2rem;gap:1rem;align-content:center;background:var(--s1)}
+.result{position:fixed;inset:0;z-index:100;display:grid;place-items:center;align-content:center;gap:.8rem;text-align:center;padding:2rem;color:#fff;animation:pop .25s var(--ease)}
+.result.ok{background:#0E9F63}.result.bad{background:#C2364A}.result.warn{background:#B7791F}
+.result .big{font-family:var(--display);font-size:clamp(3rem,16vw,5.5rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.result .why{font-size:1.35rem;font-weight:600;max-width:20ch}
+.result .trip{font-size:1.15rem;opacity:.95}
+.result .sub{font-size:.95rem;opacity:.85}
+.result svg{width:96px;height:96px}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.stat{padding:.9rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.stat small{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stat b{display:block;font-family:var(--display);font-size:1.7rem;margin-top:.15rem}
+.sync{display:flex;align-items:center;justify-content:space-between;gap:.8rem;font-size:.9rem;padding:.7rem 1rem;border-radius:14px}
+.sync.ok{background:rgba(22,199,132,.1);color:var(--go-2)}
+.sync.wait{background:rgba(245,165,36,.12);color:#FFC768}
+.row2{display:flex;gap:.6rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><span id="mark"></span><button class="btn ghost sm" id="bOut" hidden>Sign out</button></div>
+
+  <section class="auth" id="vAuth" hidden>
+    <div><h1>Driver sign in</h1><p class="muted" style="margin-top:.5rem">Use the phone number and PIN your operator gave you.</p></div>
+    <form id="fIn" class="auth" style="gap:1rem" novalidate>
+      <div class="field"><label for="ph">Phone number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="ph" inputmode="tel" autocomplete="username"></div></div>
+      <div class="field"><label for="pin">PIN</label><input class="input code-input" id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></div>
+      <p class="err" id="eIn" role="alert"></p>
+      <button class="btn primary block" id="bIn">Sign in</button>
+    </form>
+  </section>
+
+  <section id="vMain" hidden style="display:grid;gap:1rem">
+    <div class="bus"><div><small>Your bus</small><b id="busName">Choose your bus</b><small id="busRoute"></small></div><button class="btn ghost sm" id="bBus">Change</button></div>
+    <div class="cam" id="cam">
+      <video id="video" playsinline muted></video>
+      <div class="frame" aria-hidden="true"></div>
+      <div class="msg" id="camMsg">Point at the passenger's ticket</div>
+      <div class="off" id="camOff"><p class="muted" id="camWhy">The camera is off.</p><button class="btn primary" id="bCam">Start scanning</button></div>
+    </div>
+    <div class="stats"><div class="stat"><small>Boarded today</small><b class="num" id="sBoard">0</b></div><div class="stat"><small>Rejected today</small><b class="num" id="sReject">0</b></div></div>
+    <div class="sync ok" id="sync"><span id="syncTxt">All scans sent</span><button class="btn ghost sm" id="bSync" hidden>Send now</button></div>
+  </section>
+</div>
+<div class="result" id="res" hidden role="alert"></div>
+
+<script src="/assets/sg.js"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id),esc=SG.esc;
+  const sess=SG.session('driver');
+  const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgd_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgd_'+k,JSON.stringify(v))}catch{}}};
+  const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();}});
+  $('mark').innerHTML=SG.wordmark('Driver');
+  let boot=store.get('boot',null),key=null,vehicle=store.get('vehicle',null);
+
+  // ---------- sign in ----------
+  $('fIn').addEventListener('submit',async e=>{
+    e.preventDefault();$('eIn').textContent='';SG.busy($('bIn'),true,'Signing in');
+    try{const j=await SG.api('POST','/auth/staff',{phone:'0'+$('ph').value.replace(/\D/g,'').replace(/^0/,''),pin:$('pin').value});
+      if(!['driver','admin'].includes(j.user.role))throw new Error('This account is not a driver account.');
+      sess.set(j.token);await start();
+    }catch(err){$('eIn').textContent=err.message;}finally{SG.busy($('bIn'),false);}
+  });
+  $('bOut').addEventListener('click',()=>{if(queue().length){SG.toast('Send your saved scans before signing out.','bad');return;}sess.set('');store.set('boot',null);location.reload();});
+
+  async function start(){
+    $('vAuth').hidden=true;$('vMain').hidden=false;$('bOut').hidden=false;
+    try{boot=await api('GET','/driver/bootstrap');store.set('boot',boot);}catch(e){if(!boot){SG.toast(e.message,'bad');return;}}
+    key=await crypto.subtle.importKey('jwk',{...boot.publicKey,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+    if(!vehicle||!boot.vehicles.some(v=>v.id===vehicle))vehicle=null;
+    paintBus();paintStats();paintSync();sync();
+    if(!vehicle)chooseBus();
+  }
+
+  // ---------- bus ----------
+  const routeOf=id=>boot.routes.find(r=>r.id===id);
+  function paintBus(){const v=boot.vehicles.find(x=>x.id===vehicle);$('busName').textContent=v?(v.label||v.plate)+' · '+v.plate:'Choose your bus';const r=v&&routeOf(v.route);$('busRoute').textContent=r?`${r.code} · ${r.name}`:(v?'No route set':'');}
+  async function chooseBus(){
+    const val=await SG.choose({title:'Which bus are you driving?',value:vehicle,options:boot.vehicles.map(v=>{const r=routeOf(v.route);return{value:v.id,label:(v.label||v.plate)+' · '+v.plate,sub:r?`${r.code} · ${r.name}`:'No route set'};})});
+    if(val){vehicle=val;store.set('vehicle',val);paintBus();}
+  }
+  $('bBus').addEventListener('click',chooseBus);
+
+  // ---------- local records (work offline) ----------
+  const today=()=>new Date().toISOString().slice(0,10);
+  const stats=()=>{const s=store.get('stats',{});return s.day===today()?s:{day:today(),ok:0,bad:0};};
+  const bump=k=>{const s=stats();s[k]++;store.set('stats',s);paintStats();};
+  const paintStats=()=>{const s=stats();$('sBoard').textContent=s.ok;$('sReject').textContent=s.bad;};
+  const used=()=>store.get('used',{}); // ticketId -> expiry (seconds)
+  const markUsed=(id,exp)=>{const u=used();u[id]=exp;const now=Date.now()/1000;for(const k in u)if(u[k]<now-86400)delete u[k];store.set('used',u);};
+  const queue=()=>store.get('queue',[]);
+  const paintSync=()=>{const n=queue().length;$('sync').className='sync '+(n?'wait':'ok');$('syncTxt').textContent=n?`${n} scan${n>1?'s':''} saved offline, will send when online`:'All scans sent';$('bSync').hidden=!n||!navigator.onLine;};
+  async function sync(){
+    const q=queue();if(!q.length||!navigator.onLine)return paintSync();
+    try{const j=await api('POST','/driver/sync',{items:q});const done=new Set(j.results.map(r=>r.clientId));store.set('queue',queue().filter(x=>!done.has(x.clientId)));
+      const late=j.results.filter(r=>r.result==='already_used'&&!r.duplicate).length;if(late)SG.toast(`${late} offline scan${late>1?'s were':' was'} already used elsewhere. The operator will see it.`,'bad');
+    }catch{}
+    paintSync();
+  }
+  addEventListener('online',sync);addEventListener('offline',paintSync);setInterval(sync,30000);$('bSync').addEventListener('click',sync);
+
+  // ---------- checking a ticket ----------
+  const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+  async function localCheck(token){
+    const p=token.split('.');if(p[0]!=='SG1'||p.length!==3)return{result:'invalid'};
+    let ok=false;try{ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64u(p[2]),new TextEncoder().encode('SG1.'+p[1]));}catch{}
+    if(!ok)return{result:'invalid'};
+    const t=JSON.parse(new TextDecoder().decode(b64u(p[1])));
+    const r=routeOf(t.r),name=id=>((r&&r.stops.find(s=>s.id===id))||{}).name||'';
+    const info={id:t.i,exp:t.e,from:name(t.o),to:name(t.d),fare:t.f,route:r?r.code:''};
+    const v=boot.vehicles.find(x=>x.id===vehicle);
+    if(v&&v.route&&v.route!==t.r)return{result:'wrong_route',...info};
+    if(used()[t.i])return{result:'already_used',...info};
+    if(t.e*1000<Date.now())return{result:'expired',...info};
+    return{result:'ok',...info};
+  }
+  const WHY={invalid:'Not a SwiftGo ticket',wrong_route:'Ticket is for another route',already_used:'Ticket already used',expired:'Ticket has expired',refunded:'Ticket was refunded'};
+  let showing=false;
+  function show(r,offline){
+    showing=true;const ok=r.result==='ok';
+    const el=$('res');el.className='result '+(ok?'ok':(r.result==='expired'?'warn':'bad'));el.hidden=false;
+    el.innerHTML=ok?`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div class="big">BOARD</div><div class="trip">${esc(r.from)} → ${esc(r.to)}</div><div class="sub">${esc(r.route)} · ${SG.money(r.fare)}${offline?' · checked offline':''}</div>`
+      :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><div class="big">STOP</div><div class="why">${esc(WHY[r.result]||'Not valid')}</div>${r.from?`<div class="sub">${esc(r.from)} → ${esc(r.to)}</div>`:''}`;
+    if(navigator.vibrate)navigator.vibrate(ok?80:[90,60,90]);
+    setTimeout(()=>{el.hidden=true;showing=false;},ok?1800:2600);
+  }
+  $('res').addEventListener('click',()=>{$('res').hidden=true;showing=false;});
+  let last='',lastAt=0;
+  async function onCode(token){
+    if(showing||!vehicle||!key)return;
+    if(token===last&&Date.now()-lastAt<4000)return;last=token;lastAt=Date.now();
+    const local=await localCheck(token);
+    const clientId=SG.key(),scannedAt=new Date().toISOString();
+    if(local.result==='invalid'||local.result==='wrong_route'||local.result==='already_used'){bump('bad');return show(local,false);}
+    if(navigator.onLine){
+      try{const s=await api('POST','/driver/validate',{token,vehicle,clientId,scannedAt});
+        if(s.result==='ok')markUsed(local.id,local.exp);bump(s.result==='ok'?'ok':'bad');return show({...local,...s},false);
+      }catch(e){if(!e.offline){SG.toast(e.message,'bad');return;}}
+    }
+    // offline: trust the signature, remember it, send later
+    if(local.result==='ok'){markUsed(local.id,local.exp);store.set('queue',[...queue(),{token,vehicle,clientId,scannedAt}]);paintSync();bump('ok');}else bump('bad');
+    show(local,true);
+  }
+
+  // ---------- camera ----------
+  let stream=null,detector=null,jsQR=null,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  async function ensureDecoder(){
+    if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code')){detector=new BarcodeDetector({formats:['qr_code']});return;}}catch{}}
+    if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the scanner. Check your connection once, then it works offline.'));document.head.appendChild(s);});
+    jsQR=window.jsQR;
+  }
+  async function startCam(){
+    if(!vehicle){await chooseBus();if(!vehicle)return;}
+    try{
+      await ensureDecoder();
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+      const v=$('video');v.srcObject=stream;await v.play();$('camOff').hidden=true;loop();
+    }catch(e){$('camWhy').textContent=e.name==='NotAllowedError'?'Camera permission was refused. Allow the camera for this site in your browser settings, then try again.':(e.message||'The camera could not start.');$('camOff').hidden=false;}
+  }
+  async function loop(){
+    const v=$('video');if(!stream)return;
+    if(v.readyState>=2&&!showing){
+      try{
+        if(detector){const c=await detector.detect(v);if(c[0])onCode(c[0].rawValue);}
+        else{const w=480,h=Math.round(w*v.videoHeight/v.videoWidth)||360;canvas.width=w;canvas.height=h;ctx.drawImage(v,0,0,w,h);const d=ctx.getImageData(0,0,w,h);const c=jsQR(d.data,w,h,{inversionAttempts:'dontInvert'});if(c)onCode(c.data);}
+      }catch{}
+    }
+    setTimeout(()=>requestAnimationFrame(loop),120);
+  }
+  $('bCam').addEventListener('click',startCam);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camOff').hidden=false;$('camWhy').textContent='Scanning paused.';}});
+  window.SG_driverCheck=onCode; // for testing without a camera
+
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  if(sess.get()&&boot)start();else if(sess.get())start();else{$('vAuth').hidden=false;}
+})();
+</script>
+</body>
+</html>

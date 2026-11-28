@@ -1,0 +1,61 @@
+# SwiftGo
+
+Cashless tickets for scheduled minibuses in Ghana. A Lymexa Group company.
+Client and server live together in this one folder.
+
+| Address | Who | What |
+| --- | --- | --- |
+| `/` | everyone | SwiftGo landing page |
+| `/app` | passengers | sign in with phone + SMS code, top up wallet, buy tickets, show QR ticket (works offline) |
+| `/driver` | drivers | scan tickets with the phone camera, works offline, syncs later |
+| `/ops` | operators | routes, stops, fares, buses, staff, passengers, tickets, money, scans |
+
+```
+client/            the apps (no build step)
+  index.html       landing page
+  app.html         passenger app (installable, offline tickets)
+  driver.html      driver validator
+  ops.html         operator dashboard
+  assets/          shared design system (sg.css) and helpers (sg.js)
+  sw.js            offline support
+server/            Express + MongoDB (Mongoose)
+  models/          users, wallets (ledger), routes, stops, fares, vehicles, tickets, scans
+  lib/wallet.js    money rules (see below)
+  lib/ticketsign.js  signed QR tickets (ECDSA P-256)
+  lib/payments.js  top-ups: demo / Paystack mobile money / off
+  routes/          auth, account, network, tickets, driver, admin, webhooks
+api/index.js       Vercel entry point
+scripts/           seed (first operator, demo data), key generator
+```
+
+## Money rules (built in, tested)
+
+- Money is stored as whole pesewas, never decimals.
+- Every movement is a ledger transaction with a unique reference: a retried top-up or purchase can never charge or credit twice.
+- Wallets change only with atomic, guarded updates: a wallet can never go below zero, even with several purchases at the same moment.
+- If a ticket can't be created after payment, the fare is refunded automatically.
+- The wallet balance always equals the sum of its successful transactions.
+
+## Tickets
+
+Each ticket is a signed token in a QR code. Driver phones check the signature with the public key, so tickets
+are verified on the bus even with no network. Scans are queued on the phone and sent when it is back online;
+the server makes sure each ticket boards only once.
+
+## Set up locally (VS Code)
+
+```
+npm install
+npm run keys          # prints SESSION_SECRET + ticket keys: paste into .env
+copy .env.example .env   # then fill in MONGODB_URI, ADMIN_PHONE, ADMIN_PIN and the keys
+npm run seed          # creates the first operator account
+npm run seed:demo     # optional: a clearly marked demo route, fares and bus for testing
+npm run dev           # http://localhost:4500
+```
+
+## Before real money
+
+- `PAYMENTS_MODE=demo` credits wallets with **no real money** (pilots and testing). Switch to `paystack`
+  with a live Paystack key, and set the webhook URL to `https://<your-domain>/api/webhooks/paystack`.
+- `OTP_PROVIDER=console` only prints sign-in codes in the server log. Connect an SMS provider in
+  `server/lib/otp.js` and set `OTP_DEV_ECHO=false` before launch.
