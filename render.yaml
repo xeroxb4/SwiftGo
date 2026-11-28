@@ -34,6 +34,15 @@ services:
         sync: false
       - key: SMS_SENDER_ID
         value: SwiftGo
+      # Email sign-in codes. Note: Render's free plan blocks outgoing email ports, so codes are sent from Vercel.
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
       - key: PAYMENTS_MODE
         value: paystack
       - key: PAYSTACK_SECRET_KEY

@@ -34,9 +34,27 @@ router.patch(
   '/me',
   requireUser(),
   asyncRoute(async (req, res) => {
-    const name = String((req.body && req.body.name) || '').trim().slice(0, 80);
-    if (!name) throw httpError(400, 'Please enter your name.');
-    req.user.name = name;
+    const b = req.body || {};
+    if (b.name != null) {
+      const name = String(b.name).trim().slice(0, 80);
+      if (!name) throw httpError(400, 'Please enter your name.');
+      req.user.name = name;
+    }
+    // Passengers who signed up with email add their phone here (their mobile money number)
+    if (b.phone != null && req.user.role === 'passenger') {
+      if (String(b.phone).trim() === '') {
+        if (!req.user.email) throw httpError(400, 'You signed up with this number, so it cannot be removed.');
+        req.user.phone = undefined;
+      } else {
+        const phone = normalizePhone(b.phone);
+        if (!phone) throw httpError(400, 'Enter a valid Ghana phone number, e.g. 024 123 4567.');
+        if (phone !== req.user.phone && (await req.user.constructor.exists({ phone, _id: { $ne: req.user._id } }))) {
+          throw httpError(409, 'This phone number is already used by another SwiftGo account.');
+        }
+        req.user.phone = phone;
+      }
+    }
+    if (b.name == null && b.phone == null) throw httpError(400, 'Nothing to save.');
     await req.user.save();
     res.json({ user: publicUser(req.user) });
   })

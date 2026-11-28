@@ -247,7 +247,8 @@ td.r,th.r{text-align:right}
   const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed',too_early:'too early'};
   const pill=s=>`<span class="pill ${PILL[s]||''}">${esc(LABEL[s]||String(s).replace(/_/g,' '))}</span>`;
   const rc=r=>r?`<span class="rc" style="background:${esc(r.color||'#3D7BFF')}22;color:${esc(r.color||'#3D7BFF')}">${esc(r.code)}</span>`:'';
-  const who=u=>u?(u.name||u.phone):'';
+  const who=u=>u?(u.name||u.phone||u.email||''):'';
+  const contact=u=>u?(u.phone||u.email||''):'';
   const table=(cols,rows,emptyMsg)=>rows.length?`<div class="tbl-wrap"><table><thead><tr>${cols.map(c=>`<th class="${c.r?'r':''}">${c.t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="panel empty">${emptyMsg}</div>`;
   const seg=(id,opts,val)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
   const onSeg=(c,id,fn)=>c.querySelector('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v);});
@@ -380,7 +381,7 @@ td.r,th.r{text-align:right}
         `<div class="toolbar">${seg('ps',[['active','Active'],['done','Finished'],['cancelled','Cancelled'],['','All']],st.pstatus)}<span class="sp"></span><button class="btn ghost sm" id="csv">Export CSV</button></div>`+
         table([{t:'Passenger'},{t:'Trip'},{t:'Bus'},{t:'Days',r:1},{t:'Ridden',r:1},{t:'Left',r:1},{t:'Refunded',r:1},{t:'Paid',r:1},{t:'Status'},{t:'',r:1}],items.map(p=>`<tr><td><b>${esc(who(p.user))}</b><div class="muted num" style="font-size:.8rem">${esc(p.user?p.user.phone:'')}</div></td><td>${rc(p.route)} ${esc(p.from?p.from.name:'')} → ${esc(p.to?p.to.name:'')}</td><td class="nowrap">${esc(p.out?p.out.time:'')}${p.back?' & '+esc(p.back.time):''}</td><td class="r num">${p.dates.length}</td><td class="r num">${p.counts.ridden}</td><td class="r num">${p.counts.upcoming}</td><td class="r num">${p.counts.refunded}</td><td class="r num nowrap">${money(p.total)}${p.discountPercent?`<div class="muted" style="font-size:.78rem">−${p.discountPercent}%</div>`:''}</td><td>${pill(p.status==='done'?'used':p.status==='cancelled'?'refunded':'active').replace('used','finished').replace('refunded','cancelled')}</td><td class="r">${p.status==='active'&&p.counts.upcoming?`<button class="btn ghost sm" data-cancel="${p._id}">Cancel</button>`:''}</td></tr>`),'No passes here.');
       onSeg(c,'tab',v=>re({tab:v}));onSeg(c,'ps',v=>re({pstatus:v}));
-      c.querySelector('#csv').addEventListener('click',()=>csv('passes',['Passenger','Phone','Route','From','To','Bus','Return','Days','Ridden','Left','Refunded','Paid GHS','Discount %','Status','Bought'],items.map(p=>[p.user&&p.user.name,p.user&&p.user.phone,p.route&&p.route.code,p.from&&p.from.name,p.to&&p.to.name,p.out&&p.out.time,p.back?p.back.time:'',p.dates.length,p.counts.ridden,p.counts.upcoming,p.counts.refunded,cedis(p.total),p.discountPercent,p.status,p.createdAt])));
+      c.querySelector('#csv').addEventListener('click',()=>csv('passes',['Passenger','Phone','Route','From','To','Bus','Return','Days','Ridden','Left','Refunded','Paid GHS','Discount %','Status','Bought'],items.map(p=>[p.user&&p.user.name,contact(p.user),p.route&&p.route.code,p.from&&p.from.name,p.to&&p.to.name,p.out&&p.out.time,p.back?p.back.time:'',p.dates.length,p.counts.ridden,p.counts.upcoming,p.counts.refunded,cedis(p.total),p.discountPercent,p.status,p.createdAt])));
       c.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',async()=>{if(!await confirmIt('Cancel the remaining days of this pass?','Yes, cancel and refund','Days not started go back to the passenger\'s wallet and their seats are freed.'))return;try{const j=await adm('POST',`/passes/${b.dataset.cancel}/cancel`);SG.toast(`${money(j.refunded)} refunded`,'ok');re({});}catch(e){SG.toast(e.message,'bad');}}));
       return;
     }
@@ -516,9 +517,9 @@ td.r,th.r{text-align:right}
   // ---------- Passengers ----------
   async function passengers(c,q=''){
     const {items}=await adm('GET','/passengers?q='+encodeURIComponent(q));
-    c.innerHTML=head('Passengers','Search by name or phone. Open a passenger to see their wallet, tickets and every payment.')+
-      `<div class="toolbar"><input class="input" id="q" placeholder="Search name or phone" value="${esc(q)}"><span class="sp"></span><span class="muted" style="font-size:.9rem">${items.length}${items.length===100?'+':''} shown</span></div>`+
-      table([{t:'Name'},{t:'Phone'},{t:'Wallet',r:1},{t:'Status'},{t:'Joined'},{t:'',r:1}],items.map(u=>`<tr class="click" data-open="${u._id}"><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td class="r num">${money(u.balance)}</td><td>${pill(u.status)}</td><td class="muted nowrap">${SG.when(u.createdAt)}</td><td class="r"><span class="muted">›</span></td></tr>`),q?'No passengers match.':'No passengers yet. They join by signing in to the passenger app.');
+    c.innerHTML=head('Passengers','Search by name, phone or email. Open a passenger to see their wallet, tickets and every payment.')+
+      `<div class="toolbar"><input class="input" id="q" placeholder="Search name, phone or email" value="${esc(q)}"><span class="sp"></span><span class="muted" style="font-size:.9rem">${items.length}${items.length===100?'+':''} shown</span></div>`+
+      table([{t:'Name'},{t:'Phone / email'},{t:'Wallet',r:1},{t:'Status'},{t:'Joined'},{t:'',r:1}],items.map(u=>`<tr class="click" data-open="${u._id}"><td><b>${esc(u.name||'—')}</b></td><td class="nowrap">${esc(u.phone||"")}${u.phone&&u.email?'<div class="muted" style="font-size:.8rem">'+esc(u.email)+'</div>':esc(u.phone?"":u.email||"")}</td><td class="r num">${money(u.balance)}</td><td>${pill(u.status)}</td><td class="muted nowrap">${SG.when(u.createdAt)}</td><td class="r"><span class="muted">›</span></td></tr>`),q?'No passengers match.':'No passengers yet. They join by signing in to the passenger app.');
     c.querySelector('#q').addEventListener('input',debounce(e=>passengers(c,e.target.value).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
     c.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>passenger(b.dataset.open,()=>passengers(c,q))));
   }
@@ -527,7 +528,7 @@ td.r,th.r{text-align:right}
     const L={topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'};
     const f=modal(u.name||u.phone,`
       <div class="grid4" style="margin-bottom:1rem"><div class="kpi hl"><small>Wallet</small><b class="num">${money(u.balance)}</b><span>${pill(u.status)}</span></div><div class="kpi"><small>Topped up</small><b class="num">${money(totals.toppedUp)}</b></div><div class="kpi"><small>Spent on fares</small><b class="num">${money(totals.spent)}</b><span>${totals.trips} tickets</span></div><div class="kpi"><small>Refunded</small><b class="num">${money(totals.refunds)}</b></div></div>
-      <dl class="kv" style="margin-bottom:1rem"><dt>Phone</dt><dd class="num">${esc(u.phone)}</dd><dt>Joined</dt><dd>${SG.when(u.createdAt)}</dd></dl>
+      <dl class="kv" style="margin-bottom:1rem"><dt>Phone</dt><dd class="num">${esc(u.phone||"Not added yet")}</dd><dt>Email</dt><dd>${esc(u.email||"—")}</dd><dt>Joined</dt><dd>${SG.when(u.createdAt)}</dd></dl>
       <div class="toolbar"><button type="button" class="btn blue sm" id="adj">Adjust wallet</button><button type="button" class="btn ${u.status==='active'?'danger':'ghost'} sm" id="st">${u.status==='active'?'Suspend':'Restore'}</button></div>
       <h3 style="font-size:1rem;margin:1rem 0 .6rem">Tickets</h3>
       ${table([{t:'Code'},{t:'Trip'},{t:'Fare',r:1},{t:'Status'},{t:'Bought'}],tks.map(t=>`<tr><td class="code">${esc(t.code)}</td><td>${rc(t.route)} ${esc(t.from?t.from.name:'')} → ${esc(t.to?t.to.name:'')}</td><td class="r num">${money(t.fare)}</td><td>${pill(t.status)}</td><td class="muted nowrap">${SG.when(t.createdAt)}</td></tr>`),'No tickets yet.')}
@@ -549,7 +550,7 @@ td.r,th.r{text-align:right}
     const rp=SG.picker(c.querySelector('#rp'),{title:'Filter by route',placeholder:'All routes',options:[{value:'',label:'All routes'},...rs.map(r=>({value:r._id,label:`${r.code} · ${r.name}`}))],onChange:v=>re({route:v})});rp.set(st.route);
     onSeg(c,'stat',v=>re({status:v}));onSeg(c,'per',v=>re({period:v}));
     c.querySelector('#q').addEventListener('input',debounce(e=>re({q:e.target.value}).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
-    c.querySelector('#csv').addEventListener('click',()=>csv('tickets',['Code','Passenger','Phone','Route','From','To','Fare GHS','Status','Bought','Used','Bus'],items.map(t=>[t.code,t.user&&t.user.name,t.user&&t.user.phone,t.route&&t.route.code,t.from&&t.from.name,t.to&&t.to.name,cedis(t.fare),t.status,t.createdAt,t.usedAt||'',t.vehicle?t.vehicle.label||t.vehicle.plate:''])));
+    c.querySelector('#csv').addEventListener('click',()=>csv('tickets',['Code','Passenger','Phone','Route','From','To','Fare GHS','Status','Bought','Used','Bus'],items.map(t=>[t.code,t.user&&t.user.name,contact(t.user),t.route&&t.route.code,t.from&&t.from.name,t.to&&t.to.name,cedis(t.fare),t.status,t.createdAt,t.usedAt||'',t.vehicle?t.vehicle.label||t.vehicle.plate:''])));
     c.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>ticketDetail(b.dataset.open,()=>re({}))));
   }
   async function ticketDetail(id,after){
@@ -575,7 +576,7 @@ td.r,th.r{text-align:right}
     const re=p=>moneyPage(c,{...st,...p});
     onSeg(c,'type',v=>re({type:v}));onSeg(c,'stat',v=>re({status:v}));onSeg(c,'per',v=>re({period:v}));
     c.querySelector('#q').addEventListener('input',debounce(e=>re({q:e.target.value}).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
-    c.querySelector('#csv').addEventListener('click',()=>csv('money',['When','Type','Passenger','Phone','Amount GHS','Balance after GHS','Status','Provider','Method','Reference','Note'],items.map(x=>[x.createdAt,x.type,x.user&&x.user.name,x.user&&x.user.phone,cedis(x.amount),x.balanceAfter!=null?cedis(x.balanceAfter):'',x.status,x.provider,x.method,x.reference,x.note])));
+    c.querySelector('#csv').addEventListener('click',()=>csv('money',['When','Type','Passenger','Phone','Amount GHS','Balance after GHS','Status','Provider','Method','Reference','Note'],items.map(x=>[x.createdAt,x.type,x.user&&x.user.name,contact(x.user),cedis(x.amount),x.balanceAfter!=null?cedis(x.balanceAfter):'',x.status,x.provider,x.method,x.reference,x.note])));
   }
 
   // ---------- Scans ----------

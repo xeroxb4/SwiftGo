@@ -29,6 +29,8 @@ body{min-height:100dvh}
 .auth h1{font-size:2.1rem;letter-spacing:-.04em}
 .phone-row{display:flex;gap:.6rem}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
+.mailhint{font-size:.88rem;color:var(--muted);margin:-.3rem 0 0}
+.mailhint b{color:var(--text)}
 .devcode{font-size:.9rem;padding:.7rem .9rem;border-radius:12px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.3);color:#FFC768}
 /* Wallet card */
 .wcard{position:relative;overflow:hidden;border-radius:24px;padding:1.4rem 1.4rem 1.2rem;background:var(--grad);color:#fff;box-shadow:0 26px 50px -24px rgba(61,123,255,.75)}
@@ -177,21 +179,26 @@ button.item:hover{border-color:var(--line2)}
 
   <!-- Sign in -->
   <section class="auth" id="vAuth" hidden>
-    <div><div class="hero-ic" id="authMark"></div><h1>Ride without cash.</h1><p class="sub" style="margin-top:.6rem">Sign in with your phone number. We'll text you a 6-digit code.</p></div>
-    <form id="fPhone" class="view" novalidate>
-      <div class="field"><label for="phone">Phone number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="phone" inputmode="tel" autocomplete="tel" placeholder="24 123 4567" required></div></div>
-      <p class="err" id="ePhone" role="alert"></p>
-      <button class="btn primary block" id="bPhone">Continue</button>
+    <div><div class="hero-ic" id="authMark"></div><h1>Ride without cash.</h1><p class="sub" style="margin-top:.6rem">Sign in or create your account with your email. We'll email you a 6-digit code.</p></div>
+    <form id="fEmail" class="view" novalidate>
+      <div class="field"><label for="email">Email address</label><input class="input" id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@gmail.com" required></div>
+      <p class="err" id="eEmail" role="alert"></p>
+      <button class="btn primary block" id="bEmail">Continue</button>
+      <p class="hint" style="text-align:center">New to SwiftGo? The same step creates your account.</p>
     </form>
     <form id="fCode" class="view" novalidate hidden>
-      <div class="field"><label for="code">Code sent to <span id="sentTo"></span></label><input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div>
+      <div class="field"><label for="code">Code sent to <span id="sentTo" style="text-transform:none;letter-spacing:0"></span></label><input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div>
+      <p class="mailhint">Check your inbox. If it isn't there within a minute, look in <b>Spam</b> or <b>Promotions</b>.</p>
       <p class="devcode" id="devcode" hidden></p>
       <p class="err" id="eCode" role="alert"></p>
       <button class="btn primary block" id="bCode">Verify and continue</button>
-      <button type="button" class="btn ghost block" id="bChange">Use a different number</button>
+      <button type="button" class="btn ghost block" id="bResend">Send a new code</button>
+      <button type="button" class="back" id="bChange" style="justify-self:center">Use a different email</button>
     </form>
     <form id="fName" class="view" novalidate hidden>
-      <div class="field"><label for="name">What should we call you?</label><input class="input" id="name" autocomplete="name" maxlength="80" placeholder="Your name"></div>
+      <div><h2 style="font-size:1.4rem">Welcome to SwiftGo</h2><p class="sub" style="margin-top:.3rem">Two quick details and you're ready to ride.</p></div>
+      <div class="field"><label for="name">Your name</label><input class="input" id="name" autocomplete="name" maxlength="80" placeholder="e.g. Ama Mensah"></div>
+      <div class="field"><label for="pphone">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="pphone" inputmode="tel" autocomplete="tel" placeholder="24 123 4567"></div><p class="hint">Used to top up your wallet. You can add it later.</p></div>
       <p class="err" id="eName" role="alert"></p>
       <button class="btn primary block" id="bName">Get started</button>
     </form>
@@ -227,33 +234,37 @@ button.item:hover{border-color:var(--line2)}
   const net=()=>{$('offline').hidden=navigator.onLine;};addEventListener('online',()=>{net();refresh();});addEventListener('offline',net);net();
 
   // ---------- Sign in ----------
-  let phoneN='';
-  function showAuth(){$('vAuth').hidden=false;$('shell').hidden=true;$('tabs').hidden=true;$('fPhone').hidden=false;$('fCode').hidden=true;$('fName').hidden=true;setTimeout(()=>$('phone').focus(),50);}
+  let emailN='';
+  function showAuth(){$('vAuth').hidden=false;$('shell').hidden=true;$('tabs').hidden=true;$('fEmail').hidden=false;$('fCode').hidden=true;$('fName').hidden=true;setTimeout(()=>$('email').focus(),50);}
   function signedOut(){sess.set('');S.user=null;showAuth();}
-  $('fPhone').addEventListener('submit',async e=>{
-    e.preventDefault();$('ePhone').textContent='';SG.busy($('bPhone'),true,'Sending code');
+  async function sendCode(btn,errEl){
+    errEl.textContent='';SG.busy(btn,true,'Sending code');
     try{
-      const j=await SG.api('POST','/auth/otp/request',{phone:$('phone').value});
-      phoneN=j.phone;$('sentTo').textContent=phoneN.replace('+233','0');
+      const j=await SG.api('POST','/auth/email/request',{email:$('email').value.trim()});
+      emailN=j.email;$('sentTo').textContent=emailN;
       $('devcode').hidden=!j.devCode;$('devcode').textContent=j.devCode?`Test mode: your code is ${j.devCode}`:'';
-      $('fPhone').hidden=true;$('fCode').hidden=false;$('code').value='';setTimeout(()=>$('code').focus(),50);
-    }catch(err){$('ePhone').textContent=err.message;}finally{SG.busy($('bPhone'),false);}
-  });
+      $('fEmail').hidden=true;$('fCode').hidden=false;$('code').value='';setTimeout(()=>$('code').focus(),50);
+      return true;
+    }catch(err){errEl.textContent=err.message;return false;}finally{SG.busy(btn,false);}
+  }
+  $('fEmail').addEventListener('submit',e=>{e.preventDefault();sendCode($('bEmail'),$('eEmail'));});
+  $('bResend').addEventListener('click',async()=>{if(await sendCode($('bResend'),$('eCode')))SG.toast('New code sent. Use the newest email.','ok');});
   $('code').addEventListener('input',()=>{ $('code').value=$('code').value.replace(/\D/g,'').slice(0,6); if($('code').value.length===6)$('fCode').requestSubmit(); });
   $('fCode').addEventListener('submit',async e=>{
     e.preventDefault();$('eCode').textContent='';SG.busy($('bCode'),true,'Checking');
     try{
-      const j=await SG.api('POST','/auth/otp/verify',{phone:phoneN,code:$('code').value});
+      const j=await SG.api('POST','/auth/email/verify',{email:emailN,code:$('code').value});
       sess.set(j.token);S.user=j.user;
-      if(!j.user.name){$('fCode').hidden=true;$('fName').hidden=false;setTimeout(()=>$('name').focus(),50);}else start();
+      if(!j.user.name){$('fCode').hidden=true;$('fName').hidden=false;$('pphone').value=(j.user.phone||'').replace('+233','');setTimeout(()=>$('name').focus(),50);}else start();
     }catch(err){$('eCode').textContent=err.message;$('code').select();}finally{SG.busy($('bCode'),false);}
   });
-  $('bChange').addEventListener('click',()=>{$('fCode').hidden=true;$('fPhone').hidden=false;$('phone').focus();});
+  $('bChange').addEventListener('click',()=>{$('fCode').hidden=true;$('fEmail').hidden=false;$('email').focus();});
   $('fName').addEventListener('submit',async e=>{
     e.preventDefault();$('eName').textContent='';
     if(!$('name').value.trim()){$('eName').textContent='Please enter your name.';return;}
     SG.busy($('bName'),true);
-    try{const j=await api('PATCH','/me',{name:$('name').value});S.user=j.user;start();}catch(err){$('eName').textContent=err.message;}finally{SG.busy($('bName'),false);}
+    const ph=$('pphone').value.replace(/\D/g,'');
+    try{const j=await api('PATCH','/me',{name:$('name').value,...(ph?{phone:'0'+ph.replace(/^0/,'')}:{})});S.user=j.user;start();}catch(err){$('eName').textContent=err.message;}finally{SG.busy($('bName'),false);}
   });
 
   // ---------- Data ----------
@@ -612,7 +623,7 @@ button.item:hover{border-color:var(--line2)}
       <div class="field"><span class="lbl">Amount</span><div class="chips">${presets.map(p=>`<button class="chip" data-amt="${p}" aria-pressed="${p===amount}">GH₵ ${p}</button>`).join('')}</div>
         <input class="input num" id="amt" inputmode="decimal" placeholder="Other amount (GH₵)" value="${presets.includes(amount)?'':amount}"></div>
       <div class="field"><span class="lbl">Pay with</span><div class="nets">${Object.entries(s.networks).map(([k,n])=>`<button class="net" data-net="${k}" aria-pressed="${k===network}"><i style="background:${netColor[k]}"></i>${esc(n)}</button>`).join('')}</div></div>
-      <div class="field"><label for="mm">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="mm" inputmode="tel" value="${esc(S.user.phone.replace('+233',''))}"></div></div>
+      <div class="field"><label for="mm">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="mm" inputmode="tel" value="${esc((S.user.phone||'').replace('+233',''))}" placeholder="24 123 4567"></div></div>
       <p class="err" id="eTop" role="alert"></p>
       <button class="btn primary block" id="bTop"></button>`;
     v.querySelector('#bk').addEventListener('click',()=>go(view.then?'buy':'wallet',view.then||{}));
@@ -652,13 +663,14 @@ button.item:hover{border-color:var(--line2)}
     v.innerHTML=`<h1 class="h1">Account</h1>
       <div class="card" style="padding:1.2rem;display:grid;gap:1rem">
         <div class="field"><label for="aName">Name</label><input class="input" id="aName" maxlength="80" value="${esc(S.user.name)}"></div>
-        <div class="field"><span class="lbl">Phone</span><div class="input" style="display:flex;align-items:center;color:var(--muted)">${esc(S.user.phone)}</div></div>
+        ${S.user.email?`<div class="field"><span class="lbl">Email (for sign-in)</span><div class="input" style="display:flex;align-items:center;color:var(--muted);word-break:break-all">${esc(S.user.email)}</div></div>`:""}
+        <div class="field"><label for="aPhone">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="aPhone" inputmode="tel" placeholder="24 123 4567" value="${esc((S.user.phone||"").replace("+233",""))}"></div></div>
         <button class="btn blue" id="aSave">Save</button>
       </div>
       <button class="btn ghost block" id="aOut">Sign out</button>
       <button class="btn danger block" id="aAll">Sign out on all devices</button>
       <p class="hint" style="text-align:center">SwiftGo · a Lymexa company</p>`;
-    v.querySelector('#aSave').addEventListener('click',async e=>{SG.busy(e.currentTarget,true);try{const j=await api('PATCH','/me',{name:v.querySelector('#aName').value});S.user=j.user;SG.toast('Saved','ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(v.querySelector('#aSave'),false);}});
+    v.querySelector('#aSave').addEventListener('click',async e=>{SG.busy(e.currentTarget,true);try{const ph=v.querySelector('#aPhone').value.replace(/\D/g,'');const j=await api('PATCH','/me',{name:v.querySelector('#aName').value,phone:ph?'0'+ph.replace(/^0/,''):''});S.user=j.user;SG.toast('Saved','ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(v.querySelector('#aSave'),false);}});
     v.querySelector('#aOut').addEventListener('click',()=>{store.set('tickets',[]);store.set('me',null);signedOut();});
     v.querySelector('#aAll').addEventListener('click',async()=>{try{await api('POST','/auth/signout-all');}catch{}store.set('tickets',[]);store.set('me',null);signedOut();SG.toast('Signed out everywhere.');});
   }

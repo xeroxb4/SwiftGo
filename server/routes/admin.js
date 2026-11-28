@@ -52,7 +52,7 @@ router.get(
       User.aggregate([{ $match: { role: 'passenger' } }, { $group: { _id: null, total: { $sum: '$balance' } } }]),
       Vehicle.countDocuments({ active: true }),
       Route.countDocuments({ active: true }),
-      Transaction.find({ status: 'success' }).sort({ createdAt: -1 }).limit(8).populate('user', 'phone name').lean(),
+      Transaction.find({ status: 'success' }).sort({ createdAt: -1 }).limit(8).populate('user', 'phone email name').lean(),
     ]);
     const series = [];
     for (let i = 0; i < days; i++) {
@@ -68,7 +68,7 @@ router.get(
       totals: { passengers, walletFloat: (wallets[0] && wallets[0].total) || 0, vehicles, routes },
       live: { buses: live.length, onBoard: live.reduce((s, t) => s + Math.max(0, t.boarded - t.alighted), 0) },
       series,
-      recent: recent.map((x) => ({ type: x.type, amount: x.amount, at: x.createdAt, who: x.user ? x.user.name || x.user.phone : '', provider: x.provider })),
+      recent: recent.map((x) => ({ type: x.type, amount: x.amount, at: x.createdAt, who: x.user ? x.user.name || x.user.phone || x.user.email : '', provider: x.provider })),
     });
   })
 );
@@ -294,9 +294,9 @@ router.get(
     if (q) {
       const phone = normalizePhone(q);
       const digits = q.replace(/\D/g, '');
-      filter.$or = [{ name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : [])];
+      filter.$or = [{ name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : []), ...(q.length >= 3 ? [{ email: { $regex: escRe(q), $options: 'i' } }] : [])];
     }
-    const items = await User.find(filter).sort({ createdAt: -1 }).limit(100).select('phone name balance status createdAt lastSeenAt').lean();
+    const items = await User.find(filter).sort({ createdAt: -1 }).limit(100).select('phone email name balance status createdAt lastSeenAt').lean();
     res.json({ items });
   })
 );
@@ -347,7 +347,7 @@ router.get(
   '/passengers/:id',
   asyncRoute(async (req, res) => {
     if (!isId(req.params.id)) throw httpError(404, 'Passenger not found.');
-    const u = await User.findOne({ _id: req.params.id, role: 'passenger' }).select('phone name balance status createdAt lastSeenAt').lean();
+    const u = await User.findOne({ _id: req.params.id, role: 'passenger' }).select('phone email name balance status createdAt lastSeenAt').lean();
     if (!u) throw httpError(404, 'Passenger not found.');
     const [txns, tks, spent] = await Promise.all([
       Transaction.find({ user: u._id }).sort({ createdAt: -1 }).limit(80).lean(),
@@ -375,7 +375,7 @@ const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function userIds(q) {
   const phone = normalizePhone(q);
   const digits = q.replace(/\D/g, '');
-  const users = await User.find({ $or: [{ name: { $regex: escRe(q), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : [])] })
+  const users = await User.find({ $or: [{ name: { $regex: escRe(q), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : []), ...(q.length >= 3 ? [{ email: { $regex: escRe(q), $options: 'i' } }] : [])] })
     .select('_id')
     .limit(200)
     .lean();
@@ -393,7 +393,7 @@ router.get(
     const q = String(req.query.q || '').trim();
     if (q) f.$or = [{ user: { $in: await userIds(q) } }, { reference: q }];
     const [items, sums, pending] = await Promise.all([
-      Transaction.find(f).sort({ createdAt: -1 }).limit(300).populate('user', 'phone name').lean(),
+      Transaction.find(f).sort({ createdAt: -1 }).limit(300).populate('user', 'phone email name').lean(),
       Transaction.aggregate([{ $match: { ...f, status: 'success' } }, { $group: { _id: '$type', v: { $sum: '$amount' }, n: { $sum: 1 } } }]),
       Transaction.countDocuments({ ...f, status: 'pending' }),
     ]);
@@ -422,7 +422,7 @@ router.get(
       .sort({ createdAt: -1 })
       .limit(300)
       .select('-token')
-      .populate([{ path: 'user', select: 'phone name' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'vehicle', select: 'plate label' }])
+      .populate([{ path: 'user', select: 'phone email name' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'vehicle', select: 'plate label' }])
       .lean();
     res.json({ items });
   })
@@ -434,7 +434,7 @@ router.get(
     const t = await Ticket.findById(req.params.id)
       .select('-token')
       .populate([
-        { path: 'user', select: 'phone name balance' },
+        { path: 'user', select: 'phone email name balance' },
         { path: 'route', select: 'code name color' },
         { path: 'from', select: 'name' },
         { path: 'to', select: 'name' },
@@ -715,7 +715,7 @@ router.get(
     const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : passes.todayStr();
     const items = await Ticket.find({ departure: req.params.depId, serviceDate: date })
       .select('-token')
-      .populate([{ path: 'user', select: 'name phone' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }])
+      .populate([{ path: 'user', select: 'name phone email' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }])
       .sort({ validFrom: 1 })
       .lean();
     res.json({ items });
@@ -731,7 +731,7 @@ router.get(
     const list = await Pass.find(f)
       .sort({ createdAt: -1 })
       .limit(200)
-      .populate([{ path: 'user', select: 'name phone' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'out', select: 'time' }, { path: 'back', select: 'time' }])
+      .populate([{ path: 'user', select: 'name phone email' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'out', select: 'time' }, { path: 'back', select: 'time' }])
       .lean();
     const counts = await Ticket.aggregate([{ $match: { pass: { $in: list.map((p) => p._id) } } }, { $group: { _id: { p: '$pass', s: '$status' }, n: { $sum: 1 } } }]);
     const c = (p, s) => (counts.find((x) => String(x._id.p) === String(p._id) && x._id.s === s) || {}).n || 0;

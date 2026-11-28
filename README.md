@@ -6,7 +6,7 @@ Client and server live together in this one folder.
 | Address | Who | What |
 | --- | --- | --- |
 | `/` | everyone | SwiftGo landing page |
-| `/app` | passengers | sign in with phone + SMS code, top up wallet, buy tickets, show QR ticket (works offline) |
+| `/app` | passengers | sign up / sign in with email + emailed code, top up wallet, buy tickets, show QR ticket (works offline) |
 | `/driver` | drivers | scan tickets with the phone camera, works offline, syncs later |
 | `/ops` | operators | routes, stops, fares, buses, staff, passengers, tickets, money, scans |
 

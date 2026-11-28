@@ -4,10 +4,11 @@ const { ObjectId } = Schema.Types;
 
 const define = (name, schema) => models[name] || model(name, schema);
 
-// People: passengers sign in with phone + SMS code; drivers and operators with phone + PIN.
+// People: passengers sign in with an emailed code (or an SMS code); drivers and operators with phone + PIN.
 const UserSchema = new Schema(
   {
-    phone: { type: String, required: true, unique: true, match: /^\+233\d{9}$/ },
+    phone: { type: String, match: /^\+233\d{9}$/ }, // required for staff; for passengers it's their mobile money number
+    email: { type: String, trim: true, lowercase: true, maxlength: 120, match: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/ },
     name: { type: String, trim: true, maxlength: 80, default: '' },
     role: { type: String, enum: ['passenger', 'driver', 'admin'], default: 'passenger', index: true },
     pinHash: { type: String, default: '' }, // drivers and admins only (scrypt)
@@ -18,9 +19,17 @@ const UserSchema = new Schema(
   },
   { timestamps: true }
 );
+// Unique when present (many passengers have no phone or no email yet)
+UserSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } });
+UserSchema.index({ email: 1 }, { unique: true, partialFilterExpression: { email: { $type: 'string' } } });
+UserSchema.pre('validate', function () {
+  if (this.role !== 'passenger' && !this.phone) this.invalidate('phone', 'Staff accounts need a phone number.');
+  if (this.role === 'passenger' && !this.phone && !this.email) this.invalidate('email', 'A passenger needs an email address or a phone number.');
+});
 
+// A one-time sign-in code, sent to a phone number or an email address (`to`)
 const OtpSchema = new Schema({
-  phone: { type: String, required: true, index: true },
+  to: { type: String, required: true, index: true },
   codeHash: { type: String, required: true },
   attempts: { type: Number, default: 0 },
   expiresAt: { type: Date, required: true, index: { expires: 0 } }, // MongoDB deletes it after expiry

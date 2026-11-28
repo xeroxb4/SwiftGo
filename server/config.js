@@ -15,6 +15,10 @@ const config = {
   mnotifyKey: (env.MNOTIFY_API_KEY || '').trim().replace(/^['"]|['"]$/g, ''), // tolerate stray spaces or quotes from pasting
   hubtelClientId: (env.HUBTEL_CLIENT_ID || '').trim(),
   hubtelClientSecret: (env.HUBTEL_CLIENT_SECRET || '').trim(),
+  smtpHost: env.SMTP_HOST || '',
+  smtpPort: Number(env.SMTP_PORT) || 465,
+  smtpUser: (env.SMTP_USER || '').trim(),
+  smtpPass: (env.SMTP_PASS || '').replace(/\s+/g, ''), // Gmail shows app passwords in groups of 4 with spaces
   smsSender: (env.SMS_SENDER_ID || 'SwiftGo').slice(0, 11), // sender names are at most 11 characters
   paymentsMode: ['demo', 'paystack', 'off'].includes(env.PAYMENTS_MODE) ? env.PAYMENTS_MODE : 'off',
   paystackSecret: env.PAYSTACK_SECRET_KEY || '',
@@ -24,6 +28,9 @@ const config = {
   maxWallet: 200000, // pesewas (GH₵ 2,000.00)
 };
 
+config.mailReady = !!(config.smtpHost && config.smtpUser && config.smtpPass);
+config.mailFrom = env.MAIL_FROM || (config.smtpUser ? `SwiftGo <${config.smtpUser}>` : '');
+
 // Problems that stop money features from working safely
 config.problems = () => {
   const p = [];
@@ -32,6 +39,7 @@ config.problems = () => {
   if (!config.ticketPrivateKey || !config.ticketPublicKey) p.push('TICKET_PRIVATE_KEY / TICKET_PUBLIC_KEY are not set');
   if (config.paymentsMode === 'paystack' && !config.paystackSecret) p.push('PAYSTACK_SECRET_KEY is not set');
   if (config.isProduction && config.otpDevEcho) p.push('OTP_DEV_ECHO must be off in production');
+  if (config.isProduction && !config.mailReady) p.push('Sign-in emails are not set up (SMTP_HOST, SMTP_USER, SMTP_PASS)');
   if (config.otpProvider === 'mnotify' && !config.mnotifyKey) p.push('MNOTIFY_API_KEY is not set');
   if (config.otpProvider === 'hubtel' && (!config.hubtelClientId || !config.hubtelClientSecret)) p.push('HUBTEL_CLIENT_ID and HUBTEL_CLIENT_SECRET are not set');
   if (!['console', 'mnotify', 'hubtel'].includes(config.otpProvider)) p.push('OTP_PROVIDER must be mnotify, hubtel or console');

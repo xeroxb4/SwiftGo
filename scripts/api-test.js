@@ -37,6 +37,7 @@ const srv = app.listen(0, async () => {
   try {
     for (let i = 0; i < 30; i++) { const [, h] = await call('GET', '/api/health'); if (h.db === 'connected') break; await new Promise(r => setTimeout(r, 500)); }
     await mongoose.connection.db.dropDatabase();
+    for (const m of Object.values(require(root + '/server/models'))) await m.syncIndexes(); // rebuild unique rules after the wipe
     const [, h] = await call('GET', '/api/health'); ok('health ready', h.ready, h);
 
     await User.create({ phone: '+233200000001', name: 'Op', role: 'admin', pinHash: hashPin('1234') });
@@ -64,6 +65,22 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('POST', '/api/auth/otp/request', { phone: '0200000002' }); const dcode = j.devCode;
     [s, j] = await call('POST', '/api/auth/otp/verify', { phone: '0200000002', code: dcode }); ok('staff number blocked from passenger sign-in', s === 403);
     [s, j] = await call('PATCH', '/api/me', { name: 'Ama' }, P); ok('name saved', j.user.name === 'Ama');
+
+    // ---- Email sign-up and sign-in ----
+    [s, j] = await call('POST', '/api/auth/email/request', { email: 'not-an-email' }); ok('bad email rejected', s === 400);
+    [s, j] = await call('POST', '/api/auth/email/request', { email: '  Kofi.Mensah@Gmail.com ' }); ok('email code requested (new account)', s === 200 && j.email === 'kofi.mensah@gmail.com' && j.isNew === true && /^\d{6}$/.test(j.devCode), j); const ecode = j.devCode;
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: ecode === '000000' ? '111111' : '000000' }); ok('wrong email code rejected', s === 400);
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'KOFI.MENSAH@gmail.com', code: ecode }); const E = j.token;
+    ok('email sign-up creates a passenger', s === 200 && j.user.role === 'passenger' && j.user.email === 'kofi.mensah@gmail.com' && j.user.phone === '' && j.isNew === true, j);
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: ecode }); ok('email code cannot be reused', s === 400);
+    [s, j] = await call('POST', '/api/auth/email/request', { email: 'yaa@gmail.com' }); const ycode = j.devCode;
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'yaa@gmail.com', code: ycode }); ok('second passenger without a phone is fine', s === 200 && j.user.phone === '');
+    [s, j] = await call('PATCH', '/api/me', { name: 'Kofi', phone: '024 555 0101' }, E); ok('phone already used by another account refused', s === 409, j);
+    [s, j] = await call('PATCH', '/api/me', { name: 'Kofi', phone: '0205550202' }, E); ok('name and mobile money number saved', s === 200 && j.user.name === 'Kofi' && j.user.phone === '+233205550202', j);
+    [s, j] = await call('POST', '/api/auth/email/request', { email: 'kofi.mensah@gmail.com' }); ok('returning email is not new', j.isNew === false);
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: j.devCode }); ok('signs back into the same account', j.user.name === 'Kofi' && j.isNew === false);
+    [s, j] = await call('GET', '/api/admin/passengers?q=mensah@gm', null, OP); ok('operator finds passenger by email', j.items.length === 1 && j.items[0].email === 'kofi.mensah@gmail.com', j.items);
+    [s, j] = await call('GET', '/api/admin/passengers?q=' + encodeURIComponent('a(b'), null, OP); ok('odd search text is safe', s === 200);
     [s, j] = await call('GET', '/api/admin/overview', null, P); ok('passenger blocked from operator API', s === 403);
 
     [s, j] = await call('POST', '/api/tickets', { route: R, from: st[0], to: st[1], key: key() }, P); ok('buy with empty wallet blocked', s === 402);
@@ -74,7 +91,7 @@ const srv = app.listen(0, async () => {
 
     const bk = key();
     [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[0], key: bk }, P); ok('ticket bought', s === 201 && j.balance === 1650 && j.ticket.qr.startsWith('<svg')); const T1 = j.ticket;
-    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[0], key: bk }, P); ok('retried purchase: no double charge', j.balance === 1650 && j.ticket.id === T1.id);
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[0], key: bk }, P); ok('retried purchase: no double charge', j.balance === 1650 && j.ticket.id === T1.id, { s, j });
     [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[3], key: key() }, P); ok('no fare between stops → 404', s === 404);
     [s, j] = await call('POST', '/api/tickets', { route: R, from: st[0], to: st[0], key: key() }, P); ok('same start/end rejected', s === 400);
     const buys = await Promise.all([1, 2, 3, 4].map(() => call('POST', '/api/tickets', { route: R, from: st[0], to: st[3], key: key() }, P)));
@@ -186,7 +203,7 @@ const srv = app.listen(0, async () => {
     const pid = (await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id;
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: -100, note: 'test', key: key() }, OP); ok('debit larger than wallet refused', s === 400);
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: 1, note: 'goodwill', key: key() }, OP); ok('operator credit adjustment', s === 200 && j.balance === after + 100, j);
-    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 1, j.today);
+    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 3, j.today);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '12' }, OP); ok('short PIN rejected', s === 400);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '4321' }, OP); ok('driver added', s === 201);
     [s, j] = await call('PATCH', `/api/admin/staff/${j.id}`, { status: 'suspended' }, OP);

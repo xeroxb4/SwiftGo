@@ -16,6 +16,15 @@ async function connect() {
       });
   }
   cached.conn = await cached.promise;
+  if (!cached.indexed) {
+    cached.indexed = true;
+    // Bring the users' indexes up to date once per start (phone became optional when email sign-in arrived)
+    try {
+      await require('./models').User.syncIndexes();
+    } catch (err) {
+      console.error('[db] could not update user indexes:', err.message);
+    }
+  }
   return cached.conn;
 }
 
