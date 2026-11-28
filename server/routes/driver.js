@@ -1,7 +1,9 @@
-// Driver validator: check tickets on board. Works online, and offline with sync later.
+// Driver app API: start a trip, check tickets on board, mark arrivals (who gets off where), end the trip.
+// Scans and arrivals made with no signal are queued on the phone and sent later through /sync.
 const express = require('express');
-const { Ticket, Validation, Vehicle, Route } = require('../models');
+const { Ticket, Validation, Vehicle, Route, Trip } = require('../models');
 const { verifyTicket, publicJwk } = require('../lib/ticketsign');
+const trips = require('../lib/trips');
 const { asyncRoute, httpError, isId } = require('../lib/util');
 const { requireUser } = require('../middleware/auth');
 const { publicUser } = require('./auth');
@@ -9,36 +11,115 @@ const { publicUser } = require('./auth');
 const router = express.Router();
 router.use(requireUser('driver', 'admin'));
 
-// Everything the driver device needs to keep working with no network
+// Everything the driver phone needs to keep working with no network
 router.get(
   '/bootstrap',
   asyncRoute(async (req, res) => {
-    const [vehicles, routes] = await Promise.all([
+    const [vehicles, routes, current] = await Promise.all([
       Vehicle.find({ active: true }).select('plate label capacity route').sort({ label: 1, plate: 1 }).lean(),
-      Route.find({ active: true }).populate({ path: 'stops', select: 'name' }).select('code name color stops').lean(),
+      Route.find({ active: true }).populate({ path: 'stops', select: 'name area' }).select('code name color stops schedule').lean(),
+      Trip.findOne(trips.activeFilter({ driver: req.user._id })).sort({ startedAt: -1 }),
     ]);
     res.json({
       user: publicUser(req.user),
       publicKey: publicJwk(),
       serverTime: Date.now(),
       vehicles: vehicles.map((v) => ({ id: String(v._id), plate: v.plate, label: v.label, capacity: v.capacity, route: v.route ? String(v.route) : null })),
-      routes: routes.map((r) => ({ id: String(r._id), code: r.code, name: r.name, color: r.color, stops: (r.stops || []).map((s) => ({ id: String(s._id), name: s.name })) })),
+      routes: routes.map((r) => ({ id: String(r._id), code: r.code, name: r.name, color: r.color, schedule: r.schedule, stops: (r.stops || []).map((s) => ({ id: String(s._id), name: s.name, area: s.area || '' })) })),
+      trip: current ? await trips.tripOut(current) : null,
     });
   })
 );
 
-// One scan. Same rules as the device uses offline, plus the server's record of used tickets.
-async function check({ token, vehicle, scannedAt, offline, clientId }, driver) {
+// ---------- Trips ----------
+const ownTrip = async (req) => {
+  if (!isId(req.params.id)) throw httpError(404, 'Trip not found.');
+  const t = await Trip.findById(req.params.id);
+  if (!t) throw httpError(404, 'Trip not found.');
+  if (req.user.role !== 'admin' && String(t.driver) !== String(req.user._id)) throw httpError(403, 'This is not your trip.');
+  return t;
+};
+
+router.get(
+  '/trips/current',
+  asyncRoute(async (req, res) => {
+    const t = await Trip.findOne(trips.activeFilter({ driver: req.user._id })).sort({ startedAt: -1 });
+    res.json({ trip: t ? await trips.tripOut(t) : null });
+  })
+);
+
+router.post(
+  '/trips',
+  asyncRoute(async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.clientId === 'string' && b.clientId) {
+      const seen = await Trip.findOne({ clientId: b.clientId });
+      if (seen) return res.json({ trip: await trips.tripOut(seen) });
+    }
+    if (!isId(b.vehicle)) throw httpError(400, 'Choose your bus first.');
+    const vehicle = await Vehicle.findOne({ _id: b.vehicle, active: true }).lean();
+    if (!vehicle) throw httpError(404, 'This bus is not in service.');
+    const routeId = vehicle.route ? String(vehicle.route) : b.route;
+    if (!isId(routeId)) throw httpError(400, 'Choose the route you are driving.');
+    const route = await Route.findOne({ _id: routeId, active: true }).lean();
+    if (!route) throw httpError(404, 'This route is not running.');
+    if (!route.stops || route.stops.length < 2) throw httpError(400, 'This route has no stops yet.');
+    const direction = b.direction === 'down' ? 'down' : 'up';
+    // One active trip per driver and per bus: finish any that was left open
+    const open = await Trip.find({ status: 'active', $or: [{ driver: req.user._id }, { vehicle: vehicle._id }] });
+    for (const o of open) await trips.end(o);
+    const trip = await Trip.create({
+      vehicle: vehicle._id,
+      route: route._id,
+      driver: req.user._id,
+      direction,
+      stops: trips.travelOrder(route, direction),
+      at: 0,
+      visits: [],
+      clientId: typeof b.clientId === 'string' && b.clientId ? b.clientId.slice(0, 64) : undefined,
+    });
+    await trips.arrive(trip, 0);
+    res.status(201).json({ trip: await trips.tripOut(trip) });
+  })
+);
+
+// Arrived at a stop: returns who to drop off here, and the updated trip
+router.post(
+  '/trips/:id/arrive',
+  asyncRoute(async (req, res) => {
+    const trip = await ownTrip(req);
+    if (trip.status !== 'active') return res.json({ dropped: [], trip: await trips.tripOut(trip) });
+    const when = req.body && req.body.at ? new Date(req.body.at) : new Date();
+    const { dropped } = await trips.arrive(trip, req.body && req.body.index, Number.isNaN(when.getTime()) ? new Date() : when);
+    const fresh = await Trip.findById(trip._id);
+    res.json({ dropped, trip: await trips.tripOut(fresh) });
+  })
+);
+
+router.post(
+  '/trips/:id/end',
+  asyncRoute(async (req, res) => {
+    const trip = await ownTrip(req);
+    await trips.end(trip);
+    res.json({ trip: await trips.tripOut(await Trip.findById(trip._id)) });
+  })
+);
+
+// ---------- Checking tickets ----------
+// One scan. Same rules as the phone uses offline, plus the server's record of used tickets.
+async function check({ token, vehicle, trip: tripId, scannedAt, offline, clientId }, driver) {
   const when = scannedAt ? new Date(scannedAt) : new Date();
   const at = Number.isNaN(when.getTime()) || when > new Date(Date.now() + 5 * 60 * 1000) ? new Date() : when;
   if (clientId) {
     const seen = await Validation.findOne({ clientId }).lean();
     if (seen) return { result: seen.result, duplicate: true };
   }
-  const veh = isId(vehicle) ? await Vehicle.findById(vehicle).lean() : null;
+  const trip = isId(tripId) ? await Trip.findById(tripId) : null;
+  const vehId = trip ? trip.vehicle : isId(vehicle) ? vehicle : null;
+  const veh = vehId ? await Vehicle.findById(vehId).lean() : null;
   const payload = verifyTicket(token);
   const log = (result, ticket) =>
-    Validation.create({ ticket, vehicle: veh && veh._id, driver: driver._id, scannedAt: at, offline: !!offline, result, clientId: clientId || undefined }).catch((e) => {
+    Validation.create({ ticket, vehicle: veh && veh._id, driver: driver._id, trip: trip && trip._id, scannedAt: at, offline: !!offline, result, clientId: clientId || undefined }).catch((e) => {
       if (e.code !== 11000) throw e;
     });
 
@@ -46,13 +127,31 @@ async function check({ token, vehicle, scannedAt, offline, clientId }, driver) {
     await log('invalid');
     return { result: 'invalid' };
   }
-  const ticket = await Ticket.findById(payload.i).populate([{ path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'route', select: 'code name' }]);
+  const ticket = await Ticket.findById(payload.i).populate([{ path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'route', select: 'code name' }, { path: 'user', select: 'name' }]);
   if (!ticket) {
     await log('invalid');
     return { result: 'invalid' };
   }
-  const info = { code: ticket.code, from: ticket.from && ticket.from.name, to: ticket.to && ticket.to.name, route: ticket.route && ticket.route.code, fare: ticket.fare };
-  if (veh && veh.route && String(veh.route) !== String(ticket.route._id)) {
+  const info = {
+    id: String(ticket._id),
+    code: ticket.code,
+    name: trips.firstName(ticket.user),
+    from: ticket.from && ticket.from.name,
+    to: ticket.to && ticket.to.name,
+    toId: ticket.to && String(ticket.to._id),
+    fromId: ticket.from && String(ticket.from._id),
+    route: ticket.route && ticket.route.code,
+    fare: ticket.fare,
+  };
+  if (trip) {
+    // offline scans were checked against the bus position on the phone at the time
+    const problem = trips.tripProblem(trip, ticket, { ignorePosition: !!offline });
+    if (problem) {
+      await log(problem, ticket._id);
+      return { result: problem, ...info };
+    }
+    info.stopsToGo = trips.idx(trip, ticket.to) - trip.at;
+  } else if (veh && veh.route && String(veh.route) !== String(ticket.route._id)) {
     await log('wrong_route', ticket._id);
     return { result: 'wrong_route', ...info };
   }
@@ -72,12 +171,20 @@ async function check({ token, vehicle, scannedAt, offline, clientId }, driver) {
   // Atomic: only one scan can ever turn an issued ticket into a used one
   const used = await Ticket.findOneAndUpdate(
     { _id: ticket._id, status: { $in: ['issued', 'expired'] } },
-    { status: 'used', usedAt: at, vehicle: veh && veh._id, driver: driver._id },
+    { status: 'used', usedAt: at, vehicle: veh && veh._id, driver: driver._id, ...(trip ? { trip: trip._id } : {}) },
     { returnDocument: 'after' }
   );
   if (!used) {
     await log('already_used', ticket._id);
     return { result: 'already_used', ...info };
+  }
+  if (trip) {
+    await Trip.updateOne({ _id: trip._id }, { $inc: { boarded: 1 } });
+    // a late offline sync after the bus already passed their stop: they're off
+    if (trips.idx(trip, ticket.to) <= trip.at && offline) {
+      await Ticket.updateOne({ _id: ticket._id }, { alightedAt: at });
+      await Trip.updateOne({ _id: trip._id }, { $inc: { alighted: 1 } });
+    }
   }
   await log('ok', ticket._id);
   return { result: 'ok', ...info };
@@ -88,19 +195,51 @@ router.post(
   asyncRoute(async (req, res) => {
     const b = req.body || {};
     if (typeof b.token !== 'string' || b.token.length > 2000) throw httpError(400, 'No ticket to check.');
-    res.json(await check({ token: b.token, vehicle: b.vehicle, scannedAt: b.scannedAt, offline: false, clientId: b.clientId }, req.user));
+    res.json(await check({ token: b.token, vehicle: b.vehicle, trip: b.trip, scannedAt: b.scannedAt, offline: false, clientId: b.clientId }, req.user));
   })
 );
 
-// Scans made while offline, sent when the device is back online
+// A passenger whose phone has died can read out their ticket code; the driver types it in
+const lookupLimit = require('express-rate-limit')({ windowMs: 10 * 60 * 1000, limit: 40, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: 'Too many code look-ups. Please wait a few minutes.' } });
+router.post(
+  '/lookup',
+  lookupLimit,
+  asyncRoute(async (req, res) => {
+    const raw = String((req.body && req.body.code) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.length !== 6) throw httpError(400, 'Ticket codes have 6 letters and numbers, e.g. K7Q-4M2.');
+    const t = await Ticket.findOne({ code: `${raw.slice(0, 3)}-${raw.slice(3)}` }).select('token').lean();
+    if (!t) throw httpError(404, 'No ticket has that code. Check it with the passenger.');
+    res.json({ token: t.token });
+  })
+);
+
+// Work done with no signal, sent in order when the phone is back online.
+// Items: { kind: 'scan', token, trip, vehicle, clientId, scannedAt } | { kind: 'arrive', trip, index, at, clientId } | { kind: 'end', trip, at, clientId }
 router.post(
   '/sync',
   asyncRoute(async (req, res) => {
     const items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 300) : [];
     const results = [];
     for (const it of items) {
-      if (!it || typeof it.token !== 'string' || typeof it.clientId !== 'string') continue;
-      results.push({ clientId: it.clientId, ...(await check({ ...it, offline: true }, req.user)) });
+      if (!it || typeof it.clientId !== 'string') continue;
+      const kind = it.kind || 'scan';
+      try {
+        if (kind === 'scan') {
+          if (typeof it.token !== 'string') continue;
+          results.push({ clientId: it.clientId, ...(await check({ ...it, offline: true }, req.user)) });
+        } else if (kind === 'arrive' || kind === 'end') {
+          const t = isId(it.trip) ? await Trip.findById(it.trip) : null;
+          if (t && (req.user.role === 'admin' || String(t.driver) === String(req.user._id)) && t.status === 'active') {
+            const when = it.at && !Number.isNaN(new Date(it.at).getTime()) ? new Date(it.at) : new Date();
+            if (kind === 'arrive') await trips.arrive(t, it.index, when);
+            else await trips.end(t, when);
+          }
+          results.push({ clientId: it.clientId, result: 'ok' });
+        }
+      } catch (err) {
+        if (err.status) results.push({ clientId: it.clientId, result: 'error' });
+        else throw err;
+      }
     }
     res.json({ results });
   })
@@ -111,8 +250,12 @@ router.get(
   asyncRoute(async (req, res) => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    const ok = await Validation.countDocuments({ driver: req.user._id, result: 'ok', scannedAt: { $gte: start } });
-    res.json({ boarded: ok });
+    const [ok, bad, tripsToday] = await Promise.all([
+      Validation.countDocuments({ driver: req.user._id, result: 'ok', scannedAt: { $gte: start } }),
+      Validation.countDocuments({ driver: req.user._id, result: { $ne: 'ok' }, scannedAt: { $gte: start } }),
+      Trip.countDocuments({ driver: req.user._id, startedAt: { $gte: start } }),
+    ]);
+    res.json({ boarded: ok, rejected: bad, trips: tripsToday });
   })
 );
 

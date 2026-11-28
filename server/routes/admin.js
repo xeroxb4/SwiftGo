@@ -1,7 +1,9 @@
 // Operator dashboard API: network setup, fleet, staff, passengers, money and reports.
 const express = require('express');
-const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation } = require('../models');
+const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip } = require('../models');
 const wallet = require('../lib/wallet');
+const trips = require('../lib/trips');
+const config = require('../config');
 const { hashPin, validPin } = require('../lib/pins');
 const { pair } = require('../lib/network');
 const { asyncRoute, httpError, pick, isId, normalizePhone, toPesewas } = require('../lib/util');
@@ -37,6 +39,7 @@ router.get(
       { $match: { ...match, createdAt: { $gte: since } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, v: value } },
     ];
+    const live = await Trip.find(trips.activeFilter()).select('boarded alighted').lean();
     const [fareDays, topupDays, ticketDays, valToday, passengers, wallets, vehicles, routes, recent] = await Promise.all([
       Transaction.aggregate(byDay({ type: 'fare', status: 'success' }, { $sum: { $multiply: ['$amount', -1] } })),
       Transaction.aggregate(byDay({ type: 'topup', status: 'success' }, { $sum: '$amount' })),
@@ -60,6 +63,7 @@ router.get(
     res.json({
       today: { fares: t.fares, topups: t.topups, tickets: t.tickets, boarded: (valToday.find((v) => v._id === 'ok') || {}).n || 0, rejected: valToday.filter((v) => v._id !== 'ok').reduce((s, v) => s + v.n, 0) },
       totals: { passengers, walletFloat: (wallets[0] && wallets[0].total) || 0, vehicles, routes },
+      live: { buses: live.length, onBoard: live.reduce((s, t) => s + Math.max(0, t.boarded - t.alighted), 0) },
       series,
       recent: recent.map((x) => ({ type: x.type, amount: x.amount, at: x.createdAt, who: x.user ? x.user.name || x.user.phone : '', provider: x.provider })),
     });
@@ -67,7 +71,13 @@ router.get(
 );
 
 // ---------- Stops ----------
-router.get('/stops', asyncRoute(async (req, res) => res.json({ items: await Stop.find().sort({ name: 1 }).lean() })));
+router.get(
+  '/stops',
+  asyncRoute(async (req, res) => {
+    const [items, rs] = await Promise.all([Stop.find().sort({ name: 1 }).lean(), Route.find().select('code stops').lean()]);
+    res.json({ items: items.map((s) => ({ ...s, routes: rs.filter((r) => r.stops.some((x) => String(x) === String(s._id))).map((r) => r.code) })) });
+  })
+);
 router.post('/stops', asyncRoute(async (req, res) => res.status(201).json(await save(() => Stop.create(pick(req.body, ['name', 'area', 'lat', 'lng']))))));
 router.patch(
   '/stops/:id',
@@ -123,6 +133,16 @@ router.patch(
   })
 );
 
+router.delete(
+  '/routes/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
+    if (await Ticket.exists({ route: req.params.id })) throw httpError(409, 'Tickets have been sold on this route, so it is kept for the records. Pause it instead.');
+    await Promise.all([Fare.deleteMany({ route: req.params.id }), Vehicle.updateMany({ route: req.params.id }, { $unset: { route: 1 } }), Route.deleteOne({ _id: req.params.id })]);
+    res.json({ ok: true });
+  })
+);
+
 // Fare table for a route: [{a, b, price}] (price in GH₵)
 router.get(
   '/routes/:id/fares',
@@ -158,7 +178,34 @@ router.put(
 );
 
 // ---------- Vehicles ----------
-router.get('/vehicles', asyncRoute(async (req, res) => res.json({ items: await Vehicle.find().populate('route', 'code name').sort({ label: 1, plate: 1 }).lean() })));
+const startOfDay = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+router.get(
+  '/vehicles',
+  asyncRoute(async (req, res) => {
+    const today = startOfDay();
+    const [items, live, scans, tripsToday] = await Promise.all([
+      Vehicle.find().populate('route', 'code name color').sort({ label: 1, plate: 1 }).lean(),
+      Trip.find(trips.activeFilter()).populate('driver', 'name phone').populate('stops', 'name').lean(),
+      Validation.aggregate([{ $match: { result: 'ok', scannedAt: { $gte: today } } }, { $group: { _id: '$vehicle', n: { $sum: 1 } } }]),
+      Trip.aggregate([{ $match: { startedAt: { $gte: today } } }, { $group: { _id: '$vehicle', n: { $sum: 1 } } }]),
+    ]);
+    const n = (arr, id) => (arr.find((x) => String(x._id) === String(id)) || {}).n || 0;
+    res.json({
+      items: items.map((v) => {
+        const t = live.find((x) => String(x.vehicle) === String(v._id));
+        return {
+          ...v,
+          today: { boarded: n(scans, v._id), trips: n(tripsToday, v._id) },
+          trip: t ? { id: String(t._id), driver: t.driver ? t.driver.name || t.driver.phone : '', atName: t.stops[t.at] ? t.stops[t.at].name : '', onBoard: Math.max(0, t.boarded - t.alighted) } : null,
+        };
+      }),
+    });
+  })
+);
 router.post('/vehicles', asyncRoute(async (req, res) => res.status(201).json(await save(() => Vehicle.create(pick(req.body, ['plate', 'label', 'capacity', 'route', 'active']))))));
 router.patch(
   '/vehicles/:id',
@@ -175,7 +222,29 @@ router.patch(
 
 // ---------- Staff (drivers and operators) ----------
 const staffOut = (u) => ({ id: String(u._id), phone: u.phone, name: u.name, role: u.role, status: u.status, lastSeenAt: u.lastSeenAt });
-router.get('/staff', asyncRoute(async (req, res) => res.json({ items: (await User.find({ role: { $in: ['driver', 'admin'] } }).sort({ role: 1, name: 1 })).map(staffOut) })));
+router.get(
+  '/staff',
+  asyncRoute(async (req, res) => {
+    const today = startOfDay();
+    const [users, scans, tripsToday, live] = await Promise.all([
+      User.find({ role: { $in: ['driver', 'admin'] } }).sort({ role: 1, name: 1 }),
+      Validation.aggregate([{ $match: { scannedAt: { $gte: today } } }, { $group: { _id: { d: '$driver', ok: { $eq: ['$result', 'ok'] } }, n: { $sum: 1 } } }]),
+      Trip.aggregate([{ $match: { startedAt: { $gte: today } } }, { $group: { _id: '$driver', n: { $sum: 1 } } }]),
+      Trip.find(trips.activeFilter()).populate('vehicle', 'label plate').lean(),
+    ]);
+    const cnt = (id, ok) => (scans.find((x) => String(x._id.d) === String(id) && x._id.ok === ok) || {}).n || 0;
+    res.json({
+      items: users.map((u) => {
+        const t = live.find((x) => String(x.driver) === String(u._id));
+        return {
+          ...staffOut(u),
+          today: { boarded: cnt(u._id, true), rejected: cnt(u._id, false), trips: (tripsToday.find((x) => String(x._id) === String(u._id)) || {}).n || 0 },
+          onTrip: t ? (t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus') : null,
+        };
+      }),
+    });
+  })
+);
 router.post(
   '/staff',
   asyncRoute(async (req, res) => {
@@ -221,7 +290,8 @@ router.get(
     const filter = { role: 'passenger' };
     if (q) {
       const phone = normalizePhone(q);
-      filter.$or = [{ name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }, ...(phone ? [{ phone }] : []), { phone: { $regex: q.replace(/\D/g, '') || '^$' } }];
+      const digits = q.replace(/\D/g, '');
+      filter.$or = [{ name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : [])];
     }
     const items = await User.find(filter).sort({ createdAt: -1 }).limit(100).select('phone name balance status createdAt lastSeenAt').lean();
     res.json({ items });
@@ -268,30 +338,113 @@ router.post(
   })
 );
 
-// ---------- Money and tickets ----------
+
+// One passenger: wallet, tickets and every money movement
+router.get(
+  '/passengers/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Passenger not found.');
+    const u = await User.findOne({ _id: req.params.id, role: 'passenger' }).select('phone name balance status createdAt lastSeenAt').lean();
+    if (!u) throw httpError(404, 'Passenger not found.');
+    const [txns, tks, spent] = await Promise.all([
+      Transaction.find({ user: u._id }).sort({ createdAt: -1 }).limit(80).lean(),
+      Ticket.find({ user: u._id }).sort({ createdAt: -1 }).limit(60).select('-token').populate([{ path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'vehicle', select: 'label plate' }]).lean(),
+      Transaction.aggregate([{ $match: { user: u._id, status: 'success' } }, { $group: { _id: '$type', v: { $sum: '$amount' }, n: { $sum: 1 } } }]),
+    ]);
+    const s = (t) => spent.find((x) => x._id === t) || { v: 0, n: 0 };
+    res.json({ user: u, transactions: txns, tickets: tks, totals: { toppedUp: s('topup').v, spent: -s('fare').v, trips: s('fare').n, refunds: s('refund').v } });
+  })
+);
+
+// ---------- Money ----------
+const range = (q) => {
+  const f = {};
+  const from = q.from ? new Date(q.from) : null;
+  const to = q.to ? new Date(q.to) : null;
+  if (from && !Number.isNaN(from.getTime())) f.$gte = from;
+  if (to && !Number.isNaN(to.getTime())) {
+    to.setHours(23, 59, 59, 999);
+    f.$lte = to;
+  }
+  return Object.keys(f).length ? f : null;
+};
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+async function userIds(q) {
+  const phone = normalizePhone(q);
+  const digits = q.replace(/\D/g, '');
+  const users = await User.find({ $or: [{ name: { $regex: escRe(q), $options: 'i' } }, ...(phone ? [{ phone }] : []), ...(digits.length >= 4 ? [{ phone: { $regex: digits } }] : [])] })
+    .select('_id')
+    .limit(200)
+    .lean();
+  return users.map((u) => u._id);
+}
+
 router.get(
   '/transactions',
   asyncRoute(async (req, res) => {
     const f = {};
     if (['topup', 'fare', 'refund', 'adjustment'].includes(req.query.type)) f.type = req.query.type;
     if (['pending', 'success', 'failed'].includes(req.query.status)) f.status = req.query.status;
-    const items = await Transaction.find(f).sort({ createdAt: -1 }).limit(200).populate('user', 'phone name').lean();
-    res.json({ items });
+    const when = range(req.query);
+    if (when) f.createdAt = when;
+    const q = String(req.query.q || '').trim();
+    if (q) f.$or = [{ user: { $in: await userIds(q) } }, { reference: q }];
+    const [items, sums, pending] = await Promise.all([
+      Transaction.find(f).sort({ createdAt: -1 }).limit(300).populate('user', 'phone name').lean(),
+      Transaction.aggregate([{ $match: { ...f, status: 'success' } }, { $group: { _id: '$type', v: { $sum: '$amount' }, n: { $sum: 1 } } }]),
+      Transaction.countDocuments({ ...f, status: 'pending' }),
+    ]);
+    const s = (t) => sums.find((x) => x._id === t) || { v: 0, n: 0 };
+    res.json({ items, summary: { topups: s('topup'), fares: { v: -s('fare').v, n: s('fare').n }, refunds: s('refund'), adjustments: s('adjustment'), pending } });
   })
 );
+
+// ---------- Tickets ----------
 router.get(
   '/tickets',
   asyncRoute(async (req, res) => {
     const f = {};
     if (['issued', 'used', 'expired', 'refunded'].includes(req.query.status)) f.status = req.query.status;
-    if (req.query.code) f.code = String(req.query.code).toUpperCase().trim();
+    const q = String(req.query.q || '').trim();
+    if (q) {
+      const code = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      // Something shaped like a ticket code (e.g. K7Q-4M2) is searched as a code only
+      if (/^[A-Za-z0-9]{3}-?[A-Za-z0-9]{3}$/.test(q) && /[A-Za-z]/.test(q)) f.code = `${code.slice(0, 3)}-${code.slice(3)}`;
+      else f.$or = [...(code.length === 6 ? [{ code: `${code.slice(0, 3)}-${code.slice(3)}` }] : []), { user: { $in: await userIds(q) } }];
+    }
+    if (isId(req.query.route)) f.route = req.query.route;
+    const when = range(req.query);
+    if (when) f.createdAt = when;
     const items = await Ticket.find(f)
       .sort({ createdAt: -1 })
-      .limit(200)
+      .limit(300)
       .select('-token')
-      .populate([{ path: 'user', select: 'phone name' }, { path: 'route', select: 'code' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'vehicle', select: 'plate label' }])
+      .populate([{ path: 'user', select: 'phone name' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'vehicle', select: 'plate label' }])
       .lean();
     res.json({ items });
+  })
+);
+router.get(
+  '/tickets/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Ticket not found.');
+    const t = await Ticket.findById(req.params.id)
+      .select('-token')
+      .populate([
+        { path: 'user', select: 'phone name balance' },
+        { path: 'route', select: 'code name color' },
+        { path: 'from', select: 'name' },
+        { path: 'to', select: 'name' },
+        { path: 'vehicle', select: 'plate label' },
+        { path: 'driver', select: 'name phone' },
+      ])
+      .lean();
+    if (!t) throw httpError(404, 'Ticket not found.');
+    const [scans, money] = await Promise.all([
+      Validation.find({ ticket: t._id }).sort({ scannedAt: 1 }).populate([{ path: 'vehicle', select: 'plate label' }, { path: 'driver', select: 'name phone' }]).lean(),
+      Transaction.find({ ticket: t._id }).sort({ createdAt: 1 }).lean(),
+    ]);
+    res.json({ ticket: t, scans, money });
   })
 );
 // Refund an unused ticket to the passenger's wallet
@@ -305,15 +458,142 @@ router.post(
     res.json({ ok: true });
   })
 );
+
+// ---------- Scans ----------
+const RESULTS = ['ok', 'already_used', 'expired', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded'];
 router.get(
   '/validations',
   asyncRoute(async (req, res) => {
-    const items = await Validation.find()
+    const f = {};
+    if (req.query.result === 'rejected') f.result = { $ne: 'ok' };
+    else if (RESULTS.includes(req.query.result)) f.result = req.query.result;
+    if (isId(req.query.vehicle)) f.vehicle = req.query.vehicle;
+    if (isId(req.query.driver)) f.driver = req.query.driver;
+    if (req.query.mode === 'offline') f.offline = true;
+    const when = range(req.query);
+    if (when) f.scannedAt = when;
+    const items = await Validation.find(f)
       .sort({ scannedAt: -1 })
-      .limit(200)
+      .limit(300)
       .populate([{ path: 'vehicle', select: 'plate label' }, { path: 'driver', select: 'name phone' }, { path: 'ticket', select: 'code fare' }])
       .lean();
     res.json({ items });
+  })
+);
+
+// ---------- Live trips ----------
+router.get(
+  '/trips',
+  asyncRoute(async (req, res) => {
+    const st = req.query.status || 'active';
+    const f = st === 'ended' ? { status: 'ended' } : st === 'all' ? {} : trips.activeFilter();
+    if (isId(req.query.route)) f.route = req.query.route;
+    const list = await Trip.find(f).sort({ startedAt: -1 }).limit(150);
+    const out = [];
+    for (const t of list) out.push(await trips.tripOut(t, { withManifest: st === 'active' }));
+    res.json({ items: out });
+  })
+);
+router.get(
+  '/trips/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Trip not found.');
+    const t = await Trip.findById(req.params.id);
+    if (!t) throw httpError(404, 'Trip not found.');
+    res.json({ trip: await trips.tripOut(t) });
+  })
+);
+router.post(
+  '/trips/:id/end',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Trip not found.');
+    const t = await Trip.findById(req.params.id);
+    if (!t) throw httpError(404, 'Trip not found.');
+    await trips.end(t);
+    res.json({ ok: true });
+  })
+);
+
+// ---------- Reports ----------
+router.get(
+  '/reports',
+  asyncRoute(async (req, res) => {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    since.setDate(since.getDate() - (days - 1));
+    const sold = { createdAt: { $gte: since }, status: { $ne: 'refunded' } };
+    const [byRoute, byDay, boardByRoute, dropStops, fromStops, rejects, tripCount, topups] = await Promise.all([
+      Ticket.aggregate([{ $match: sold }, { $group: { _id: '$route', tickets: { $sum: 1 }, revenue: { $sum: '$fare' } } }]),
+      Ticket.aggregate([{ $match: sold }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, tickets: { $sum: 1 }, revenue: { $sum: '$fare' } } }]),
+      Ticket.aggregate([{ $match: { usedAt: { $gte: since } } }, { $group: { _id: '$route', boarded: { $sum: 1 } } }]),
+      Ticket.aggregate([{ $match: sold }, { $group: { _id: '$to', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }]),
+      Ticket.aggregate([{ $match: sold }, { $group: { _id: '$from', n: { $sum: 1 } } }, { $sort: { n: -1 } }, { $limit: 8 }]),
+      Validation.aggregate([{ $match: { scannedAt: { $gte: since }, result: { $ne: 'ok' } } }, { $group: { _id: '$result', n: { $sum: 1 } } }]),
+      Trip.countDocuments({ startedAt: { $gte: since } }),
+      Transaction.aggregate([{ $match: { createdAt: { $gte: since }, type: 'topup', status: 'success' } }, { $group: { _id: null, v: { $sum: '$amount' }, n: { $sum: 1 } } }]),
+    ]);
+    const [routes, stops] = await Promise.all([Route.find().select('code name color').lean(), Stop.find().select('name').lean()]);
+    const rinfo = (id) => {
+      const r = routes.find((x) => String(x._id) === String(id));
+      return r ? { code: r.code, name: r.name, color: r.color } : { code: '?', name: 'Deleted route', color: '#5E6880' };
+    };
+    const sname = (id) => (stops.find((s) => String(s._id) === String(id)) || {}).name || 'Deleted stop';
+    const series = [];
+    for (let i = 0; i < days; i++) {
+      const d = new Date(since);
+      d.setDate(since.getDate() + i);
+      const k = d.toISOString().slice(0, 10);
+      const x = byDay.find((y) => y._id === k) || {};
+      series.push({ day: k, tickets: x.tickets || 0, revenue: x.revenue || 0 });
+    }
+    res.json({
+      days,
+      since,
+      totals: {
+        tickets: byRoute.reduce((s, r) => s + r.tickets, 0),
+        revenue: byRoute.reduce((s, r) => s + r.revenue, 0),
+        boarded: boardByRoute.reduce((s, r) => s + r.boarded, 0),
+        trips: tripCount,
+        topups: (topups[0] && topups[0].v) || 0,
+        rejected: rejects.reduce((s, r) => s + r.n, 0),
+      },
+      routes: byRoute
+        .map((r) => ({ ...rinfo(r._id), id: String(r._id), tickets: r.tickets, revenue: r.revenue, boarded: (boardByRoute.find((b) => String(b._id) === String(r._id)) || {}).boarded || 0 }))
+        .sort((a, b) => b.revenue - a.revenue),
+      series,
+      topFrom: fromStops.map((s) => ({ name: sname(s._id), n: s.n })),
+      topTo: dropStops.map((s) => ({ name: sname(s._id), n: s.n })),
+      rejects: rejects.map((r) => ({ result: r._id, n: r.n })),
+    });
+  })
+);
+
+// ---------- System ----------
+router.get(
+  '/system',
+  asyncRoute(async (req, res) => {
+    const [passengers, drivers, operators, routes, stops, vehicles, tickets, tripsN, pendingTopups] = await Promise.all([
+      User.countDocuments({ role: 'passenger' }),
+      User.countDocuments({ role: 'driver' }),
+      User.countDocuments({ role: 'admin' }),
+      Route.countDocuments(),
+      Stop.countDocuments(),
+      Vehicle.countDocuments(),
+      Ticket.countDocuments(),
+      Trip.countDocuments(),
+      Transaction.countDocuments({ type: 'topup', status: 'pending', createdAt: { $lt: new Date(Date.now() - 15 * 60 * 1000) } }),
+    ]);
+    res.json({
+      payments: { mode: config.paymentsMode, live: config.paymentsMode === 'paystack' && /^sk_live_/.test(config.paystackSecret), keySet: !!config.paystackSecret },
+      sms: { provider: config.otpProvider, ready: config.otpProvider !== 'console' },
+      tickets: { validMinutes: config.ticketValidMinutes, signing: !!(config.ticketPrivateKey && config.ticketPublicKey) },
+      limits: { minTopup: config.minTopup, maxTopup: config.maxTopup, maxWallet: config.maxWallet },
+      problems: config.problems(),
+      counts: { passengers, drivers, operators, routes, stops, vehicles, tickets, trips: tripsN },
+      pendingTopups,
+      host: process.env.VERCEL ? 'Vercel' : process.env.RENDER ? 'Render' : 'This computer',
+    });
   })
 );
 

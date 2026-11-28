@@ -42,6 +42,16 @@ Each ticket is a signed token in a QR code. Driver phones check the signature wi
 are verified on the bus even with no network. Scans are queued on the phone and sent when it is back online;
 the server makes sure each ticket boards only once.
 
+## Trips: boarding and drop-offs
+
+1. The driver opens `/driver`, picks the bus and starts a trip in one direction (needs signal once).
+2. Passengers show their QR ticket. The driver sees **BOARD**, the passenger's first name and **Drop at <stop>**.
+   Tickets for the other direction, another route, or a stop the bus has already passed are refused.
+3. The trip screen shows the next stop and who is getting off there. Tapping **Arrived** brings up a full-screen
+   **DROP OFF** alert listing those passengers. Arrivals and scans work offline and sync later, in order.
+4. Passengers see where their bus is before boarding, and on board how many stops are left, with an alert when theirs is next.
+5. Operators follow every bus in **Live trips** on `/ops`, with the passenger list and drop-off stops.
+
 ## Set up locally (VS Code)
 
 ```

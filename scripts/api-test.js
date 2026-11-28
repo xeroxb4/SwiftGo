@@ -94,7 +94,43 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('GET', '/api/driver/today', null, DR); ok('driver count today', j.boarded === 2, j);
     [s, j] = await call('POST', '/api/driver/validate', { token: T1.token, vehicle: V }, P); ok('passenger cannot use driver API', s === 403);
 
-    [, j] = await call('GET', '/api/tickets', null, P); const T3 = j.tickets.find(t => t.status === 'issued');
+    // ---- Trips: who gets off where ----
+    await call('POST', '/api/wallet/topups', { amount: 20, network: 'mtn', key: key() }, P);
+    const buy = async (a, b) => (await call('POST', '/api/tickets', { route: R, from: st[a], to: st[b], key: key() }, P))[1].ticket;
+    const TA = await buy(0, 2), TB = await buy(2, 0), TC = await buy(0, 1);
+    ok('ticket QR carries its code', JSON.parse(Buffer.from(TA.token.split('.')[1], 'base64url')).c === TA.code);
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: V, direction: 'up', clientId: key() }, DR); const TRIP = j.trip;
+    ok('trip started at first stop', s === 201 && TRIP.at === 0 && TRIP.stops[0].name === 'Alpha' && TRIP.stops.length === 4, j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: TA.token, trip: TRIP.id, clientId: key() }, DR);
+    ok('boarding shows name and drop-off stop', j.result === 'ok' && j.name === 'Ama' && j.to === 'Charlie' && j.stopsToGo === 2, j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: TB.token, trip: TRIP.id, clientId: key() }, DR); ok('wrong direction rejected', j.result === 'wrong_direction', j);
+    [s, j] = await call('GET', `/api/routes/${R}/live`); ok('passengers can see the bus', j.buses.length === 1 && j.buses[0].atName === 'Alpha' && j.buses[0].seatsFree === 17, j);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 1 }, DR); ok('arrive at Bravo: no one off', s === 200 && j.dropped.length === 0 && j.trip.at === 1 && j.trip.drops[2] === 1, j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: TC.token, trip: TRIP.id, clientId: key() }, DR); ok('stop already passed rejected', j.result === 'stop_passed', j);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('passenger sees stops to go', j.ticket.ride && j.ticket.ride.stopsToGo === 1 && j.ticket.ride.atName === 'Bravo', j.ticket.ride);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 2 }, DR); ok('arrive at Charlie: driver told to drop Ama', j.dropped.length === 1 && j.dropped[0].code === TA.code && j.dropped[0].name === 'Ama' && j.trip.onBoard === 0, j);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride finished for passenger', j.ticket.ride.done === true);
+    [s, j] = await call('POST', '/api/driver/lookup', { code: TC.code.replace('-', '').toLowerCase() }, DR); ok('typed code finds ticket', s === 200 && j.token === TC.token);
+    // a second trip, worked offline, synced later
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: V, direction: 'down', clientId: key() }, DR); const TRIP2 = j.trip;
+    [s, j] = await call('GET', `/api/admin/trips/${TRIP.id}`, null, OP); ok('starting a new trip ends the old one', j.trip.status === 'ended');
+    ok('down trip runs stops in reverse', TRIP2.stops[0].name === 'Delta' && TRIP2.stops[3].name === 'Alpha');
+    [s, j] = await call('POST', '/api/driver/sync', { items: [
+      { kind: 'scan', token: TB.token, trip: TRIP2.id, vehicle: V, clientId: key(), scannedAt: new Date().toISOString() },
+      { kind: 'arrive', trip: TRIP2.id, index: 1, clientId: key() },
+      { kind: 'arrive', trip: TRIP2.id, index: 3, clientId: key() },
+      { kind: 'end', trip: TRIP2.id, clientId: key() },
+    ] }, DR);
+    ok('offline trip syncs in order', j.results.length === 4 && j.results[0].result === 'ok', j);
+    [s, j] = await call('GET', `/api/admin/trips/${TRIP2.id}`, null, OP); ok('offline trip recorded', j.trip.status === 'ended' && j.trip.at === 3 && j.trip.manifest.length === 1 && !!j.trip.manifest[0].alightedAt, j.trip);
+    [s, j] = await call('GET', '/api/admin/trips?status=ended', null, OP); ok('finished trips listed', j.items.length === 2);
+    for (const p of ['/reports?days=7', '/system', '/vehicles', '/staff', '/stops', `/tickets/${TA.id}`, `/passengers/${(await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id}`, '/transactions?type=fare&from=2020-01-01', '/validations?result=rejected', '/tickets?q=' + TA.code]) {
+      [s, j] = await call('GET', '/api/admin' + p, null, OP); ok('operator view ' + p.split('?')[0].split('/').slice(0, 2).join('/'), s === 200, j);
+    }
+    [, j] = await call('GET', '/api/admin/reports?days=7', null, OP); ok('report counts trips and rejections', j.totals.trips === 2 && j.totals.rejected >= 2, j.totals);
+    [, j] = await call('GET', '/api/admin/tickets?q=' + TA.code, null, OP); ok('ticket search by code', j.items.length === 1 && j.items[0].code === TA.code);
+
+    [, j] = await call('GET', '/api/tickets', null, P); const T3 = j.tickets.find(t => t.status === 'issued' && t.fare === 625);
     const before = (await call('GET', '/api/wallet', null, P))[1].balance;
     [s, j] = await call('POST', `/api/admin/tickets/${T3.id}/refund`, {}, OP); ok('operator refund', s === 200);
     [s, j] = await call('POST', `/api/admin/tickets/${T3.id}/refund`, {}, OP); ok('refund only once', s === 409);
@@ -103,7 +139,7 @@ const srv = app.listen(0, async () => {
     const pid = (await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id;
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: -100, note: 'test', key: key() }, OP); ok('debit larger than wallet refused', s === 400);
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: 1, note: 'goodwill', key: key() }, OP); ok('operator credit adjustment', s === 200 && j.balance === after + 100, j);
-    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 2 && j.totals.passengers === 1, j.today);
+    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 1, j.today);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '12' }, OP); ok('short PIN rejected', s === 400);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '4321' }, OP); ok('driver added', s === 201);
     [s, j] = await call('PATCH', `/api/admin/staff/${j.id}`, { status: 'suspended' }, OP);

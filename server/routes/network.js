@@ -2,6 +2,7 @@
 const express = require('express');
 const { Fare } = require('../models');
 const { activeRoutes, fareFor } = require('../lib/network');
+const { liveForRoute } = require('../lib/trips');
 const { asyncRoute, httpError, isId } = require('../lib/util');
 
 const router = express.Router();
@@ -23,6 +24,15 @@ router.get(
         fares: fares.filter((f) => String(f.route) === String(r._id)).map((f) => [String(f.a), String(f.b), f.price]),
       })),
     });
+  })
+);
+
+// Buses running on a route right now, and the stop each one is at
+router.get(
+  '/routes/:id/live',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
+    res.json({ buses: await liveForRoute(req.params.id), at: Date.now() });
   })
 );
 

@@ -123,6 +123,37 @@
       (sheet.querySelector('.opt[aria-selected=true]') || sheet.querySelector('.opt:not([disabled])') || sheet).focus();
     });
 
+  // Bottom sheet with one text box (replaces the browser's prompt box). Resolves with the text, or null.
+  SG.ask = ({ title, label = '', placeholder = '', value = '', button = 'OK', inputmode = 'text', hint = '' }) =>
+    new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'sheet-back';
+      const sheet = document.createElement('form');
+      sheet.className = 'sheet';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-modal', 'true');
+      sheet.setAttribute('aria-label', title);
+      sheet.noValidate = true;
+      sheet.innerHTML = `<div class="grab"></div><h3>${esc(title)}</h3><div style="padding:0 1.25rem 1.25rem;display:grid;gap:.8rem">
+        <div class="field">${label ? `<label>${esc(label)}</label>` : ''}<input class="input" inputmode="${esc(inputmode)}" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off"></div>
+        ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
+        <div style="display:flex;gap:.6rem"><button class="btn primary" style="flex:1" type="submit">${esc(button)}</button><button class="btn ghost" type="button" data-x>Cancel</button></div></div>`;
+      const close = (v) => {
+        back.remove();
+        sheet.remove();
+        resolve(v);
+      };
+      back.addEventListener('click', () => close(null));
+      sheet.querySelector('[data-x]').addEventListener('click', () => close(null));
+      sheet.addEventListener('submit', (e) => {
+        e.preventDefault();
+        close(sheet.querySelector('input').value);
+      });
+      sheet.addEventListener('keydown', (e) => e.key === 'Escape' && close(null));
+      document.body.append(back, sheet);
+      setTimeout(() => sheet.querySelector('input').focus(), 40);
+    });
+
   // A picker button bound to a list of options. Returns { get, set, setOptions }.
   SG.picker = (btn, { title, placeholder = 'Choose…', options = [], onChange }) => {
     let opts = options;

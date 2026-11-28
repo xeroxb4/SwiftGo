@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
-const { Route, Ticket, User, Transaction } = require('../models');
+const { Route, Ticket, User, Transaction, Trip } = require('../models');
 const wallet = require('../lib/wallet');
 const { fareFor } = require('../lib/network');
 const { signTicket } = require('../lib/ticketsign');
@@ -40,9 +40,29 @@ async function present(t, withQr) {
     expiresAt: t.expiresAt,
     usedAt: t.usedAt,
   };
+  out.alightedAt = t.alightedAt || null;
   if (withQr && t.status === 'issued') {
     out.token = t.token;
     out.qr = await qrSvg(t.token);
+  }
+  // On board: where the bus is now and how many stops are left
+  if (t.status === 'used' && t.trip) {
+    const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name').lean();
+    if (trip) {
+      const to = trip.stops.findIndex((s) => String(s._id) === String(t.to._id || t.to));
+      out.ride = {
+        status: trip.status,
+        bus: trip.vehicle ? trip.vehicle.label || trip.vehicle.plate : 'Bus',
+        plate: trip.vehicle ? trip.vehicle.plate : '',
+        atName: trip.stops[trip.at] ? trip.stops[trip.at].name : '',
+        nextName: trip.stops[trip.at + 1] ? trip.stops[trip.at + 1].name : '',
+        stopsToGo: Math.max(0, to - trip.at),
+        stops: trip.stops.map((s) => s.name),
+        at: trip.at,
+        to,
+        done: !!t.alightedAt || trip.status !== 'active',
+      };
+    }
   }
   return out;
 }
@@ -80,7 +100,8 @@ router.post(
       const base = { _id, user: req.user._id, route: routeId, from, to, fare, expiresAt };
       for (let i = 0; i < 4 && !ticket; i++) {
         try {
-          ticket = await Ticket.create({ ...base, code: shortCode(), token: signTicket(base) });
+          const code = shortCode();
+          ticket = await Ticket.create({ ...base, code, token: signTicket({ ...base, code }) });
         } catch (err) {
           if (err.code !== 11000) throw err; // retry only if the short code clashed
         }

@@ -11,51 +11,73 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="/assets/sg.css">
 <style>
-/* Operator dashboard: sidebar + content on desktop; on phones the sidebar becomes a scrolling tab strip. */
-.layout{display:grid;grid-template-columns:250px 1fr;min-height:100dvh}
-.side{position:sticky;top:0;height:100dvh;padding:1.2rem .9rem;border-right:1px solid var(--line);background:#09101D;display:flex;flex-direction:column;gap:1.4rem}
-.side nav{display:grid;gap:.2rem}
-.side nav button{display:flex;align-items:center;gap:.75rem;font:inherit;font-weight:500;color:var(--muted);background:none;border:0;border-radius:11px;padding:.7rem .8rem;cursor:pointer;text-align:left}
-.side nav button svg{width:20px;height:20px;flex:none}
+/* Operator dashboard. Desktop: grouped sidebar menu. Tablet and phone: a top bar with a Menu button
+   that slides the same menu in from the left (no scrolling strip). */
+.layout{display:grid;grid-template-columns:264px 1fr;min-height:100dvh}
+.side{position:sticky;top:0;height:100dvh;padding:1.2rem .9rem 1rem;border-right:1px solid var(--line);background:#09101D;display:flex;flex-direction:column;gap:1rem;overflow-y:auto;scrollbar-width:thin}
+.side .grp{display:grid;gap:.15rem}
+.side .grp>small{font-size:.66rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:.2rem .8rem .35rem}
+.side nav button{display:flex;align-items:center;gap:.75rem;width:100%;font:inherit;font-weight:500;font-size:.95rem;color:var(--muted);background:none;border:0;border-radius:11px;padding:.62rem .8rem;cursor:pointer;text-align:left}
+.side nav button svg{width:19px;height:19px;flex:none}
 .side nav button:hover{color:var(--text);background:var(--s1)}
 .side nav button[aria-current=page]{color:var(--text);background:var(--s2)}
 .side nav button[aria-current=page] svg{color:var(--go)}
-.side .me{margin-top:auto;font-size:.85rem;color:var(--muted);display:grid;gap:.6rem}
+.side nav button .cnt{margin-left:auto;font-size:.72rem;font-weight:700;padding:.12rem .5rem;border-radius:99px;background:rgba(22,199,132,.16);color:var(--go-2)}
+.side .me{margin-top:auto;font-size:.85rem;color:var(--muted);display:grid;gap:.6rem;padding:.8rem;border-radius:14px;background:var(--s1);border:1px solid var(--line)}
+.side .me b{color:var(--text);display:block}
+.topbar{display:none}
+.drawer-back{display:none}
 .content{padding:1.6rem clamp(1rem,3vw,2.4rem) 4rem;min-width:0}
-.ph{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.4rem}
+.ph{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:1.3rem}
 .ph h1{font-size:1.75rem;letter-spacing:-.03em}
-.ph p{color:var(--muted);margin-top:.3rem}
+.ph p{color:var(--muted);margin-top:.3rem;max-width:70ch}
+.ph .acts{display:flex;gap:.6rem;flex-wrap:wrap}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
-.kpi{padding:1.1rem 1.2rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
-.kpi small{font-size:.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.kpi b{display:block;font-family:var(--display);font-size:1.75rem;letter-spacing:-.03em;margin-top:.25rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.kpi{padding:1.1rem 1.2rem;border-radius:16px;background:var(--s1);border:1px solid var(--line);min-width:0}
+.kpi small{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.kpi b{display:block;font-family:var(--display);font-size:1.7rem;letter-spacing:-.03em;margin-top:.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi span{font-size:.82rem;color:var(--muted)}
 .kpi.hl{background:linear-gradient(160deg,rgba(61,123,255,.2),rgba(22,199,132,.1)),var(--s1);border-color:rgba(61,123,255,.35)}
-.panel{border-radius:18px;background:var(--s1);border:1px solid var(--line);padding:1.2rem}
-.panel h2{font-size:1.05rem;margin-bottom:1rem}
+.kpi.live{background:linear-gradient(160deg,rgba(22,199,132,.16),transparent),var(--s1);border-color:rgba(22,199,132,.35)}
+.panel{border-radius:18px;background:var(--s1);border:1px solid var(--line);padding:1.2rem;min-width:0}
+.panel h2{font-size:1.05rem;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.panel h2 a,.panel h2 button.lnk{font-family:var(--ui);font-size:.85rem;font-weight:600;color:var(--swift-2);text-decoration:none;background:none;border:0;cursor:pointer}
 .two{display:grid;grid-template-columns:1.6fr 1fr;gap:1rem;margin-top:1rem}
-.two>*{min-width:0}
-.chart{display:flex;align-items:flex-end;gap:6px;height:200px;padding-top:1rem}
+.half{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
+.two>*,.half>*{min-width:0}
+.mt{margin-top:1rem}
+.chart{display:flex;align-items:flex-end;gap:5px;height:200px;padding-top:1rem}
 .chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.4rem;height:100%;min-width:0}
 .chart .bar{width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,var(--swift),rgba(61,123,255,.3));min-height:3px;position:relative}
 .chart .c:last-child .bar{background:var(--grad)}
-.chart .c small{font-size:.66rem;color:var(--dim)}
-.chart .bar:hover::after{content:attr(data-v);position:absolute;bottom:calc(100% + 6px);left:50%;translate:-50% 0;white-space:nowrap;font-size:.75rem;background:var(--s3);padding:.25rem .5rem;border-radius:6px;color:var(--text)}
+.chart .c small{font-size:.64rem;color:var(--dim)}
+.chart .bar:hover::after{content:attr(data-v);position:absolute;bottom:calc(100% + 6px);left:50%;translate:-50% 0;white-space:nowrap;font-size:.75rem;background:var(--s3);padding:.25rem .5rem;border-radius:6px;color:var(--text);z-index:2}
+.hbars{display:grid;gap:.7rem}
+.hbars .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;font-size:.9rem}
+.hbars .r i{grid-column:1/-1;height:7px;border-radius:99px;background:var(--s3);overflow:hidden}
+.hbars .r i span{display:block;height:100%;border-radius:99px;background:var(--grad)}
 .tbl-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line);background:var(--s1)}
 table{width:100%;border-collapse:collapse;font-size:.92rem}
-th{text-align:left;font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:.8rem 1rem;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:.8rem 1rem;border-bottom:1px solid var(--line);vertical-align:middle}
+th{text-align:left;font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:.8rem 1rem;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:.78rem 1rem;border-bottom:1px solid var(--line);vertical-align:middle}
 tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover td{background:rgba(255,255,255,.02)}
 td.r,th.r{text-align:right}
+.nowrap{white-space:nowrap}
 .toolbar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1rem}
-.toolbar .input{min-height:44px;max-width:280px}
-.seg{display:inline-flex;gap:.25rem;padding:.25rem;border-radius:12px;background:var(--s1);border:1px solid var(--line);max-width:100%;overflow-x:auto;scrollbar-width:none}
-.seg button{flex:none}
-.seg button{font:inherit;font-size:.85rem;font-weight:600;color:var(--muted);background:none;border:0;border-radius:9px;padding:.45rem .8rem;cursor:pointer}
+.toolbar .input{min-height:44px;max-width:300px}
+.toolbar .picker{min-height:44px;width:auto;min-width:180px}
+.toolbar .sp{flex:1}
+.seg{display:inline-flex;flex-wrap:wrap;gap:.25rem;padding:.25rem;border-radius:12px;background:var(--s1);border:1px solid var(--line);max-width:100%}
+.seg button{font:inherit;font-size:.85rem;font-weight:600;color:var(--muted);background:none;border:0;border-radius:9px;padding:.45rem .8rem;cursor:pointer;flex:none}
 .seg button[aria-pressed=true]{background:var(--s3);color:var(--text)}
 .form{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
 .form .full{grid-column:1/-1}
 .form .actions{grid-column:1/-1;display:flex;gap:.6rem;flex-wrap:wrap}
+.chk{display:flex;gap:.6rem;align-items:center;font-size:1rem;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--go)}
 .swatches{display:flex;gap:.5rem;flex-wrap:wrap}
 .sw{width:36px;height:36px;border-radius:10px;border:2px solid transparent;cursor:pointer}
 .sw[aria-pressed=true]{border-color:#fff}
@@ -71,24 +93,64 @@ td.r,th.r{text-align:right}
 .fares td.x{background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(255,255,255,.03) 6px 12px)}
 .modal-back{position:fixed;inset:0;z-index:120;background:rgba(3,6,12,.65);display:grid;place-items:center;padding:1rem;animation:fade .2s}
 .modal{width:min(640px,100%);max-height:90vh;overflow:auto;border-radius:20px;background:var(--s1);border:1px solid var(--line2);box-shadow:var(--shadow);padding:1.4rem}
+.modal.wide{width:min(1000px,100%)}
 .modal h2{font-size:1.25rem;margin-bottom:1.2rem}
+.mhead{display:flex;justify-content:space-between;align-items:start;gap:1rem;margin-bottom:1.2rem}
+.mhead h2{margin:0}
+.x{font:inherit;font-size:1.3rem;line-height:1;width:40px;height:40px;border-radius:11px;border:1px solid var(--line2);background:none;color:var(--text);cursor:pointer;flex:none}
 .auth{min-height:100dvh;display:grid;place-items:center;padding:1rem}
 .auth .card{width:min(420px,100%);padding:2rem;display:grid;gap:1.1rem}
 .phone-row{display:flex;gap:.6rem}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
 .empty{padding:2rem;text-align:center;color:var(--muted)}
-@media (max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
-@media (max-width:820px){
+.code{font-family:var(--display);font-weight:700;letter-spacing:.06em}
+.rc{display:inline-block;font-family:var(--display);font-weight:700;font-size:.75rem;padding:.22rem .5rem;border-radius:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.55rem 1.2rem;font-size:.93rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+/* Live trips */
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1rem}
+.trip{border-radius:18px;background:var(--s1);border:1px solid var(--line);padding:1.1rem;display:grid;gap:.9rem;cursor:pointer;transition:border-color .2s}
+.trip:hover{border-color:var(--line2)}
+.trip .th{display:flex;justify-content:space-between;align-items:start;gap:.8rem}
+.trip .th b{font-family:var(--display);font-size:1.05rem;display:block}
+.trip .th span{font-size:.84rem;color:var(--muted)}
+.line{position:relative;display:flex;justify-content:space-between;align-items:center;padding:1.3rem 0 1.6rem;margin:0 .4rem}
+.line::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;border-radius:3px;background:var(--s3);translate:0 -40%}
+.line .done{position:absolute;left:0;top:50%;height:3px;border-radius:3px;background:var(--grad);translate:0 -40%}
+.line .st{position:relative;width:12px;height:12px;border-radius:50%;background:var(--s1);border:3px solid var(--dim);z-index:1}
+.line .st.p{border-color:var(--swift);background:var(--swift)}
+.line .st.cur{width:20px;height:20px;border-color:var(--go);background:var(--go);box-shadow:0 0 0 6px rgba(22,199,132,.2)}
+.line .st em{position:absolute;bottom:calc(100% + 4px);left:50%;translate:-50% 0;font-style:normal;font-size:.68rem;font-weight:800;color:#FFC768;white-space:nowrap}
+.line .st u{position:absolute;top:calc(100% + 6px);left:50%;translate:-50% 0;text-decoration:none;font-size:.66rem;color:var(--dim);white-space:nowrap;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+.line .st:first-child u{left:0;translate:0 0}.line .st:last-child u{left:auto;right:0;translate:0 0}
+.line .st.cur u{color:var(--go-2);font-weight:700}
+.trip .ft{display:flex;justify-content:space-between;gap:.8rem;font-size:.86rem;color:var(--muted)}
+.trip .ft b{color:var(--text)}
+.dot-live{display:inline-flex;align-items:center;gap:.4rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--go-2)}
+.dot-live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--go);animation:lp 1.8s infinite}
+@keyframes lp{0%{box-shadow:0 0 0 0 rgba(22,199,132,.6)}70%{box-shadow:0 0 0 8px rgba(22,199,132,0)}}
+.steps{display:grid;gap:.6rem;counter-reset:s}
+.steps .s{display:flex;align-items:center;gap:.9rem;padding:.8rem 1rem;border-radius:14px;background:var(--s2);counter-increment:s}
+.steps .s::before{content:counter(s);width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--s3);font-weight:700;font-size:.85rem;flex:none}
+.steps .s.ok::before{content:"✓";background:rgba(22,199,132,.18);color:var(--go-2)}
+.steps .s span{flex:1}
+.steps .s.ok span{color:var(--muted)}
+.status{display:flex;align-items:center;gap:.9rem;padding:.95rem 1rem;border-radius:14px;background:var(--s2)}
+.status i{width:10px;height:10px;border-radius:50%;flex:none}
+.status .t{flex:1}.status .t b{display:block;font-weight:600}.status .t span{font-size:.86rem;color:var(--muted)}
+@media (max-width:1200px){.grid4{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+@media (max-width:1000px){
   .layout{grid-template-columns:1fr}
-  .side{position:sticky;top:0;z-index:30;height:auto;flex-direction:row;align-items:center;padding:.6rem .8rem;padding-top:calc(env(safe-area-inset-top,0px) + .6rem);border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;gap:.8rem}
-  .side .brand{display:none}
-  .side nav{display:flex;gap:.2rem}
-  .side nav button{white-space:nowrap;padding:.55rem .7rem}
-  .side nav button svg{display:none}
-  .side .me{margin:0;flex:none}
-  .side .me span{display:none}
-  .form{grid-template-columns:1fr}
+  .topbar{display:flex;position:sticky;top:0;z-index:40;align-items:center;gap:.8rem;padding:.65rem max(14px,env(safe-area-inset-left,0px));padding-top:calc(env(safe-area-inset-top,0px) + .65rem);background:rgba(9,16,29,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+  .topbar .menu-btn{display:inline-flex;align-items:center;gap:.5rem;font:inherit;font-weight:600;color:var(--text);background:var(--s2);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:0 .9rem;cursor:pointer}
+  .topbar .ttl{font-family:var(--display);font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .side{position:fixed;left:0;top:0;bottom:0;z-index:130;width:min(300px,86vw);height:100dvh;transform:translateX(-102%);transition:transform .32s var(--ease);box-shadow:var(--shadow);padding-top:calc(env(safe-area-inset-top,0px) + 1.2rem)}
+  body.menu-open .side{transform:none}
+  body.menu-open .drawer-back{display:block;position:fixed;inset:0;z-index:125;background:rgba(3,6,12,.6);animation:fade .2s}
+  .half{grid-template-columns:1fr}
+  .grid3{grid-template-columns:1fr 1fr}
 }
+@media (max-width:640px){.form{grid-template-columns:1fr}.grid4,.grid3{grid-template-columns:1fr 1fr}.kpi{padding:.95rem}.kpi b{font-size:1.2rem;white-space:normal;overflow:visible}.trips{grid-template-columns:1fr}.toolbar .input{max-width:none;flex:1 1 100%}.content{padding-top:1.1rem}.ph h1{font-size:1.45rem}}
 </style>
 </head>
 <body>
@@ -104,20 +166,12 @@ td.r,th.r{text-align:right}
 </div>
 
 <div class="layout" id="vApp" hidden>
-  <aside class="side">
+  <header class="topbar"><button class="menu-btn" id="bMenu" aria-label="Open menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button><span class="ttl" id="ttl"></span><span id="topMark"></span></header>
+  <div class="drawer-back" id="drawerBack"></div>
+  <aside class="side" id="side" aria-label="Main menu">
     <span id="sideMark"></span>
-    <nav id="nav">
-      <button data-p="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z"/></svg>Overview</button>
-      <button data-p="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Routes &amp; fares</button>
-      <button data-p="stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Stops</button>
-      <button data-p="fleet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/></svg>Fleet</button>
-      <button data-p="staff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/></svg>Staff</button>
-      <button data-p="passengers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Passengers</button>
-      <button data-p="tickets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V5H3z"/></svg>Tickets</button>
-      <button data-p="money"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
-      <button data-p="scans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Scans</button>
-    </nav>
-    <div class="me"><span id="meName"></span><button class="btn ghost sm" id="bOut">Sign out</button></div>
+    <nav id="nav"></nav>
+    <div class="me"><div><small>Signed in as</small><b id="meName"></b></div><button class="btn ghost sm" id="bOut">Sign out</button></div>
   </aside>
   <main class="content" id="content"></main>
 </div>
@@ -127,9 +181,40 @@ td.r,th.r{text-align:right}
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
   const sess=SG.session('ops');
-  const api=(m,p,b)=>SG.api(m,'/admin'+p,b,{token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();}});
-  $('authMark').innerHTML=SG.wordmark('Operations');$('sideMark').innerHTML=SG.wordmark('Ops');
+  const api=(m,p,b)=>SG.api(m,p,b?b:undefined,{token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();}}).catch(e=>{throw e;});
+  const adm=(m,p,b)=>api(m,'/admin'+p,b);
+  $('authMark').innerHTML=SG.wordmark('Operations');$('sideMark').innerHTML=SG.wordmark('Ops');$('topMark').innerHTML=SG.mark.replace('<svg','<svg width="34" height="34"');
+  let me=null;
 
+  // ---------- Menu ----------
+  const I={
+    overview:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z"/>',
+    live:'<rect x="3" y="5" width="18" height="12" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
+    routes:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
+    stops:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    fleet:'<path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/>',
+    staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/>',
+    passengers:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    tickets:'<path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V5H3z"/>',
+    money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>',
+    scans:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
+    reports:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
+  };
+  const MENU=[
+    ['Today',[['overview','Overview'],['live','Live trips']]],
+    ['Network',[['routes','Routes & fares'],['stops','Stops'],['fleet','Fleet']]],
+    ['People',[['staff','Staff'],['passengers','Passengers']]],
+    ['Records',[['tickets','Tickets'],['money','Money'],['scans','Scans'],['reports','Reports']]],
+    ['System',[['settings','Settings']]]
+  ];
+  const TITLES=Object.fromEntries(MENU.flatMap(g=>g[1]));
+  $('nav').innerHTML=MENU.map(([g,items])=>`<div class="grp"><small>${g}</small>${items.map(([k,l])=>`<button data-p="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>${esc(l)}${k==='live'?'<span class="cnt" id="liveCnt" hidden></span>':''}</button>`).join('')}</div>`).join('');
+  const openMenu=o=>{document.body.classList.toggle('menu-open',o);$('bMenu').setAttribute('aria-expanded',String(o));};
+  $('bMenu').addEventListener('click',()=>openMenu(true));$('drawerBack').addEventListener('click',()=>openMenu(false));
+  addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false);});
+
+  // ---------- Sign in ----------
   $('fIn').addEventListener('submit',async e=>{
     e.preventDefault();$('eIn').textContent='';SG.busy($('bIn'),true,'Signing in');
     try{const j=await SG.api('POST','/auth/staff',{phone:'0'+$('ph').value.replace(/\D/g,'').replace(/^0/,''),pin:$('pin').value});
@@ -137,66 +222,154 @@ td.r,th.r{text-align:right}
     catch(err){$('eIn').textContent=err.message;}finally{SG.busy($('bIn'),false);}
   });
   $('bOut').addEventListener('click',()=>{sess.set('');location.reload();});
-  function boot(u){$('vAuth').hidden=true;$('vApp').hidden=false;$('meName').textContent=u?(u.name||u.phone):'';go(location.hash.slice(1)||'overview');}
-  document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.p)));
-  addEventListener('hashchange',()=>go(location.hash.slice(1)));
-  const PAGES={overview,routes,stops,fleet,staff,passengers,tickets,money:moneyPage,scans};
-  function go(p){if(!PAGES[p])p='overview';if(location.hash.slice(1)!==p)history.replaceState(null,'','#'+p);document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.p===p?'page':'false'));const c=$('content');c.innerHTML='<p class="empty">Loading…</p>';PAGES[p](c).catch(e=>{c.innerHTML=`<p class="empty">${esc(e.message)}</p>`;});}
-  const head=(t,p,actions='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div style="display:flex;gap:.6rem;flex-wrap:wrap">${actions}</div></div>`;
-  const pill=(s)=>{const m={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad'};return `<span class="pill ${m[s]||''}">${esc(String(s).replace('_',' '))}</span>`;};
+  function boot(u){me=u;$('vAuth').hidden=true;$('vApp').hidden=false;$('meName').textContent=u?(u.name||u.phone):'';go(location.hash.slice(1)||'overview');liveCount();setInterval(liveCount,30000);}
+  async function liveCount(){try{const o=await adm('GET','/trips');const c=$('liveCnt');c.hidden=!o.items.length;c.textContent=o.items.length;}catch{}}
+  $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b){openMenu(false);go(b.dataset.p);}});
+  addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p!==cur)go(p);});
+  const PAGES={overview,live:livePage,routes,stops,fleet,staff,passengers,tickets,money:moneyPage,scans,reports,settings};
+  let cur='',timer=null;
+  function go(p){
+    if(!PAGES[p])p='overview';cur=p;clearInterval(timer);
+    if(location.hash.slice(1)!==p)history.replaceState(null,'','#'+p);
+    document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.p===p?'page':'false'));
+    $('ttl').textContent=TITLES[p];document.title=TITLES[p]+' · SwiftGo Ops';
+    const c=$('content');c.innerHTML='<p class="empty">Loading…</p>';scrollTo(0,0);
+    PAGES[p](c).catch(e=>{c.innerHTML=`<p class="empty">${esc(e.message)}</p>`;});
+  }
+
+  // ---------- Shared bits ----------
+  const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
+  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',ended:'',paused:'warn',off:''};
+  const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed'};
+  const pill=s=>`<span class="pill ${PILL[s]||''}">${esc(LABEL[s]||String(s).replace(/_/g,' '))}</span>`;
+  const rc=r=>r?`<span class="rc" style="background:${esc(r.color||'#3D7BFF')}22;color:${esc(r.color||'#3D7BFF')}">${esc(r.code)}</span>`:'';
+  const who=u=>u?(u.name||u.phone):'';
   const table=(cols,rows,emptyMsg)=>rows.length?`<div class="tbl-wrap"><table><thead><tr>${cols.map(c=>`<th class="${c.r?'r':''}">${c.t}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:`<div class="panel empty">${emptyMsg}</div>`;
-  // Modal form helper
-  function modal(title,html,onSubmit){
+  const seg=(id,opts,val)=>`<div class="seg" id="${id}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('')}</div>`;
+  const onSeg=(c,id,fn)=>c.querySelector('#'+id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v);});
+  const PERIODS=[['today','Today'],['7','7 days'],['30','30 days'],['all','All time']];
+  const fromDate=p=>{if(p==='all')return'';const d=new Date();d.setHours(0,0,0,0);if(p!=='today')d.setDate(d.getDate()-(+p-1));return d.toISOString().slice(0,10);};
+  const csv=(name,cols,rows)=>{const q=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;};const text=[cols.join(','),...rows.map(r=>r.map(q).join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv'}));a.download=`swiftgo-${name}-${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
+  const cedis=p=>(p/100).toFixed(2);
+  const debounce=(fn,ms=350)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
+  function modal(title,html,onSubmit,{wide=false}={}){
     const back=document.createElement('div');back.className='modal-back';
-    back.innerHTML=`<form class="modal" novalidate><h2>${esc(title)}</h2>${html}<p class="err" role="alert"></p></form>`;
-    document.body.appendChild(back);const f=back.querySelector('form');const close=()=>back.remove();
+    back.innerHTML=`<form class="modal ${wide?'wide':''}" novalidate><div class="mhead"><h2>${esc(title)}</h2><button type="button" class="x" data-close aria-label="Close">×</button></div>${html}${onSubmit?'<p class="err" role="alert"></p>':''}</form>`;
+    document.body.appendChild(back);const f=back.querySelector('form');const close=()=>{back.remove();removeEventListener('keydown',esc_);};
+    const esc_=e=>{if(e.key==='Escape'&&!document.querySelector('.sheet'))close();};addEventListener('keydown',esc_);
     back.addEventListener('click',e=>{if(e.target===back)close();});
     f.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
-    f.addEventListener('submit',async e=>{e.preventDefault();const btn=f.querySelector('button[type=submit]');f.querySelector('.err').textContent='';SG.busy(btn,true);try{await onSubmit(f);close();}catch(err){f.querySelector('.err').textContent=err.message;SG.busy(btn,false);}});
-    setTimeout(()=>{const i=f.querySelector('input,button.picker');if(i)i.focus();},30);
+    f.addEventListener('submit',async e=>{e.preventDefault();if(!onSubmit)return;const btn=f.querySelector('button[type=submit]');f.querySelector('.err').textContent='';SG.busy(btn,true);try{await onSubmit(f);close();}catch(err){f.querySelector('.err').textContent=err.message;SG.busy(btn,false);}});
+    f.close=close;
+    setTimeout(()=>{const i=f.querySelector('input:not([disabled])');if(i)i.focus();},30);
     return f;
   }
-  const actions=(label='Save')=>`<div class="actions"><button class="btn primary" type="submit">${label}</button><button class="btn ghost" type="button" data-close>Cancel</button></div>`;
+  const actions=(label='Save',extra='')=>`<div class="actions"><button class="btn primary" type="submit">${label}</button><button class="btn ghost" type="button" data-close>Cancel</button>${extra}</div>`;
+  const confirmIt=async(title,label,sub)=>(await SG.choose({title,options:[{value:'y',label,sub},{value:'n',label:'Cancel'}]}))==='y';
+
+  // Route line with the bus on it (used by Overview and Live trips)
+  function routeLine(t){
+    const n=t.stops.length,pct=n>1?t.at/(n-1)*100:0;
+    return `<div class="line"><span class="done" style="width:${pct}%"></span>${t.stops.map((s,k)=>`<span class="st ${k<t.at?'p':k===t.at?'cur':''}" title="${esc(s.name)}">${t.drops&&t.drops[k]&&k>t.at?`<em>↓${t.drops[k]}</em>`:''}${k===0||k===n-1||k===t.at?`<u>${esc(s.name)}</u>`:''}</span>`).join('')}</div>`;
+  }
+  function tripCard(t){
+    const cap=(t.vehicle&&t.vehicle.capacity)||18,next=t.stops[t.at+1];
+    return `<div class="trip" data-trip="${t.id}"><div class="th"><div><b>${esc(t.vehicle?t.vehicle.label||t.vehicle.plate:'Bus')}</b><span>${esc(t.driver?t.driver.name||t.driver.phone:'')} · to ${esc(t.stops[t.stops.length-1].name)}</span></div>${rc(t.route)}</div>
+      ${routeLine(t)}
+      <div class="ft"><span>At <b>${esc(t.stops[t.at].name)}</b>${next?` · next ${esc(next.name)}`:' · last stop'}</span><span><b class="num">${t.onBoard}</b>/${cap} on board</span></div></div>`;
+  }
+  function openTrip(id,after){
+    adm('GET','/trips/'+id).then(({trip:t})=>{
+      const name=sid=>(t.stops.find(s=>s.id===sid)||{}).name||'';
+      const f=modal(`${t.vehicle?t.vehicle.label||t.vehicle.plate:'Bus'} · ${t.route.code}`,`
+        <div class="grid3" style="margin-bottom:1rem"><div class="kpi"><small>Status</small><b style="font-size:1.1rem">${t.status==='active'?'<span class="dot-live">Live</span>':'Ended'}</b><span>Started ${SG.time(t.startedAt)}</span></div><div class="kpi"><small>On board</small><b class="num">${t.onBoard}</b><span>${t.boarded} boarded · ${t.alighted} got off</span></div><div class="kpi"><small>Fares</small><b class="num" style="font-size:1.3rem">${money(t.manifest.reduce((s,p)=>s+p.fare,0))}</b><span>${esc(t.driver?t.driver.name||t.driver.phone:'')}</span></div></div>
+        <div class="panel" style="margin-bottom:1rem">${routeLine(t)}</div>
+        ${table([{t:'Code'},{t:'Passenger'},{t:'From'},{t:'Gets off at'},{t:'Boarded'},{t:'Status'}],t.manifest.map(p=>`<tr><td class="code">${esc(p.code)}</td><td>${esc(p.name||'—')}</td><td>${esc(name(p.from))}</td><td><b>${esc(name(p.to))}</b></td><td class="muted nowrap">${SG.time(p.boardedAt)}</td><td>${p.alightedAt?'<span class="pill">Got off</span>':'<span class="pill ok">On board</span>'}</td></tr>`),'No one has boarded yet.')}
+        ${t.status==='active'?'<div class="actions" style="margin-top:1rem;display:flex;gap:.6rem"><button type="button" class="btn danger" id="endT">End this trip</button></div>':''}`,null,{wide:true});
+      const e=f.querySelector('#endT');if(e)e.addEventListener('click',async()=>{if(!await confirmIt('End this trip?','Yes, end it','Use this if the driver forgot. Everyone still on board is marked as off.'))return;try{await adm('POST',`/trips/${t.id}/end`);SG.toast('Trip ended','ok');f.close();after&&after();}catch(err){SG.toast(err.message,'bad');}});
+    }).catch(e=>SG.toast(e.message,'bad'));
+  }
 
   // ---------- Overview ----------
   async function overview(c){
-    const o=await api('GET','/overview');
+    const [o,lt,sys]=await Promise.all([adm('GET','/overview'),adm('GET','/trips'),adm('GET','/system')]);
     const max=Math.max(1,...o.series.map(s=>s.fares));
-    c.innerHTML=head('Overview','Today at a glance, and fares over the last 14 days.')+
+    const n=sys.counts;
+    const setup=[[n.stops>=2,'Add your stops','stops'],[n.routes>0,'Create a route and set its fares','routes'],[n.vehicles>0,'Add your buses','fleet'],[n.drivers>0,'Add drivers (they sign in to the driver app)','staff']];
+    c.innerHTML=head('Overview',`${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}. Today at a glance.`,`<button class="btn ghost sm" id="rf">Refresh</button>`)+
+      (setup.some(s=>!s[0])?`<div class="panel" style="margin-bottom:1rem"><h2>Get SwiftGo running</h2><div class="steps">${setup.map(([ok,l,p])=>`<div class="s ${ok?'ok':''}"><span>${l}</span>${ok?'':`<button class="btn blue sm" data-go="${p}">Open</button>`}</div>`).join('')}</div></div>`:'')+
       `<div class="grid4">
         <div class="kpi hl"><small>Fares today</small><b class="num">${money(o.today.fares)}</b><span>${o.today.tickets} tickets sold</span></div>
+        <div class="kpi live"><small>Buses running</small><b class="num">${o.live.buses}</b><span>${o.live.onBoard} passengers on board now</span></div>
         <div class="kpi"><small>Boarded today</small><b class="num">${o.today.boarded}</b><span>${o.today.rejected} rejected scans</span></div>
-        <div class="kpi"><small>Top-ups today</small><b class="num">${money(o.today.topups)}</b><span>into passenger wallets</span></div>
-        <div class="kpi"><small>Wallet balances</small><b class="num">${money(o.totals.walletFloat)}</b><span>${o.totals.passengers} passengers</span></div>
+        <div class="kpi"><small>Top-ups today</small><b class="num">${money(o.today.topups)}</b><span>Wallets hold ${money(o.totals.walletFloat)}</span></div>
       </div>
+      <div class="panel mt"><h2>Live buses <button class="lnk" data-go="live">Open live trips ›</button></h2>${lt.items.length?`<div class="trips">${lt.items.slice(0,4).map(tripCard).join('')}</div>`:'<p class="muted">No buses are on a trip right now. Drivers start a trip in the driver app.</p>'}</div>
       <div class="two">
-        <div class="panel"><h2>Fares, last 14 days</h2><div class="chart">${o.series.map(s=>`<div class="c"><div class="bar" style="height:${Math.max(2,s.fares/max*100)}%" data-v="${s.day.slice(5)}: ${money(s.fares)}"></div><small>${s.day.slice(8)}</small></div>`).join('')}</div></div>
-        <div class="panel"><h2>Latest activity</h2>${o.recent.length?`<div style="display:grid;gap:.7rem">${o.recent.map(r=>`<div style="display:flex;justify-content:space-between;gap:1rem;font-size:.92rem"><span>${esc({topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'}[r.type]||r.type)} · <span class="muted">${esc(r.who)}</span></span><b class="num" style="color:${r.amount>0?'var(--go-2)':'var(--text)'}">${r.amount>0?'+':''}${money(r.amount)}</b></div>`).join('')}</div>`:'<p class="muted">Nothing yet.</p>'}</div>
+        <div class="panel"><h2>Fares, last 14 days</h2><div class="chart">${o.series.map(s=>`<div class="c"><div class="bar" style="height:${Math.max(2,s.fares/max*100)}%" data-v="${s.day.slice(5)}: ${money(s.fares)} · ${s.tickets} tickets"></div><small>${s.day.slice(8)}</small></div>`).join('')}</div></div>
+        <div class="panel"><h2>Latest money <button class="lnk" data-go="money">All ›</button></h2>${o.recent.length?`<div style="display:grid;gap:.7rem">${o.recent.map(r=>`<div style="display:flex;justify-content:space-between;gap:1rem;font-size:.92rem"><span>${esc({topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'}[r.type]||r.type)} · <span class="muted">${esc(r.who)}</span></span><b class="num" style="color:${r.amount>0?'var(--go-2)':'var(--text)'}">${r.amount>0?'+':''}${money(r.amount)}</b></div>`).join('')}</div>`:'<p class="muted">Nothing yet.</p>'}</div>
       </div>
-      <div class="grid4" style="margin-top:1rem"><div class="kpi"><small>Active routes</small><b>${o.totals.routes}</b></div><div class="kpi"><small>Active buses</small><b>${o.totals.vehicles}</b></div></div>`;
+      <div class="grid4 mt"><div class="kpi"><small>Passengers</small><b class="num">${o.totals.passengers}</b></div><div class="kpi"><small>Active routes</small><b class="num">${o.totals.routes}</b></div><div class="kpi"><small>Buses in service</small><b class="num">${o.totals.vehicles}</b></div><div class="kpi"><small>Payments</small><b style="font-size:1.1rem">${sys.payments.mode==='paystack'?(sys.payments.live?'Paystack · live':'Paystack · test'):sys.payments.mode==='demo'?'Demo money':'Off'}</b></div></div>`;
+    c.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+    c.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click',()=>openTrip(b.dataset.trip,()=>go('overview'))));
+    c.querySelector('#rf').addEventListener('click',()=>go('overview'));
+  }
+
+  // ---------- Live trips ----------
+  async function livePage(c,mode='active'){
+    const {items}=await adm('GET','/trips?status='+mode);
+    const draw=()=>{
+      c.innerHTML=head('Live trips','Every bus on a trip right now: where it is, who is on board and where they get off. Updates every 15 seconds.',seg('mode',[['active','Running now'],['ended','Finished']],mode))+
+        (mode==='active'?(items.length?`<div class="trips">${items.map(tripCard).join('')}</div>`:'<div class="panel empty">No buses are on a trip right now.<br><span style="font-size:.9rem">Drivers start a trip in the driver app at <b>/driver</b>.</span></div>')
+        :table([{t:'Bus'},{t:'Route'},{t:'Driver'},{t:'Started'},{t:'Ended'},{t:'Stops',r:1},{t:'Boarded',r:1}],items.map(t=>`<tr class="click" data-trip="${t.id}"><td><b>${esc(t.vehicle?t.vehicle.label||t.vehicle.plate:'')}</b></td><td>${rc(t.route)} <span class="muted">to ${esc(t.stops[t.stops.length-1].name)}</span></td><td>${esc(t.driver?t.driver.name||t.driver.phone:'')}</td><td class="muted nowrap">${SG.when(t.startedAt)}</td><td class="muted nowrap">${t.endedAt?SG.time(t.endedAt):'—'}</td><td class="r num">${t.at+1}/${t.stops.length}</td><td class="r num">${t.boarded}</td></tr>`),'No finished trips yet.'));
+      onSeg(c,'mode',v=>livePage(c,v));
+      c.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click',()=>openTrip(b.dataset.trip,()=>livePage(c,mode))));
+    };
+    draw();
+    if(mode==='active'){clearInterval(timer);timer=setInterval(async()=>{if(cur!=='live'||document.querySelector('.modal-back'))return;try{const j=await adm('GET','/trips');items.splice(0,items.length,...j.items);draw();}catch{}},15000);}
   }
 
   // ---------- Stops ----------
-  async function stops(c){
-    const {items}=await api('GET','/stops');
-    c.innerHTML=head('Stops','Every place a SwiftGo bus stops. Add them here, then put them on routes.',`<button class="btn primary" id="add">Add stop</button>`)+
-      table([{t:'Name'},{t:'Area'},{t:'Status'},{t:'',r:1}],items.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="muted">${esc(s.area)}</td><td>${pill(s.active?'active':'suspended').replace('suspended','off')}</td><td class="r"><button class="btn ghost sm" data-edit="${s._id}">Edit</button></td></tr>`),'No stops yet. Add your first stop.');
-    const form=(s={})=>`<div class="form"><div class="field full"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(s.name||'')}" required></div><div class="field full"><label>Area / landmark</label><input class="input" name="area" maxlength="80" value="${esc(s.area||'')}"></div>${s._id?`<div class="field full"><label class="chk" style="display:flex;gap:.6rem;align-items:center;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--text)"><input type="checkbox" name="active" ${s.active!==false?'checked':''} style="width:20px;height:20px;accent-color:var(--go)"> In use</label></div>`:''}${actions()}</div>`;
-    c.querySelector('#add').addEventListener('click',()=>modal('Add stop',form(),async f=>{await api('POST','/stops',{name:f.name.value,area:f.area.value});SG.toast('Stop added','ok');go('stops');}));
-    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const s=items.find(x=>x._id===b.dataset.edit);modal('Edit stop',form(s),async f=>{await api('PATCH','/stops/'+s._id,{name:f.name.value,area:f.area.value,active:f.active.checked});SG.toast('Saved','ok');go('stops');});}));
+  async function stops(c,q=''){
+    const {items}=await adm('GET','/stops');
+    const list=items.filter(s=>!q||(s.name+' '+s.area).toLowerCase().includes(q.toLowerCase()));
+    c.innerHTML=head('Stops','Every place a SwiftGo bus stops. Add them here, then put them on routes in order.',`<button class="btn primary" id="add">Add stop</button>`)+
+      `<div class="toolbar"><input class="input" id="q" placeholder="Search stops" value="${esc(q)}"><span class="sp"></span><span class="muted" style="font-size:.9rem">${items.length} stops</span></div>`+
+      table([{t:'Name'},{t:'Area / landmark'},{t:'On routes'},{t:'Status'},{t:'',r:1}],list.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="muted">${esc(s.area)}</td><td>${s.routes.length?s.routes.map(x=>`<span class="pill">${esc(x)}</span>`).join(' '):'<span class="muted">None</span>'}</td><td>${pill(s.active?'active':'off')}</td><td class="r nowrap"><button class="btn ghost sm" data-edit="${s._id}">Edit</button></td></tr>`),q?'No stops match.':'No stops yet. Add your first stop.');
+    const form=(s={})=>`<div class="form"><div class="field full"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(s.name||'')}" placeholder="e.g. Kaneshie Market"></div><div class="field full"><label>Area / landmark</label><input class="input" name="area" maxlength="80" value="${esc(s.area||'')}" placeholder="e.g. Opposite the footbridge"></div>${s._id?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${s.active!==false?'checked':''}> In use (passengers can choose it)</label></div>`:''}${actions(s._id?'Save':'Add stop',s._id?`<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>`:'')}</div>`;
+    c.querySelector('#add').addEventListener('click',()=>modal('Add stop',form(),async f=>{await adm('POST','/stops',{name:f.name.value,area:f.area.value});SG.toast('Stop added','ok');stops(c,q);}));
+    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const s=items.find(x=>x._id===b.dataset.edit);const f=modal('Edit stop',form(s),async f=>{await adm('PATCH','/stops/'+s._id,{name:f.name.value,area:f.area.value,active:f.active.checked});SG.toast('Saved','ok');stops(c,q);});
+      f.querySelector('#del').addEventListener('click',async()=>{if(!await confirmIt(`Delete ${s.name}?`,'Yes, delete','Only possible if it is on no route.'))return;try{await adm('DELETE','/stops/'+s._id);SG.toast('Stop deleted','ok');f.close();stops(c,q);}catch(e){SG.toast(e.message,'bad');}});}));
+    c.querySelector('#q').addEventListener('input',debounce(e=>stops(c,e.target.value).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);}),250));
   }
 
   // ---------- Routes & fares ----------
   const COLORS=['#16C784','#3D7BFF','#F5A524','#E85D9A','#8B6CFF','#14B8C4','#F05F3E'];
   async function routes(c){
-    const [{items},{items:allStops}]=await Promise.all([api('GET','/routes'),api('GET','/stops')]);
-    c.innerHTML=head('Routes &amp; fares','Routes are ordered lists of stops. Set a fare for each pair of stops passengers can travel between.',`<button class="btn primary" id="add">New route</button>`)+
-      table([{t:'Route'},{t:'Stops'},{t:'Schedule'},{t:'Status'},{t:'',r:1}],items.map(r=>`<tr><td><span class="pill" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span> <b>${esc(r.name)}</b></td><td class="muted">${r.stops.length}: ${esc(r.stops.map(s=>s.name).slice(0,4).join(' → '))}${r.stops.length>4?' …':''}</td><td class="muted">${esc(r.schedule)}</td><td>${pill(r.active?'active':'suspended').replace('suspended','paused')}</td><td class="r" style="white-space:nowrap"><button class="btn blue sm" data-fares="${r._id}">Fares</button> <button class="btn ghost sm" data-edit="${r._id}">Edit</button></td></tr>`),'No routes yet. Add stops first, then create a route.');
-    c.querySelector('#add').addEventListener('click',()=>routeForm(null,allStops));
-    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>routeForm(items.find(x=>x._id===b.dataset.edit),allStops)));
-    c.querySelectorAll('[data-fares]').forEach(b=>b.addEventListener('click',()=>fareTable(c,items.find(x=>x._id===b.dataset.fares))));
+    const [{items},{items:allStops},{items:buses}]=await Promise.all([adm('GET','/routes'),adm('GET','/stops'),adm('GET','/vehicles')]);
+    c.innerHTML=head('Routes &amp; fares','A route is an ordered list of stops. Buses run it both ways. Set a fare for each pair of stops passengers can travel between.',`<button class="btn primary" id="add">New route</button>`)+
+      table([{t:'Route'},{t:'Stops'},{t:'Schedule'},{t:'Buses',r:1},{t:'Status'},{t:'',r:1}],items.map(r=>`<tr class="click" data-open="${r._id}"><td class="nowrap">${rc(r)} <b>${esc(r.name)}</b></td><td class="muted">${r.stops.length}: ${esc(r.stops.map(s=>s.name).slice(0,3).join(' → '))}${r.stops.length>3?' …':''}</td><td class="muted">${esc(r.schedule)||'—'}</td><td class="r num">${buses.filter(b=>b.route&&b.route._id===r._id).length}</td><td>${pill(r.active?'active':'paused')}</td><td class="r nowrap"><button class="btn blue sm" data-fares="${r._id}">Fares</button> <button class="btn ghost sm" data-edit="${r._id}">Edit</button></td></tr>`),'No routes yet. Add stops first, then create a route.');
+    c.querySelector('#add').addEventListener('click',()=>routeForm(null,allStops,c));
+    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();routeForm(items.find(x=>x._id===b.dataset.edit),allStops,c);}));
+    c.querySelectorAll('[data-fares]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();fareTable(c,items.find(x=>x._id===b.dataset.fares));}));
+    c.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>routeDetail(c,items.find(x=>x._id===b.dataset.open),buses)));
   }
-  function routeForm(r,allStops){
+  async function routeDetail(c,r,buses){
+    const [{items:fares},rep,lt]=await Promise.all([adm('GET',`/routes/${r._id}/fares`),adm('GET','/reports?days=7'),adm('GET','/trips?route='+r._id)]);
+    const stat=rep.routes.find(x=>x.id===r._id)||{tickets:0,revenue:0,boarded:0};
+    const fare=(a,b)=>{const f=fares.find(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a));return f?money(f.price):'—';};
+    const first=r.stops[0];
+    c.innerHTML=head(`${rc(r)} ${esc(r.name)}`,esc(r.schedule||'No schedule set'),`<button class="btn ghost" id="back">‹ All routes</button><button class="btn blue" id="fr">Edit fares</button><button class="btn ghost" id="ed">Edit route</button>`)+
+      `<div class="grid4"><div class="kpi"><small>Status</small><b style="font-size:1.2rem">${r.active?'Running':'Paused'}</b></div><div class="kpi"><small>Tickets, 7 days</small><b class="num">${stat.tickets}</b></div><div class="kpi hl"><small>Fares, 7 days</small><b class="num">${money(stat.revenue)}</b></div><div class="kpi live"><small>Buses on it now</small><b class="num">${lt.items.length}</b><span>${buses.filter(b=>b.route&&b.route._id===r._id).length} assigned</span></div></div>
+      <div class="half"><div class="panel"><h2>Stops, in order</h2><div class="stoplist">${r.stops.map(s=>`<div class="s"><span><b>${esc(s.name)}</b>${s.area?` <span class="muted" style="font-size:.85rem">· ${esc(s.area)}</span>`:''}</span><span class="muted num" style="font-size:.85rem">${s._id===first._id?'Start':'from start '+fare(first._id,s._id)}</span></div>`).join('')}</div></div>
+      <div class="panel"><h2>Buses on this route</h2>${lt.items.length?`<div class="trips" style="grid-template-columns:1fr">${lt.items.map(tripCard).join('')}</div>`:'<p class="muted">No bus is running this route right now.</p>'}
+        <div style="display:grid;gap:.5rem;margin-top:1rem">${buses.filter(b=>b.route&&b.route._id===r._id).map(b=>`<div class="status"><i style="background:${b.trip?'var(--go)':'var(--dim)'}"></i><span class="t"><b>${esc(b.label||b.plate)}</b><span>${esc(b.plate)} · ${b.trip?'on a trip, at '+esc(b.trip.atName):'not on a trip'}</span></span></div>`).join('')||'<p class="muted">No buses assigned. Set the route on a bus in Fleet.</p>'}</div></div></div>`;
+    c.querySelector('#back').addEventListener('click',()=>routes(c));
+    c.querySelector('#fr').addEventListener('click',()=>fareTable(c,r));
+    c.querySelector('#ed').addEventListener('click',async()=>{const {items:allStops}=await adm('GET','/stops');routeForm(r,allStops,c);});
+    c.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click',()=>openTrip(b.dataset.trip)));
+  }
+  function routeForm(r,allStops,c){
     let list=r?r.stops.map(s=>s._id):[],color=r?r.color:COLORS[0];
     const f=modal(r?'Edit route':'New route',`<div class="form">
       <div class="field"><label>Code</label><input class="input" name="code" maxlength="12" placeholder="e.g. A1" value="${esc(r?r.code:'')}"></div>
@@ -204,26 +377,27 @@ td.r,th.r{text-align:right}
       <div class="field full"><label>Schedule (shown to passengers)</label><input class="input" name="schedule" maxlength="200" placeholder="e.g. Every 20 min, 5:30am – 9pm" value="${esc(r?r.schedule:'')}"></div>
       <div class="field full"><span class="lbl">Colour</span><div class="swatches">${COLORS.map(x=>`<button type="button" class="sw" data-c="${x}" style="background:${x}" aria-label="Colour ${x}" aria-pressed="${x===color}"></button>`).join('')}</div></div>
       <div class="field full"><span class="lbl">Stops, in travel order</span><div class="stoplist" id="sl"></div><button type="button" class="picker empty" id="addStop" style="margin-top:.4rem">+ Add a stop</button></div>
-      ${r?`<div class="field full"><label style="display:flex;gap:.6rem;align-items:center;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--text)"><input type="checkbox" name="active" ${r.active?'checked':''} style="width:20px;height:20px;accent-color:var(--go)"> Running (visible to passengers)</label></div>`:''}
-      ${actions(r?'Save route':'Create route')}</div>`,async f=>{
+      ${r?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${r.active?'checked':''}> Running (visible to passengers)</label></div>`:''}
+      ${actions(r?'Save route':'Create route',r?'<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>':'')}</div>`,async f=>{
         const body={code:f.code.value,name:f.name.value,schedule:f.schedule.value,color,stops:list};
-        if(r){body.active=f.active.checked;await api('PATCH','/routes/'+r._id,body);}else await api('POST','/routes',body);
-        SG.toast(r?'Route saved':'Route created. Now set its fares.','ok');go('routes');
+        if(r){body.active=f.active.checked;await adm('PATCH','/routes/'+r._id,body);}else await adm('POST','/routes',body);
+        SG.toast(r?'Route saved':'Route created. Now set its fares.','ok');routes(c);
       });
     const name=id=>(allStops.find(s=>s._id===id)||{}).name||'?';
     const paint=()=>{f.querySelector('#sl').innerHTML=list.length?list.map((id,i)=>`<div class="s"><span>${esc(name(id))}</span><button type="button" class="ib" data-up="${i}" ${i?'':'disabled'} aria-label="Move up">↑</button><button type="button" class="ib" data-down="${i}" ${i<list.length-1?'':'disabled'} aria-label="Move down">↓</button><button type="button" class="ib" data-rm="${i}" aria-label="Remove">✕</button></div>`).join(''):'<p class="muted" style="font-size:.9rem">No stops yet.</p>';};
     f.querySelector('#sl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+(b.dataset.up??b.dataset.down??b.dataset.rm);if(b.dataset.up){[list[i-1],list[i]]=[list[i],list[i-1]];}if(b.dataset.down){[list[i+1],list[i]]=[list[i],list[i+1]];}if(b.dataset.rm)list.splice(i,1);paint();});
     f.querySelector('#addStop').addEventListener('click',async()=>{const v=await SG.choose({title:'Add a stop',options:allStops.filter(s=>s.active!==false).map(s=>({value:s._id,label:s.name,sub:s.area,disabled:list.includes(s._id)}))});if(v){list.push(v);paint();}});
     f.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{color=b.dataset.c;f.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}));
+    const d=f.querySelector('#del');if(d)d.addEventListener('click',async()=>{if(!await confirmIt(`Delete route ${r.code}?`,'Yes, delete','Only possible if no tickets were ever sold on it. Otherwise pause it.'))return;try{await adm('DELETE','/routes/'+r._id);SG.toast('Route deleted','ok');f.close();routes(c);}catch(e){SG.toast(e.message,'bad');}});
     paint();
   }
   async function fareTable(c,r){
-    const {items}=await api('GET',`/routes/${r._id}/fares`);
+    const {items}=await adm('GET',`/routes/${r._id}/fares`);
     const get=(a,b)=>{const f=items.find(x=>(x.a===a&&x.b===b)||(x.a===b&&x.b===a));return f?(f.price/100).toFixed(2):'';};
     const s=r.stops;
-    c.innerHTML=head(`Fares · ${esc(r.code)}`,'Fare in GH₵ between each pair of stops (same price in both directions). Leave a box empty if passengers can\'t buy that trip.',`<button class="btn ghost" id="back">‹ All routes</button><button class="btn ghost" id="fill">Fill by stops travelled</button><button class="btn primary" id="save">Save fares</button>`)+
+    c.innerHTML=head(`Fares · ${esc(r.code)}`,'Fare in GH₵ between each pair of stops (same price both ways). Leave a box empty if passengers can\'t buy that trip.',`<button class="btn ghost" id="back">‹ All routes</button><button class="btn ghost" id="fill">Fill by stops travelled</button><button class="btn primary" id="save">Save fares</button>`)+
       `<div class="tbl-wrap fares"><table><thead><tr><th>From \\ To</th>${s.map(x=>`<th>${esc(x.name)}</th>`).join('')}</tr></thead><tbody>${s.map((a,i)=>`<tr><th class="rowh">${esc(a.name)}</th>${s.map((b,j)=>j<=i?'<td class="x"></td>':`<td><input class="input num" inputmode="decimal" data-a="${a._id}" data-b="${b._id}" value="${get(a._id,b._id)}" aria-label="Fare ${esc(a.name)} to ${esc(b.name)}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-    c.querySelector('#back').addEventListener('click',()=>go('routes'));
+    c.querySelector('#back').addEventListener('click',()=>routes(c));
     c.querySelector('#fill').addEventListener('click',()=>modal('Fill fares by distance',`<div class="form"><div class="field"><label>Base fare (GH₵)</label><input class="input" name="base" inputmode="decimal" value="3.00"></div><div class="field"><label>Per extra stop (GH₵)</label><input class="input" name="step" inputmode="decimal" value="1.00"></div><p class="hint full">Fills every box as base + (stops travelled − 1) × per stop. You can adjust any box afterwards, then Save.</p>${actions('Fill boxes')}</div>`,async f=>{
       const base=parseFloat(f.base.value),step=parseFloat(f.step.value);if(!(base>=0)||!(step>=0))throw new Error('Enter amounts in GH₵.');
       c.querySelectorAll('[data-a]').forEach(inp=>{const i=s.findIndex(x=>x._id===inp.dataset.a),j=s.findIndex(x=>x._id===inp.dataset.b);inp.value=(base+(Math.abs(j-i)-1)*step).toFixed(2);});
@@ -231,76 +405,158 @@ td.r,th.r{text-align:right}
     c.querySelector('#save').addEventListener('click',async e=>{
       const btn=e.currentTarget;const body=[...c.querySelectorAll('[data-a]')].map(i=>({a:i.dataset.a,b:i.dataset.b,price:i.value.trim()===''?'':parseFloat(i.value)}));
       if(body.some(x=>x.price!==''&&!(x.price>=0))){SG.toast('Fares must be numbers in GH₵.','bad');return;}
-      SG.busy(btn,true,'Saving');try{const j=await api('PUT',`/routes/${r._id}/fares`,{items:body});SG.toast(`Fares saved (${j.saved})`,'ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(btn,false);}
+      SG.busy(btn,true,'Saving');try{const j=await adm('PUT',`/routes/${r._id}/fares`,{items:body});SG.toast(`Fares saved (${j.saved})`,'ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(btn,false);}
     });
   }
 
   // ---------- Fleet ----------
   async function fleet(c){
-    const [{items},{items:rs}]=await Promise.all([api('GET','/vehicles'),api('GET','/routes')]);
-    c.innerHTML=head('Fleet','Your buses and the route each one runs. Drivers pick their bus in the driver app.',`<button class="btn primary" id="add">Add bus</button>`)+
-      table([{t:'Bus'},{t:'Plate'},{t:'Seats',r:1},{t:'Route'},{t:'Status'},{t:'',r:1}],items.map(v=>`<tr><td><b>${esc(v.label||'—')}</b></td><td class="num">${esc(v.plate)}</td><td class="r num">${v.capacity}</td><td>${v.route?`<span class="pill">${esc(v.route.code)}</span>`:'<span class="muted">Any route</span>'}</td><td>${pill(v.active?'active':'suspended').replace('suspended','off')}</td><td class="r"><button class="btn ghost sm" data-edit="${v._id}">Edit</button></td></tr>`),'No buses yet.');
-    const form=(v={})=>{const f=modal(v._id?'Edit bus':'Add bus',`<div class="form"><div class="field"><label>Name</label><input class="input" name="label" maxlength="40" placeholder="e.g. Bus 03" value="${esc(v.label||'')}"></div><div class="field"><label>Number plate</label><input class="input" name="plate" maxlength="20" placeholder="e.g. GR 1234-26" value="${esc(v.plate||'')}"></div><div class="field"><label>Seats</label><input class="input num" name="capacity" inputmode="numeric" value="${v.capacity||18}"></div><div class="field"><span class="lbl">Route</span><button class="picker" id="rp"></button></div>${v._id?`<div class="field full"><label style="display:flex;gap:.6rem;align-items:center;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--text)"><input type="checkbox" name="active" ${v.active?'checked':''} style="width:20px;height:20px;accent-color:var(--go)"> In service</label></div>`:''}${actions()}</div>`,async f=>{
+    const [{items},{items:rs}]=await Promise.all([adm('GET','/vehicles'),adm('GET','/routes')]);
+    const running=items.filter(v=>v.trip).length;
+    c.innerHTML=head('Fleet','Your buses, the route each one runs and what they are doing today. Drivers pick their bus in the driver app.',`<button class="btn primary" id="add">Add bus</button>`)+
+      `<div class="grid3" style="margin-bottom:1rem"><div class="kpi"><small>Buses</small><b class="num">${items.length}</b><span>${items.filter(v=>v.active).length} in service</span></div><div class="kpi live"><small>On a trip now</small><b class="num">${running}</b></div><div class="kpi"><small>Boarded today</small><b class="num">${items.reduce((s,v)=>s+v.today.boarded,0)}</b><span>${items.reduce((s,v)=>s+v.today.trips,0)} trips</span></div></div>`+
+      table([{t:'Bus'},{t:'Plate'},{t:'Seats',r:1},{t:'Route'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'',r:1}],items.map(v=>`<tr><td><b>${esc(v.label||'—')}</b></td><td class="num nowrap">${esc(v.plate)}</td><td class="r num">${v.capacity}</td><td>${v.route?rc(v.route):'<span class="muted">Any route</span>'}</td><td>${v.trip?`<span class="dot-live">At ${esc(v.trip.atName)}</span><div class="muted" style="font-size:.8rem">${esc(v.trip.driver)} · ${v.trip.onBoard} on board</div>`:'<span class="muted">Parked</span>'}</td><td class="r num nowrap">${v.today.boarded} boarded<div class="muted" style="font-size:.8rem">${v.today.trips} trips</div></td><td>${pill(v.active?'active':'off')}</td><td class="r nowrap">${v.trip?`<button class="btn ghost sm" data-trip="${v.trip.id}">Trip</button> `:''}<button class="btn ghost sm" data-edit="${v._id}">Edit</button></td></tr>`),'No buses yet.');
+    const form=(v={})=>{const f=modal(v._id?'Edit bus':'Add bus',`<div class="form"><div class="field"><label>Name</label><input class="input" name="label" maxlength="40" placeholder="e.g. Bus 03" value="${esc(v.label||'')}"></div><div class="field"><label>Number plate</label><input class="input" name="plate" maxlength="20" placeholder="e.g. GR 1234-26" value="${esc(v.plate||'')}"></div><div class="field"><label>Seats</label><input class="input num" name="capacity" inputmode="numeric" value="${v.capacity||18}"></div><div class="field"><span class="lbl">Route</span><button class="picker" id="rp"></button></div>${v._id?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${v.active?'checked':''}> In service</label></div>`:''}${actions()}</div>`,async f=>{
         const body={label:f.label.value,plate:f.plate.value,capacity:Number(f.capacity.value),route:rp.get()||''};if(v._id)body.active=f.active.checked;
-        if(v._id)await api('PATCH','/vehicles/'+v._id,body);else{if(!body.route)delete body.route;await api('POST','/vehicles',body);}SG.toast('Saved','ok');go('fleet');});
-      const rp=SG.picker(f.querySelector('#rp'),{title:'Which route does this bus run?',placeholder:'Any route',options:[{value:'',label:'Any route',sub:'Accepts tickets for every route'},...rs.map(r=>({value:r._id,label:`${r.code} · ${r.name}`}))]});rp.set(v.route?v.route._id:'');};
+        if(v._id)await adm('PATCH','/vehicles/'+v._id,body);else{if(!body.route)delete body.route;await adm('POST','/vehicles',body);}SG.toast('Saved','ok');fleet(c);});
+      const rp=SG.picker(f.querySelector('#rp'),{title:'Which route does this bus run?',placeholder:'Any route',options:[{value:'',label:'Any route',sub:'Driver chooses the route each trip'},...rs.map(r=>({value:r._id,label:`${r.code} · ${r.name}`}))]});rp.set(v.route?v.route._id:'');};
     c.querySelector('#add').addEventListener('click',()=>form());
     c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>form(items.find(x=>x._id===b.dataset.edit))));
+    c.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click',()=>openTrip(b.dataset.trip,()=>fleet(c))));
   }
 
   // ---------- Staff ----------
-  async function staff(c){
-    const {items}=await api('GET','/staff');
-    c.innerHTML=head('Staff','Drivers sign in to the driver app; operators to this dashboard. Both use phone number + PIN.',`<button class="btn primary" id="add">Add staff</button>`)+
-      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Status'},{t:'Last seen'},{t:'',r:1}],items.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${pill(u.status)}</td><td class="muted">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),'No staff yet.');
-    const form=(u)=>{let role=u?u.role:'driver';const f=modal(u?'Edit staff':'Add staff',`<div class="form"><div class="field"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(u?u.name:'')}"></div><div class="field"><label>Phone</label><input class="input" name="phone" inputmode="tel" value="${esc(u?u.phone:'')}" ${u?'disabled':''}></div><div class="field"><span class="lbl">Role</span><div class="seg" id="role"><button type="button" data-r="driver">Driver</button><button type="button" data-r="admin">Operator</button></div></div><div class="field"><label>${u?'New PIN (optional)':'PIN (4–8 digits)'}</label><input class="input" name="pin" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>${u?`<div class="field full"><label style="display:flex;gap:.6rem;align-items:center;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--text)"><input type="checkbox" name="active" ${u.status==='active'?'checked':''} style="width:20px;height:20px;accent-color:var(--go)"> Active (untick to block sign-in)</label></div>`:''}${actions()}</div>`,async f=>{
-        if(u){const b={name:f.name.value,role,status:f.active.checked?'active':'suspended'};if(f.pin.value)b.pin=f.pin.value;await api('PATCH','/staff/'+u.id,b);}
-        else await api('POST','/staff',{name:f.name.value,phone:f.phone.value,role,pin:f.pin.value});
-        SG.toast('Saved','ok');go('staff');});
-      const seg=f.querySelector('#role');const paint=()=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===role)));seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b){role=b.dataset.r;paint();}});paint();};
+  async function staff(c,role='all'){
+    const {items}=await adm('GET','/staff');
+    const list=items.filter(u=>role==='all'||u.role===role);
+    c.innerHTML=head('Staff','Drivers sign in to the driver app at /driver; operators to this dashboard. Both use phone number and PIN.',`<button class="btn primary" id="add">Add staff</button>`)+
+      `<div class="toolbar">${seg('role',[['all','Everyone'],['driver','Drivers'],['admin','Operators']],role)}</div>`+
+      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'Last seen'},{t:'',r:1}],list.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${u.onTrip?`<span class="dot-live">${esc(u.onTrip)}</span>`:'<span class="muted">—</span>'}</td><td class="r num nowrap">${u.today.boarded} scanned<div class="muted" style="font-size:.8rem">${u.today.trips} trips · ${u.today.rejected} rejected</div></td><td>${pill(u.status)}</td><td class="muted nowrap">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),'No staff here yet.');
+    onSeg(c,'role',v=>staff(c,v));
+    const form=(u)=>{let rl=u?u.role:'driver';const f=modal(u?'Edit staff':'Add staff',`<div class="form"><div class="field"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(u?u.name:'')}"></div><div class="field"><label>Phone</label><input class="input" name="phone" inputmode="tel" value="${esc(u?u.phone:'')}" ${u?'disabled':''} placeholder="e.g. 024 123 4567"></div><div class="field"><span class="lbl">Role</span><div class="seg" id="rl"><button type="button" data-r="driver">Driver</button><button type="button" data-r="admin">Operator</button></div></div><div class="field"><label>${u?'New PIN (optional)':'PIN (4–8 digits)'}</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>${u?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${u.status==='active'?'checked':''}> Active (untick to block sign-in)</label></div>`:''}<p class="hint full">Give the PIN to the person in private. A new PIN signs them out of every phone.</p>${actions()}</div>`,async f=>{
+        if(u){const b={name:f.name.value,role:rl,status:f.active.checked?'active':'suspended'};if(f.pin.value)b.pin=f.pin.value;await adm('PATCH','/staff/'+u.id,b);}
+        else await adm('POST','/staff',{name:f.name.value,phone:f.phone.value,role:rl,pin:f.pin.value});
+        SG.toast('Saved','ok');staff(c,role);});
+      const sg=f.querySelector('#rl');const paint=()=>sg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===rl)));sg.addEventListener('click',e=>{const b=e.target.closest('button');if(b){rl=b.dataset.r;paint();}});paint();};
     c.querySelector('#add').addEventListener('click',()=>form(null));
     c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>form(items.find(x=>x.id===b.dataset.edit))));
   }
 
   // ---------- Passengers ----------
   async function passengers(c,q=''){
-    const {items}=await api('GET','/passengers?q='+encodeURIComponent(q));
-    c.innerHTML=head('Passengers','Search by name or phone. Adjust a wallet only with a clear reason; every change is recorded.')+
-      `<div class="toolbar"><input class="input" id="q" placeholder="Search name or phone" value="${esc(q)}"></div>`+
-      table([{t:'Name'},{t:'Phone'},{t:'Wallet',r:1},{t:'Status'},{t:'Joined'},{t:'',r:1}],items.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num">${esc(u.phone)}</td><td class="r num">${money(u.balance)}</td><td>${pill(u.status)}</td><td class="muted">${SG.when(u.createdAt)}</td><td class="r" style="white-space:nowrap"><button class="btn ghost sm" data-adj="${u._id}">Adjust</button> <button class="btn ghost sm" data-st="${u._id}">${u.status==='active'?'Suspend':'Restore'}</button></td></tr>`),q?'No passengers match.':'No passengers yet.');
-    let t;c.querySelector('#q').addEventListener('input',e=>{clearTimeout(t);t=setTimeout(()=>passengers(c,e.target.value).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);}),350);});
-    c.querySelectorAll('[data-adj]').forEach(b=>b.addEventListener('click',()=>{const u=items.find(x=>x._id===b.dataset.adj);const key=SG.key();modal(`Adjust wallet · ${u.name||u.phone}`,`<div class="form"><div class="field"><label>Amount (GH₵, use minus to take money out)</label><input class="input num" name="amount" inputmode="decimal" placeholder="e.g. 5 or -5"></div><div class="field full"><label>Reason</label><input class="input" name="note" maxlength="200" placeholder="e.g. Refund for cancelled trip"></div><p class="hint full">Current balance: ${money(u.balance)}</p>${actions('Apply')}</div>`,async f=>{const j=await api('POST',`/passengers/${u._id}/adjust`,{amount:parseFloat(f.amount.value),note:f.note.value,key});SG.toast('New balance '+money(j.balance),'ok');passengers(c,q);});}));
-    c.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',async()=>{const u=items.find(x=>x._id===b.dataset.st);try{await api('PATCH','/passengers/'+u._id,{status:u.status==='active'?'suspended':'active'});passengers(c,q);}catch(e){SG.toast(e.message,'bad');}}));
+    const {items}=await adm('GET','/passengers?q='+encodeURIComponent(q));
+    c.innerHTML=head('Passengers','Search by name or phone. Open a passenger to see their wallet, tickets and every payment.')+
+      `<div class="toolbar"><input class="input" id="q" placeholder="Search name or phone" value="${esc(q)}"><span class="sp"></span><span class="muted" style="font-size:.9rem">${items.length}${items.length===100?'+':''} shown</span></div>`+
+      table([{t:'Name'},{t:'Phone'},{t:'Wallet',r:1},{t:'Status'},{t:'Joined'},{t:'',r:1}],items.map(u=>`<tr class="click" data-open="${u._id}"><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td class="r num">${money(u.balance)}</td><td>${pill(u.status)}</td><td class="muted nowrap">${SG.when(u.createdAt)}</td><td class="r"><span class="muted">›</span></td></tr>`),q?'No passengers match.':'No passengers yet. They join by signing in to the passenger app.');
+    c.querySelector('#q').addEventListener('input',debounce(e=>passengers(c,e.target.value).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
+    c.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>passenger(b.dataset.open,()=>passengers(c,q))));
+  }
+  async function passenger(id,after){
+    const {user:u,transactions,tickets:tks,totals}=await adm('GET','/passengers/'+id);
+    const L={topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'};
+    const f=modal(u.name||u.phone,`
+      <div class="grid4" style="margin-bottom:1rem"><div class="kpi hl"><small>Wallet</small><b class="num">${money(u.balance)}</b><span>${pill(u.status)}</span></div><div class="kpi"><small>Topped up</small><b class="num">${money(totals.toppedUp)}</b></div><div class="kpi"><small>Spent on fares</small><b class="num">${money(totals.spent)}</b><span>${totals.trips} tickets</span></div><div class="kpi"><small>Refunded</small><b class="num">${money(totals.refunds)}</b></div></div>
+      <dl class="kv" style="margin-bottom:1rem"><dt>Phone</dt><dd class="num">${esc(u.phone)}</dd><dt>Joined</dt><dd>${SG.when(u.createdAt)}</dd></dl>
+      <div class="toolbar"><button type="button" class="btn blue sm" id="adj">Adjust wallet</button><button type="button" class="btn ${u.status==='active'?'danger':'ghost'} sm" id="st">${u.status==='active'?'Suspend':'Restore'}</button></div>
+      <h3 style="font-size:1rem;margin:1rem 0 .6rem">Tickets</h3>
+      ${table([{t:'Code'},{t:'Trip'},{t:'Fare',r:1},{t:'Status'},{t:'Bought'}],tks.map(t=>`<tr><td class="code">${esc(t.code)}</td><td>${rc(t.route)} ${esc(t.from?t.from.name:'')} → ${esc(t.to?t.to.name:'')}</td><td class="r num">${money(t.fare)}</td><td>${pill(t.status)}</td><td class="muted nowrap">${SG.when(t.createdAt)}</td></tr>`),'No tickets yet.')}
+      <h3 style="font-size:1rem;margin:1.2rem 0 .6rem">Money</h3>
+      ${table([{t:'When'},{t:'Type'},{t:'Amount',r:1},{t:'Balance after',r:1},{t:'Status'},{t:'Note'}],transactions.map(x=>`<tr><td class="muted nowrap">${SG.when(x.createdAt)}</td><td>${esc(L[x.type]||x.type)}</td><td class="r num" style="color:${x.amount>0?'var(--go-2)':'var(--text)'}">${x.amount>0?'+':''}${money(x.amount)}</td><td class="r num muted">${x.balanceAfter!=null?money(x.balanceAfter):'—'}</td><td>${pill(x.status)}</td><td class="muted">${esc(x.note)}</td></tr>`),'No money movements yet.')}`,null,{wide:true});
+    f.querySelector('#adj').addEventListener('click',()=>{const key=SG.key();modal(`Adjust wallet · ${u.name||u.phone}`,`<div class="form"><div class="field"><label>Amount (GH₵, minus to take out)</label><input class="input num" name="amount" inputmode="decimal" placeholder="e.g. 5 or -5"></div><div class="field full"><label>Reason</label><input class="input" name="note" maxlength="200" placeholder="e.g. Refund for cancelled trip"></div><p class="hint full">Current balance: ${money(u.balance)}. Every adjustment is recorded with your name.</p>${actions('Apply')}</div>`,async g=>{const j=await adm('POST',`/passengers/${u._id}/adjust`,{amount:parseFloat(g.amount.value),note:g.note.value,key});SG.toast('New balance '+money(j.balance),'ok');f.close();passenger(id,after);after&&after();});});
+    f.querySelector('#st').addEventListener('click',async()=>{const s=u.status==='active';if(s&&!await confirmIt(`Suspend ${u.name||u.phone}?`,'Yes, suspend','They are signed out and cannot buy tickets until restored.'))return;try{await adm('PATCH','/passengers/'+u._id,{status:s?'suspended':'active'});SG.toast(s?'Suspended':'Restored','ok');f.close();passenger(id,after);after&&after();}catch(e){SG.toast(e.message,'bad');}});
   }
 
   // ---------- Tickets ----------
-  async function tickets(c,status=''){
-    const {items}=await api('GET','/tickets'+(status?'?status='+status:''));
-    c.innerHTML=head('Tickets','Every ticket bought. Unused tickets can be refunded to the passenger\'s wallet.')+
-      `<div class="toolbar"><div class="seg" id="seg">${[['','All'],['issued','Valid'],['used','Used'],['expired','Expired'],['refunded','Refunded']].map(([v,l])=>`<button data-s="${v}" aria-pressed="${v===status}">${l}</button>`).join('')}</div></div>`+
-      table([{t:'Code'},{t:'Passenger'},{t:'Trip'},{t:'Fare',r:1},{t:'Status'},{t:'Bought'},{t:'',r:1}],items.map(t=>`<tr><td class="num"><b>${esc(t.code)}</b></td><td>${esc(t.user?(t.user.name||t.user.phone):'')}</td><td><span class="pill">${esc(t.route?t.route.code:'')}</span> ${esc(t.from?t.from.name:'')} → ${esc(t.to?t.to.name:'')}</td><td class="r num">${money(t.fare)}</td><td>${pill(t.status)}${t.vehicle?` <span class="muted" style="font-size:.8rem">${esc(t.vehicle.label||t.vehicle.plate)}</span>`:''}</td><td class="muted">${SG.when(t.createdAt)}</td><td class="r">${['issued','expired'].includes(t.status)?`<button class="btn ghost sm" data-rf="${t._id}">Refund</button>`:''}</td></tr>`),'No tickets here.');
-    c.querySelector('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tickets(c,b.dataset.s);});
-    c.querySelectorAll('[data-rf]').forEach(b=>b.addEventListener('click',()=>{const t=items.find(x=>x._id===b.dataset.rf);modal(`Refund ticket ${t.code}`,`<p class="muted" style="margin-bottom:1rem">${money(t.fare)} goes back to ${esc(t.user?(t.user.name||t.user.phone):'the passenger')}'s wallet and the ticket stops working.</p><div class="form"><div class="field full"><label>Reason</label><input class="input" name="note" maxlength="200" value="Refunded by operator"></div>${actions('Refund')}</div>`,async f=>{await api('POST',`/tickets/${t._id}/refund`,{note:f.note.value});SG.toast('Refunded','ok');tickets(c,status);});}));
+  async function tickets(c,st={status:'',q:'',period:'7',route:''}){
+    const {items:rs}=await adm('GET','/routes');
+    const qs=new URLSearchParams({status:st.status,q:st.q,from:fromDate(st.period),route:st.route});
+    const {items}=await adm('GET','/tickets?'+qs);
+    c.innerHTML=head('Tickets','Every ticket bought. Search by code or passenger. Unused tickets can be refunded to the wallet.',`<button class="btn ghost sm" id="csv">Export CSV</button>`)+
+      `<div class="toolbar"><input class="input" id="q" placeholder="Code (K7Q-4M2), name or phone" value="${esc(st.q)}"><button class="picker" id="rp"></button>${seg('stat',[['','All'],['issued','Valid'],['used','Used'],['expired','Expired'],['refunded','Refunded']],st.status)}${seg('per',PERIODS,st.period)}</div>`+
+      table([{t:'Code'},{t:'Passenger'},{t:'Trip'},{t:'Fare',r:1},{t:'Status'},{t:'Bought'}],items.map(t=>`<tr class="click" data-open="${t._id}"><td class="code nowrap">${esc(t.code)}</td><td>${esc(who(t.user))}</td><td>${rc(t.route)} ${esc(t.from?t.from.name:'')} → ${esc(t.to?t.to.name:'')}</td><td class="r num">${money(t.fare)}</td><td>${pill(t.status)}${t.vehicle?` <span class="muted" style="font-size:.8rem">${esc(t.vehicle.label||t.vehicle.plate)}</span>`:''}</td><td class="muted nowrap">${SG.when(t.createdAt)}</td></tr>`),'No tickets here.');
+    const re=p=>tickets(c,{...st,...p});
+    const rp=SG.picker(c.querySelector('#rp'),{title:'Filter by route',placeholder:'All routes',options:[{value:'',label:'All routes'},...rs.map(r=>({value:r._id,label:`${r.code} · ${r.name}`}))],onChange:v=>re({route:v})});rp.set(st.route);
+    onSeg(c,'stat',v=>re({status:v}));onSeg(c,'per',v=>re({period:v}));
+    c.querySelector('#q').addEventListener('input',debounce(e=>re({q:e.target.value}).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
+    c.querySelector('#csv').addEventListener('click',()=>csv('tickets',['Code','Passenger','Phone','Route','From','To','Fare GHS','Status','Bought','Used','Bus'],items.map(t=>[t.code,t.user&&t.user.name,t.user&&t.user.phone,t.route&&t.route.code,t.from&&t.from.name,t.to&&t.to.name,cedis(t.fare),t.status,t.createdAt,t.usedAt||'',t.vehicle?t.vehicle.label||t.vehicle.plate:''])));
+    c.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>ticketDetail(b.dataset.open,()=>re({}))));
+  }
+  async function ticketDetail(id,after){
+    const {ticket:t,scans,money:mv}=await adm('GET','/tickets/'+id);
+    const can=['issued','expired'].includes(t.status);
+    const f=modal(`Ticket ${t.code}`,`
+      <dl class="kv"><dt>Status</dt><dd>${pill(t.status)}${t.alightedAt?' <span class="muted">· got off '+SG.time(t.alightedAt)+'</span>':''}</dd><dt>Passenger</dt><dd>${esc(who(t.user))} <span class="muted num">${esc(t.user?t.user.phone:'')}</span></dd><dt>Trip</dt><dd>${rc(t.route)} ${esc(t.from?t.from.name:'')} → ${esc(t.to?t.to.name:'')}</dd><dt>Fare</dt><dd class="num">${money(t.fare)}</dd><dt>Bought</dt><dd>${SG.when(t.createdAt)}</dd><dt>Valid until</dt><dd>${SG.when(t.expiresAt)}</dd>${t.usedAt?`<dt>Boarded</dt><dd>${SG.when(t.usedAt)} · ${esc(t.vehicle?t.vehicle.label||t.vehicle.plate:'')} · ${esc(t.driver?t.driver.name||t.driver.phone:'')}</dd>`:''}</dl>
+      <h3 style="font-size:1rem;margin:1.2rem 0 .6rem">Scans</h3>${table([{t:'When'},{t:'Result'},{t:'Bus'},{t:'Driver'},{t:'Mode'}],scans.map(v=>`<tr><td class="muted nowrap">${SG.when(v.scannedAt)}</td><td>${pill(v.result)}</td><td>${esc(v.vehicle?v.vehicle.label||v.vehicle.plate:'—')}</td><td>${esc(who(v.driver))}</td><td class="muted">${v.offline?'Offline':'Online'}</td></tr>`),'Not scanned yet.')}
+      <h3 style="font-size:1rem;margin:1.2rem 0 .6rem">Money</h3>${table([{t:'When'},{t:'Type'},{t:'Amount',r:1},{t:'Note'}],mv.map(x=>`<tr><td class="muted nowrap">${SG.when(x.createdAt)}</td><td>${esc(x.type)}</td><td class="r num">${x.amount>0?'+':''}${money(x.amount)}</td><td class="muted">${esc(x.note)}</td></tr>`),'—')}
+      ${can?'<div style="margin-top:1rem"><button type="button" class="btn danger" id="rf">Refund to wallet</button></div>':''}`,null,{wide:true});
+    const b=f.querySelector('#rf');if(b)b.addEventListener('click',()=>modal(`Refund ticket ${t.code}`,`<p class="muted" style="margin-bottom:1rem">${money(t.fare)} goes back to ${esc(who(t.user)||'the passenger')}'s wallet and the ticket stops working.</p><div class="form"><div class="field full"><label>Reason</label><input class="input" name="note" maxlength="200" value="Refunded by operator"></div>${actions('Refund')}</div>`,async g=>{await adm('POST',`/tickets/${t._id}/refund`,{note:g.note.value});SG.toast('Refunded','ok');f.close();after&&after();}));
   }
 
   // ---------- Money ----------
-  async function moneyPage(c,type=''){
-    const {items}=await api('GET','/transactions'+(type?'?type='+type:''));
+  async function moneyPage(c,st={type:'',status:'',q:'',period:'7'}){
+    const qs=new URLSearchParams({type:st.type,status:st.status,q:st.q,from:fromDate(st.period)});
+    const {items,summary:s}=await adm('GET','/transactions?'+qs);
     const L={topup:'Top-up',fare:'Ticket',refund:'Refund',adjustment:'Adjustment'};
-    c.innerHTML=head('Money','Every movement in and out of passenger wallets. Nothing is ever deleted.')+
-      `<div class="toolbar"><div class="seg" id="seg">${[['','All'],['topup','Top-ups'],['fare','Tickets'],['refund','Refunds'],['adjustment','Adjustments']].map(([v,l])=>`<button data-t="${v}" aria-pressed="${v===type}">${l}</button>`).join('')}</div></div>`+
-      table([{t:'When'},{t:'Type'},{t:'Passenger'},{t:'Amount',r:1},{t:'Status'},{t:'Via'},{t:'Note'}],items.map(x=>`<tr><td class="muted">${SG.when(x.createdAt)}</td><td>${esc(L[x.type]||x.type)}</td><td>${esc(x.user?(x.user.name||x.user.phone):'')}</td><td class="r num" style="color:${x.amount>0?'var(--go-2)':'var(--text)'}">${x.amount>0?'+':''}${money(x.amount)}</td><td>${pill(x.status)}</td><td class="muted">${esc(x.provider)}${x.method?' · '+esc(x.method):''}</td><td class="muted">${esc(x.note)}</td></tr>`),'Nothing here yet.');
-    c.querySelector('#seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)moneyPage(c,b.dataset.t);});
+    c.innerHTML=head('Money','Every movement in and out of passenger wallets. Nothing is ever deleted.',`<button class="btn ghost sm" id="csv">Export CSV</button>`)+
+      `<div class="grid4" style="margin-bottom:1rem"><div class="kpi hl"><small>Top-ups</small><b class="num">${money(s.topups.v)}</b><span>${s.topups.n} payments in</span></div><div class="kpi"><small>Fares</small><b class="num">${money(s.fares.v)}</b><span>${s.fares.n} tickets</span></div><div class="kpi"><small>Refunds</small><b class="num">${money(s.refunds.v)}</b><span>${s.refunds.n} refunds</span></div><div class="kpi"><small>Waiting</small><b class="num">${s.pending}</b><span>top-ups not yet approved</span></div></div>`+
+      `<div class="toolbar"><input class="input" id="q" placeholder="Name, phone or reference" value="${esc(st.q)}">${seg('type',[['','All'],['topup','Top-ups'],['fare','Tickets'],['refund','Refunds'],['adjustment','Adjustments']],st.type)}${seg('stat',[['','Any status'],['success','Done'],['pending','Waiting'],['failed','Failed']],st.status)}${seg('per',PERIODS,st.period)}</div>`+
+      table([{t:'When'},{t:'Type'},{t:'Passenger'},{t:'Amount',r:1},{t:'Status'},{t:'Via'},{t:'Note'}],items.map(x=>`<tr><td class="muted nowrap">${SG.when(x.createdAt)}</td><td>${esc(L[x.type]||x.type)}</td><td>${esc(who(x.user))}</td><td class="r num" style="color:${x.amount>0?'var(--go-2)':'var(--text)'}">${x.amount>0?'+':''}${money(x.amount)}</td><td>${pill(x.status)}</td><td class="muted nowrap">${esc(x.provider)}${x.method?' · '+esc(x.method):''}</td><td class="muted">${esc(x.note)}</td></tr>`),'Nothing here for this period.');
+    const re=p=>moneyPage(c,{...st,...p});
+    onSeg(c,'type',v=>re({type:v}));onSeg(c,'stat',v=>re({status:v}));onSeg(c,'per',v=>re({period:v}));
+    c.querySelector('#q').addEventListener('input',debounce(e=>re({q:e.target.value}).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);})));
+    c.querySelector('#csv').addEventListener('click',()=>csv('money',['When','Type','Passenger','Phone','Amount GHS','Balance after GHS','Status','Provider','Method','Reference','Note'],items.map(x=>[x.createdAt,x.type,x.user&&x.user.name,x.user&&x.user.phone,cedis(x.amount),x.balanceAfter!=null?cedis(x.balanceAfter):'',x.status,x.provider,x.method,x.reference,x.note])));
   }
 
   // ---------- Scans ----------
-  async function scans(c){
-    const {items}=await api('GET','/validations');
-    c.innerHTML=head('Scans','Every ticket check on the buses, including rejected and offline scans.')+
-      table([{t:'When'},{t:'Result'},{t:'Ticket'},{t:'Bus'},{t:'Driver'},{t:'Mode'}],items.map(v=>`<tr><td class="muted">${SG.when(v.scannedAt)}</td><td>${pill(v.result)}</td><td class="num">${esc(v.ticket?v.ticket.code:'—')}</td><td>${esc(v.vehicle?(v.vehicle.label||v.vehicle.plate):'—')}</td><td>${esc(v.driver?(v.driver.name||v.driver.phone):'')}</td><td class="muted">${v.offline?'Offline, synced':'Online'}</td></tr>`),'No scans yet.');
+  async function scans(c,st={result:'',period:'today',mode:''}){
+    const qs=new URLSearchParams({result:st.result,from:fromDate(st.period),mode:st.mode});
+    const {items}=await adm('GET','/validations?'+qs);
+    const ok=items.filter(v=>v.result==='ok').length;
+    c.innerHTML=head('Scans','Every ticket check on the buses, including rejected and offline scans.',`<button class="btn ghost sm" id="csv">Export CSV</button>`)+
+      `<div class="grid3" style="margin-bottom:1rem"><div class="kpi"><small>Scans</small><b class="num">${items.length}</b></div><div class="kpi live"><small>Accepted</small><b class="num">${ok}</b></div><div class="kpi"><small>Rejected</small><b class="num">${items.length-ok}</b><span>${items.filter(v=>v.offline).length} checked offline</span></div></div>`+
+      `<div class="toolbar">${seg('res',[['','All'],['ok','Accepted'],['rejected','Rejected']],st.result)}${seg('mode',[['','Online + offline'],['offline','Offline only']],st.mode)}${seg('per',PERIODS,st.period)}</div>`+
+      table([{t:'When'},{t:'Result'},{t:'Ticket'},{t:'Bus'},{t:'Driver'},{t:'Mode'}],items.map(v=>`<tr><td class="muted nowrap">${SG.when(v.scannedAt)}</td><td>${pill(v.result)}</td><td class="code">${esc(v.ticket?v.ticket.code:'—')}</td><td>${esc(v.vehicle?(v.vehicle.label||v.vehicle.plate):'—')}</td><td>${esc(who(v.driver))}</td><td class="muted">${v.offline?'Offline, synced':'Online'}</td></tr>`),'No scans for this period.');
+    const re=p=>scans(c,{...st,...p});
+    onSeg(c,'res',v=>re({result:v}));onSeg(c,'mode',v=>re({mode:v}));onSeg(c,'per',v=>re({period:v}));
+    c.querySelector('#csv').addEventListener('click',()=>csv('scans',['When','Result','Ticket','Bus','Driver','Offline'],items.map(v=>[v.scannedAt,v.result,v.ticket&&v.ticket.code,v.vehicle&&(v.vehicle.label||v.vehicle.plate),who(v.driver),v.offline?'yes':'no'])));
   }
 
-  sess.get()?api('GET','/overview').then(()=>SG.api('GET','/me',null,{token:sess.get()})).then(j=>boot(j.user)).catch(()=>{sess.set('');$('vAuth').hidden=false;}):($('vAuth').hidden=false);
+  // ---------- Reports ----------
+  async function reports(c,days='7'){
+    const r=await adm('GET','/reports?days='+days);
+    const max=Math.max(1,...r.series.map(s=>s.revenue)),maxR=Math.max(1,...r.routes.map(x=>x.revenue));
+    const bars=(list)=>{const m=Math.max(1,...list.map(x=>x.n));return list.length?`<div class="hbars">${list.map(x=>`<div class="r"><span>${esc(x.name)}</span><b class="num">${x.n}</b><i><span style="width:${x.n/m*100}%"></span></i></div>`).join('')}</div>`:'<p class="muted">No data yet.</p>';};
+    c.innerHTML=head('Reports',`Performance for the last ${r.days===1?'day':r.days+' days'}.`,`${seg('days',[['1','Today'],['7','7 days'],['30','30 days'],['90','90 days']],days)}<button class="btn ghost sm" id="csv">Export CSV</button>`)+
+      `<div class="grid4"><div class="kpi hl"><small>Fare revenue</small><b class="num">${money(r.totals.revenue)}</b><span>${r.totals.tickets} tickets</span></div><div class="kpi"><small>Boarded</small><b class="num">${r.totals.boarded}</b><span>${r.totals.trips} trips run</span></div><div class="kpi"><small>Top-ups</small><b class="num">${money(r.totals.topups)}</b></div><div class="kpi"><small>Average fare</small><b class="num">${money(r.totals.tickets?Math.round(r.totals.revenue/r.totals.tickets):0)}</b><span>${r.totals.rejected} rejected scans</span></div></div>
+      ${r.days>1?`<div class="panel mt"><h2>Fare revenue by day</h2><div class="chart">${r.series.map(s=>`<div class="c"><div class="bar" style="height:${Math.max(2,s.revenue/max*100)}%" data-v="${s.day.slice(5)}: ${money(s.revenue)} · ${s.tickets} tickets"></div><small>${r.days<=31?s.day.slice(8):''}</small></div>`).join('')}</div></div>`:''}
+      <div class="panel mt"><h2>By route</h2>${r.routes.length?`<div class="hbars">${r.routes.map(x=>`<div class="r"><span>${rc(x)} ${esc(x.name)} <span class="muted" style="font-size:.85rem">· ${x.tickets} tickets · ${x.boarded} boarded</span></span><b class="num">${money(x.revenue)}</b><i><span style="width:${x.revenue/maxR*100}%"></span></i></div>`).join('')}</div>`:'<p class="muted">No tickets in this period.</p>'}</div>
+      <div class="half"><div class="panel"><h2>Busiest boarding stops</h2>${bars(r.topFrom)}</div><div class="panel"><h2>Busiest drop-off stops</h2>${bars(r.topTo)}</div></div>
+      <div class="panel mt"><h2>Why scans were rejected</h2>${r.rejects.length?bars(r.rejects.map(x=>({name:(LABEL[x.result]||x.result.replace(/_/g,' ')).replace(/^./,m=>m.toUpperCase()),n:x.n}))):'<p class="muted">No rejected scans. </p>'}</div>`;
+    onSeg(c,'days',v=>reports(c,v));
+    c.querySelector('#csv').addEventListener('click',()=>csv('report-'+r.days+'d',['Route','Name','Tickets','Boarded','Revenue GHS'],r.routes.map(x=>[x.code,x.name,x.tickets,x.boarded,cedis(x.revenue)])));
+  }
+
+  // ---------- Settings ----------
+  async function settings(c){
+    const s=await adm('GET','/system');
+    const row=(ok,t,sub)=>`<div class="status"><i style="background:${ok===true?'var(--go)':ok===false?'var(--warn)':'var(--swift)'}"></i><span class="t"><b>${t}</b><span>${sub}</span></span></div>`;
+    c.innerHTML=head('Settings','How SwiftGo is set up, what is ready for real passengers, and your own account.')+
+      `<div class="half" style="margin-top:0"><div class="panel"><h2>Ready for launch?</h2><div style="display:grid;gap:.6rem">
+        ${row(s.payments.mode==='paystack'&&s.payments.live,'Payments',s.payments.mode==='paystack'?(s.payments.live?'Paystack, live key: real mobile money.':'Paystack test key: no real money moves. Switch to the live key after Paystack approves the business.'):s.payments.mode==='demo'?'Demo money: top-ups are not real. For pilots and testing.':'Top-ups are switched off.')}
+        ${row(s.sms.ready,'Sign-in text messages',s.sms.ready?`Sent through ${esc(s.sms.provider)}.`:'No SMS provider connected yet, so passengers cannot receive sign-in codes. Connect one before launch.')}
+        ${row(s.tickets.signing,'Ticket signing',s.tickets.signing?`Tickets are signed and can be checked offline. Valid for ${s.tickets.validMinutes} minutes after purchase.`:'Ticket keys are missing.')}
+        ${row(!s.problems.length,'Setup checks',s.problems.length?esc(s.problems.join(' · ')):'No problems found.')}
+        ${s.pendingTopups?row(false,'Waiting top-ups',`${s.pendingTopups} top-up${s.pendingTopups>1?'s have':' has'} been waiting more than 15 minutes.`):''}
+      </div></div>
+      <div class="panel"><h2>Your account</h2><dl class="kv" style="margin-bottom:1rem"><dt>Name</dt><dd>${esc(me.name||'—')}</dd><dt>Phone</dt><dd class="num">${esc(me.phone)}</dd><dt>Role</dt><dd>Operator</dd></dl><div class="toolbar"><button class="btn blue sm" id="pin">Change my PIN</button><button class="btn ghost sm" id="nm">Change my name</button></div>
+        <h2 style="margin-top:1.2rem">Apps</h2><div style="display:grid;gap:.6rem">${[['/app','Passenger app','Passengers buy tickets and top up here.'],['/driver','Driver app','Drivers start trips and scan tickets.'],['/','Website','The public SwiftGo page.']].map(([h,t,sub])=>`<a class="status" href="${h}" target="_blank" rel="noopener" style="text-decoration:none"><i style="background:var(--swift)"></i><span class="t"><b>${t} <span class="muted num" style="font-weight:500">${location.origin}${h}</span></b><span>${sub}</span></span><span class="muted">↗</span></a>`).join('')}</div></div></div>
+      <div class="panel mt"><h2>In the system <span class="muted" style="font-family:var(--ui);font-size:.85rem;font-weight:500">Running on ${esc(s.host)}</span></h2><div class="grid4">${[['Passengers',s.counts.passengers],['Drivers',s.counts.drivers],['Operators',s.counts.operators],['Routes',s.counts.routes],['Stops',s.counts.stops],['Buses',s.counts.vehicles],['Tickets',s.counts.tickets],['Trips',s.counts.trips]].map(([l,n])=>`<div class="kpi"><small>${l}</small><b class="num">${n}</b></div>`).join('')}</div>
+        <p class="hint" style="margin-top:1rem">Limits: top-ups from ${money(s.limits.minTopup)} to ${money(s.limits.maxTopup)}; a wallet can hold up to ${money(s.limits.maxWallet)}.</p></div>`;
+    c.querySelector('#pin').addEventListener('click',()=>modal('Change my PIN',`<div class="form"><div class="field full"><label>New PIN (4–8 digits)</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div><p class="hint full">You will be signed out everywhere and need to sign in again with the new PIN.</p>${actions('Change PIN')}</div>`,async f=>{await adm('PATCH','/staff/'+me.id,{pin:f.pin.value});SG.toast('PIN changed. Please sign in again.','ok');setTimeout(()=>{sess.set('');location.reload();},1200);}));
+    c.querySelector('#nm').addEventListener('click',()=>modal('Change my name',`<div class="form"><div class="field full"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(me.name||'')}"></div>${actions()}</div>`,async f=>{await adm('PATCH','/staff/'+me.id,{name:f.name.value});me.name=f.name.value;$('meName').textContent=me.name;SG.toast('Saved','ok');settings(c);}));
+  }
+
+  sess.get()?SG.api('GET','/me',null,{token:sess.get()}).then(j=>{if(j.user.role!=='admin')throw 0;boot(j.user);}).catch(()=>{sess.set('');$('vAuth').hidden=false;}):($('vAuth').hidden=false);
 })();
 </script>
 </body>

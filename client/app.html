@@ -83,6 +83,33 @@ button.item:hover{border-color:var(--line2)}
 .ticket.dead .qr{opacity:.15}
 .ticket .stamp{font-family:var(--display);font-weight:800;font-size:1.2rem;letter-spacing:.1em;padding:.4rem 1rem;border:3px solid;border-radius:10px;rotate:-6deg}
 .bright{font-size:.85rem;color:var(--muted);text-align:center}
+/* Boarding guide, live bus, on-board progress */
+.howto{border-radius:18px;background:var(--s1);border:1px solid var(--line);padding:1.1rem 1.1rem .6rem;display:grid;gap:.2rem}
+.howto h2{font-size:1.02rem;margin-bottom:.5rem}
+.howto ol{list-style:none;margin:0;padding:0;counter-reset:h;display:grid;gap:.75rem}
+.howto li{counter-increment:h;display:grid;grid-template-columns:30px 1fr;gap:.75rem;align-items:start;font-size:.95rem;padding-bottom:.5rem}
+.howto li::before{content:counter(h);width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:rgba(61,123,255,.16);color:var(--swift-2);font-family:var(--display);font-weight:700;font-size:.85rem}
+.howto li b{font-weight:600}
+.howto li span{display:block;color:var(--muted);font-size:.86rem}
+.livebus{display:flex;align-items:center;gap:.9rem;padding:.95rem 1rem;border-radius:16px;background:linear-gradient(140deg,rgba(22,199,132,.14),transparent 70%),var(--s1);border:1px solid rgba(22,199,132,.35)}
+.livebus .pulse{width:12px;height:12px;border-radius:50%;background:var(--go);box-shadow:0 0 0 0 rgba(22,199,132,.6);animation:lp 1.8s infinite;flex:none}
+@keyframes lp{70%{box-shadow:0 0 0 12px rgba(22,199,132,0)}100%{box-shadow:0 0 0 0 rgba(22,199,132,0)}}
+.livebus b{font-weight:600;display:block}
+.livebus span{font-size:.86rem;color:var(--muted)}
+.ride{border-radius:22px;padding:1.2rem;background:linear-gradient(150deg,rgba(61,123,255,.24),rgba(22,199,132,.12)),var(--s1);border:1px solid rgba(61,123,255,.35);display:grid;gap:.9rem}
+.ride .rt{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+.ride .big{font-family:var(--display);font-size:1.9rem;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.ride .alert{padding:.8rem 1rem;border-radius:14px;background:#C77A12;color:#fff;font-weight:700;display:flex;gap:.6rem;align-items:center;animation:pulse2 1.6s ease-in-out infinite}
+@keyframes pulse2{50%{box-shadow:0 0 0 6px rgba(199,122,18,.25)}}
+.prog{display:grid;gap:0}
+.prog .p{display:grid;grid-template-columns:22px 1fr;gap:.7rem;align-items:center;min-height:36px;position:relative;font-size:.93rem}
+.prog .p::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.14)}
+.prog .p:first-child::before{top:50%}.prog .p:last-child::before{bottom:50%}
+.prog .p i{width:12px;height:12px;border-radius:50%;background:var(--ink);border:3px solid var(--dim);justify-self:center;position:relative;z-index:1}
+.prog .p.done{color:var(--dim)}.prog .p.done i{background:var(--dim);border-color:var(--dim)}
+.prog .p.cur i{width:18px;height:18px;border-color:var(--go);background:var(--go);box-shadow:0 0 0 5px rgba(22,199,132,.2)}
+.prog .p.cur{font-weight:700}
+.prog .p.dest i{border-color:#FFC768}.prog .p.dest{font-weight:700;color:#FFC768}
 /* Top up */
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
 .chip{font:inherit;font-family:var(--display);font-weight:600;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:14px;min-height:56px;cursor:pointer;transition:all .2s}
@@ -215,19 +242,25 @@ button.item:hover{border-color:var(--line2)}
 
   const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
   const routeById=id=>S.routes.find(r=>r.id===id);
-  const ticketItem=t=>`<button class="item" data-ticket="${t.id}"><span class="ic" style="background:${esc((t.route&&t.route.color)||'#3D7BFF')}22;color:${esc((t.route&&t.route.color)||'#3D7BFF')}">${esc(t.route?t.route.code:'')}</span><span class="t"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${live(t)?'Valid until '+SG.time(t.expiresAt):statusText(t)}</span></span><span class="r">${money(t.fare)}</span></button>`;
+  const ticketItem=t=>`<button class="item" data-ticket="${t.id}"><span class="ic" style="background:${esc((t.route&&t.route.color)||'#3D7BFF')}22;color:${esc((t.route&&t.route.color)||'#3D7BFF')}">${esc(t.route?t.route.code:'')}</span><span class="t"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${live(t)?'Valid until '+SG.time(t.expiresAt):onRide(t)?'On board · '+(t.ride.stopsToGo<=1?'your stop is next':t.ride.stopsToGo+' stops to go'):statusText(t)}</span></span><span class="r">${money(t.fare)}</span></button>`;
   const statusText=t=>({used:'Used '+(t.usedAt?SG.when(t.usedAt):''),expired:'Expired',refunded:'Refunded',issued:new Date(t.expiresAt)<new Date()?'Expired':'Valid'}[t.status]);
   function bindTickets(v){v.querySelectorAll('[data-ticket]').forEach(b=>b.addEventListener('click',()=>go('ticket',{id:b.dataset.ticket})));}
 
   // ---------- Home ----------
   function home(v){
     const first=(S.user.name||'').split(' ')[0];
-    const active=S.tickets.filter(live);
-    v.innerHTML=`<div><p class="sub">${greet()}${first?', '+esc(first):''}</p><h1 class="h1">Where are you going?</h1></div>
+    const active=S.tickets.filter(live),riding=S.tickets.filter(onRide);
+    v.innerHTML=`<div><p class="sub">${greet()}${first?', '+esc(first):''}</p><h1 class="h1">${riding.length?'Enjoy the ride':'Where are you going?'}</h1></div>
+      ${riding.map(t=>`<button class="item" data-ticket="${t.id}" style="border-color:rgba(22,199,132,.45);background:linear-gradient(140deg,rgba(22,199,132,.14),transparent 70%),var(--s1)"><span class="ic" style="background:rgba(22,199,132,.18);color:var(--go-2)">${esc(t.route?t.route.code:'')}</span><span class="t"><b>On board to ${esc(t.to)}</b><span>${t.ride.stopsToGo<=1?'Your stop is next':t.ride.stopsToGo+' stops to go'} · ${esc(t.ride.bus)}</span></span><span class="r" style="color:var(--go-2)">›</span></button>`).join('')}
       <div class="wcard"><small>Wallet balance</small><div class="amt num">${money(S.user.balance)}</div>
         <div class="row"><button class="btn solid" id="hBuy">Buy a ticket</button><button class="btn" id="hTop">Top up</button></div></div>
       ${S.settings&&S.settings.paymentsMode==='demo'?'<p class="demo-note">● Pilot test mode: top-ups use demo money, not real cedis.</p>':''}
       ${active.length?`<div class="sec-t"><h2>Your active tickets</h2></div><div class="list">${active.map(ticketItem).join('')}</div>`:''}
+      ${!S.tickets.length?`<div class="howto"><h2>How SwiftGo works</h2><ol>
+        <li><div><b>Top up your wallet</b><span>With MTN MoMo, Telecel Cash or AirtelTigo Money.</span></div></li>
+        <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
+        <li><div><b>Show your QR ticket</b><span>The driver scans it when you board, and knows your stop.</span></div></li>
+        <li><div><b>Ride</b><span>Follow the bus on your phone. We tell you when your stop is next.</span></div></li></ol></div>`:''}
       <div class="sec-t"><h2>Routes</h2></div>
       <div class="list">${S.routes.length?S.routes.map(r=>`<button class="item" data-route="${r.id}"><span class="ic" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.stops[0]?r.stops[0].name:'')} → ${esc(r.stops.length?r.stops[r.stops.length-1].name:'')}${r.schedule?' · '+esc(r.schedule):''}</span></span></button>`).join(''):'<p class="empty">No routes are running yet. Check back soon.</p>'}</div>`;
     v.querySelector('#hBuy').addEventListener('click',()=>go('buy'));
@@ -287,25 +320,62 @@ button.item:hover{border-color:var(--line2)}
   }
 
   // ---------- Ticket ----------
+  const onRide=t=>t.status==='used'&&t.ride&&!t.ride.done;
+  // Where is my bus? Buses on this route heading my way that haven't reached my stop yet
+  async function busesFor(t){
+    const r=t.route&&routeById(t.route.id);if(!r||!navigator.onLine)return[];
+    const fromId=(r.stops.find(s=>s.name===t.from)||{}).id,toId=(r.stops.find(s=>s.name===t.to)||{}).id;
+    const j=await SG.api('GET',`/routes/${r.id}/live`);
+    return j.buses.map(b=>{const a=b.stops.indexOf(fromId),d=b.stops.indexOf(toId);return{...b,away:a-b.at,ok:a>=0&&d>a&&b.at<=a};}).filter(b=>b.ok).sort((x,y)=>x.away-y.away);
+  }
+  function rideCard(t){
+    const r=t.ride,i=r.at,to=r.to;
+    const show=r.stops.map((n,k)=>({n,k})).filter(x=>x.k>=Math.max(0,i-1)&&x.k<=to);
+    return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">${r.stopsToGo<=0?'You\'re here':r.stopsToGo===1?'Next stop is yours':r.stopsToGo+' stops to go'}</div></div><span class="pill ok">Riding</span></div>
+      ${r.stopsToGo===1?`<div class="alert"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v13M6 11l6 6 6-6"/></svg>Get ready: you get off at ${esc(t.to)}</div>`:''}
+      <div class="prog">${show.map(x=>`<div class="p ${x.k<i?'done':x.k===i?'cur':''} ${x.k===to?'dest':''}"><i></i><span>${esc(x.n)}${x.k===i?' · bus is here':''}${x.k===to?' · your stop':''}</span></div>`).join('')}</div>
+      <p class="hint">The driver has your stop and will drop you there.</p></div>`;
+  }
   function ticket(v){
     const t=S.tickets.find(x=>x.id===view.id);
     if(!t){v.innerHTML='<p class="empty">Ticket not found.</p>';return;}
-    const ok=live(t),color=(t.route&&t.route.color)||'#3D7BFF';
+    const ok=live(t),color=(t.route&&t.route.color)||'#3D7BFF',riding=onRide(t);
     v.innerHTML=`<button class="back" id="bk">‹ Tickets</button>
-      <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${ok?'Valid':statusText(t)}</span></div>
+      ${riding?rideCard(t):''}
+      <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${ok?'Valid':riding?'On board':statusText(t)}</span></div>
         <div class="tk-body">
-          ${ok&&t.qr?`<div class="qr" role="img" aria-label="Ticket QR code">${t.qr}</div>`:`<div class="stamp" style="color:${t.status==='used'?'#16A06A':'#C2364A'}">${esc((statusText(t)||'').split(' ')[0].toUpperCase())}</div>`}
+          ${ok&&t.qr?`<div class="qr" role="img" aria-label="Ticket QR code">${t.qr}</div>`:`<div class="stamp" style="color:${t.status==='used'?'#16A06A':'#C2364A'}">${esc(riding?'BOARDED':(statusText(t)||'').split(' ')[0].toUpperCase())}</div>`}
           <div class="stops">${esc(t.from)} <span>→</span> ${esc(t.to)}</div>
           <div class="code" aria-label="Ticket code">${esc(t.code)}</div>
-          <div class="meta"><span>Fare<b class="num">${money(t.fare)}</b></span><span>Bought<b>${SG.when(t.createdAt)}</b></span><span>${ok?'Valid until':'Status'}<b>${ok?SG.time(t.expiresAt):esc(statusText(t))}</b></span></div>
+          <div class="meta"><span>Fare<b class="num">${money(t.fare)}</b></span><span>Bought<b>${SG.when(t.createdAt)}</b></span><span>${ok?'Valid until':'Status'}<b>${ok?SG.time(t.expiresAt):esc(riding?'On board':statusText(t))}</b></span></div>
         </div></div>
-      ${ok?'<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>':''}`;
+      ${ok?`<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>
+        <div id="buses"></div>
+        <div class="howto"><h2>How to board</h2><ol>
+          <li><div><b>Go to ${esc(t.from)}</b><span>Wait at the SwiftGo stop.</span></div></li>
+          <li><div><b>Board a ${esc(t.route?t.route.code:'SwiftGo')} bus heading to ${esc(t.to)}</b><span>The route code is on the front of the bus.</span></div></li>
+          <li><div><b>Show this QR code to the driver</b><span>They scan it and see where you get off. No cash, no change.</span></div></li>
+          <li><div><b>Ride and relax</b><span>The driver is told your stop and this screen shows how many stops are left.</span></div></li>
+        </ol></div>`:''}`;
     v.querySelector('#bk').addEventListener('click',()=>go('tickets'));
+    if(ok)busesFor(t).then(list=>{const box=v.querySelector('#buses');if(!box)return;
+      box.innerHTML=list.length?list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`is ${b.away} stop${b.away>1?'s':''} away`}</b><span>${b.away<=0?'Get ready to board':'Now at '+esc(b.atName)}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}</span></span></div>`).join(''):'';
+    }).catch(()=>{});
   }
+  // While a ticket is open, keep the bus position fresh
+  let lastNext=null;
+  setInterval(async()=>{
+    if(view.name!=='ticket'||!navigator.onLine||document.hidden||document.querySelector('.sheet'))return;
+    try{const j=await api('GET','/tickets/'+view.id);const i=S.tickets.findIndex(x=>x.id===j.ticket.id);if(i<0)return;
+      const before=JSON.stringify([S.tickets[i].status,S.tickets[i].ride&&S.tickets[i].ride.at]);S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
+      const r=j.ticket.ride;if(r&&r.stopsToGo===1&&lastNext!==j.ticket.id+r.at){lastNext=j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([200,100,200]);SG.toast('Your stop is next. Get ready to get off.','ok');}
+      if(before!==JSON.stringify([j.ticket.status,r&&r.at])||live(j.ticket))render();
+    }catch{}
+  },15000);
 
   // ---------- Tickets ----------
   function tickets(v){
-    const act=S.tickets.filter(live),old=S.tickets.filter(t=>!live(t));
+    const act=S.tickets.filter(t=>live(t)||onRide(t)),old=S.tickets.filter(t=>!live(t)&&!onRide(t));
     v.innerHTML=`<h1 class="h1">Tickets</h1>
       <div class="sec-t"><h2>Active</h2></div><div class="list">${act.length?act.map(ticketItem).join(''):'<p class="empty">No active tickets. Buy one from Home.</p>'}</div>
       ${old.length?`<div class="sec-t"><h2>Past</h2></div><div class="list">${old.map(ticketItem).join('')}</div>`:''}`;

@@ -105,10 +105,34 @@ const TicketSchema = new Schema(
     usedAt: { type: Date },
     vehicle: { type: ObjectId, ref: 'Vehicle' },
     driver: { type: ObjectId, ref: 'User' },
+    trip: { type: ObjectId, ref: 'Trip', index: true }, // the bus run they boarded
+    alightedAt: { type: Date }, // when the driver dropped them at their stop
   },
   { timestamps: true }
 );
 TicketSchema.index({ createdAt: -1 });
+
+// One run of a bus along its route, in one direction. The driver starts it, scans passengers on,
+// and taps each stop on arrival; SwiftGo then tells the driver who gets off there.
+const TripSchema = new Schema(
+  {
+    vehicle: { type: ObjectId, ref: 'Vehicle', required: true, index: true },
+    route: { type: ObjectId, ref: 'Route', required: true, index: true },
+    driver: { type: ObjectId, ref: 'User', required: true, index: true },
+    direction: { type: String, enum: ['up', 'down'], default: 'up' }, // up = route stop order, down = reverse
+    stops: [{ type: ObjectId, ref: 'Stop' }], // in this trip's travel order (fixed when the trip starts)
+    at: { type: Number, default: 0 }, // index in `stops` of the stop the bus is at / last left
+    visits: [{ stop: { type: ObjectId, ref: 'Stop' }, at: Date, _id: false }],
+    status: { type: String, enum: ['active', 'ended'], default: 'active', index: true },
+    startedAt: { type: Date, default: Date.now },
+    endedAt: { type: Date },
+    boarded: { type: Number, default: 0 },
+    alighted: { type: Number, default: 0 },
+    clientId: { type: String, unique: true, sparse: true },
+  },
+  { timestamps: true }
+);
+TripSchema.index({ startedAt: -1 });
 
 // Every scan on a bus, including duplicates and failures (audit trail)
 const ValidationSchema = new Schema(
@@ -116,9 +140,10 @@ const ValidationSchema = new Schema(
     ticket: { type: ObjectId, ref: 'Ticket' },
     vehicle: { type: ObjectId, ref: 'Vehicle' },
     driver: { type: ObjectId, ref: 'User' },
+    trip: { type: ObjectId, ref: 'Trip' },
     scannedAt: { type: Date, required: true },
     offline: { type: Boolean, default: false },
-    result: { type: String, enum: ['ok', 'already_used', 'expired', 'wrong_route', 'invalid', 'refunded'], required: true },
+    result: { type: String, enum: ['ok', 'already_used', 'expired', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded'], required: true },
     clientId: { type: String, unique: true, sparse: true }, // de-duplicates offline syncs
   },
   { timestamps: true }
@@ -134,5 +159,6 @@ module.exports = {
   Fare: define('Fare', FareSchema),
   Vehicle: define('Vehicle', VehicleSchema),
   Ticket: define('Ticket', TicketSchema),
+  Trip: define('Trip', TripSchema),
   Validation: define('Validation', ValidationSchema),
 };

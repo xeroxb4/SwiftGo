@@ -12,40 +12,100 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
 <link rel="stylesheet" href="/assets/sg.css">
 <style>
-/* Driver validator: one big camera window, huge pass/fail results readable at arm's length. */
+/* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
+   Big type and big buttons: it is used in a moving bus, at arm's length. */
 body{min-height:100dvh}
-.wrap{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:1rem;padding:calc(env(safe-area-inset-top,0px) + .9rem) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 1rem) max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:1rem;padding:calc(env(safe-area-inset-top,0px) + .8rem) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 1.2rem) max(16px,env(safe-area-inset-left,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:48px}
 .auth{flex:1;display:grid;align-content:center;gap:1.2rem}
 .auth h1{font-size:2rem;letter-spacing:-.04em}
 .phone-row{display:flex;gap:.6rem}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
-.bus{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
-.bus b{font-family:var(--display)}
-.bus small{display:block;color:var(--muted);font-size:.82rem}
-.cam{position:relative;border-radius:24px;overflow:hidden;background:#000;aspect-ratio:3/4;max-height:62vh;width:100%}
-.cam video{width:100%;height:100%;object-fit:cover;display:block}
-.cam .frame{position:absolute;inset:16%;border-radius:22px;box-shadow:0 0 0 999px rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.85)}
-.cam .frame::after{content:"";position:absolute;left:8%;right:8%;height:3px;border-radius:3px;background:var(--go);top:10%;animation:scan 2.2s ease-in-out infinite;box-shadow:0 0 18px var(--go)}
-@keyframes scan{50%{top:86%}}
-.cam .msg{position:absolute;left:0;right:0;bottom:0;padding:1rem;text-align:center;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.7))}
-.cam .off{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:2rem;gap:1rem;align-content:center;background:var(--s1)}
-.result{position:fixed;inset:0;z-index:100;display:grid;place-items:center;align-content:center;gap:.8rem;text-align:center;padding:2rem;color:#fff;animation:pop .25s var(--ease)}
-.result.ok{background:#0E9F63}.result.bad{background:#C2364A}.result.warn{background:#B7791F}
-.result .big{font-family:var(--display);font-size:clamp(3rem,16vw,5.5rem);font-weight:800;letter-spacing:-.04em;line-height:1}
-.result .why{font-size:1.35rem;font-weight:600;max-width:20ch}
-.result .trip{font-size:1.15rem;opacity:.95}
-.result .sub{font-size:.95rem;opacity:.85}
-.result svg{width:96px;height:96px}
-@keyframes pop{from{opacity:0;transform:scale(.96)}}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
-.stat{padding:.9rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
-.stat small{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.stat b{display:block;font-family:var(--display);font-size:1.7rem;margin-top:.15rem}
+.card2{padding:1rem 1.1rem;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
+.lbl2{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bus{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+.bus b{font-family:var(--display);font-size:1.15rem;display:block}
+.bus small{color:var(--muted);font-size:.85rem}
+.dirs{display:grid;gap:.7rem}
+.dir{display:flex;align-items:center;gap:1rem;width:100%;text-align:left;font:inherit;color:var(--text);background:var(--s1);border:1px solid var(--line2);border-radius:18px;padding:1.1rem 1.1rem;cursor:pointer;min-height:84px}
+.dir:hover{border-color:var(--swift)}
+.dir .ar{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(61,123,255,.16);color:var(--swift-2);flex:none}
+.dir b{font-family:var(--display);font-size:1.1rem;display:block}
+.dir small{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.stat{padding:.8rem .9rem;border-radius:16px;background:var(--s1);border:1px solid var(--line)}
+.stat small{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stat b{display:block;font-family:var(--display);font-size:1.6rem;margin-top:.1rem}
 .sync{display:flex;align-items:center;justify-content:space-between;gap:.8rem;font-size:.9rem;padding:.7rem 1rem;border-radius:14px}
 .sync.ok{background:rgba(22,199,132,.1);color:var(--go-2)}
 .sync.wait{background:rgba(245,165,36,.12);color:#FFC768}
-.row2{display:flex;gap:.6rem}
+/* Trip */
+.thead{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.thead .rt{display:flex;align-items:center;gap:.6rem;min-width:0}
+.thead .rt b{font-family:var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcode{font-family:var(--display);font-weight:700;font-size:.8rem;padding:.3rem .55rem;border-radius:9px;flex:none}
+.now{position:relative;overflow:hidden;border-radius:22px;padding:1.2rem 1.2rem 1.1rem;background:linear-gradient(150deg,rgba(61,123,255,.25),rgba(22,199,132,.12)),var(--s1);border:1px solid rgba(61,123,255,.35)}
+.now .stop{font-family:var(--display);font-size:clamp(1.7rem,8vw,2.3rem);font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:.2rem 0 .8rem}
+.seats{display:flex;align-items:center;gap:.8rem;font-size:.92rem;color:var(--muted)}
+.seats .bar{flex:1;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.seats .bar i{display:block;height:100%;background:var(--grad);border-radius:99px}
+.seats b{color:var(--text);font-family:var(--display)}
+.next{border-radius:22px;padding:1.1rem;background:var(--s1);border:1px solid var(--line2);display:grid;gap:.8rem}
+.next.has{border-color:rgba(245,165,36,.6);background:linear-gradient(150deg,rgba(245,165,36,.16),transparent 70%),var(--s1)}
+.next .nrow{display:flex;justify-content:space-between;align-items:center;gap:.8rem}
+.next .nname{font-family:var(--display);font-size:1.35rem;font-weight:600;letter-spacing:-.02em}
+.off-badge{display:inline-flex;align-items:center;gap:.4rem;font-weight:700;font-size:.9rem;padding:.45rem .75rem;border-radius:99px;background:rgba(245,165,36,.18);color:#FFC768;white-space:nowrap}
+.next.has .off-badge{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(245,165,36,.12)}}
+.btn.arrive{min-height:64px;font-size:1.1rem}
+.scanbtn{min-height:72px;font-size:1.15rem}
+.tl{display:grid;gap:0;padding:.3rem 0}
+.tl .s{display:grid;grid-template-columns:28px 1fr auto;gap:.8rem;align-items:center;min-height:52px;position:relative;cursor:pointer;border-radius:12px;padding:0 .4rem}
+.tl .s:hover{background:var(--s2)}
+.tl .s::before{content:"";position:absolute;left:calc(.4rem + 13px);top:0;bottom:0;width:2px;background:var(--line2)}
+.tl .s:first-child::before{top:50%}.tl .s:last-child::before{bottom:50%}
+.tl .s i{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--dim);justify-self:center;position:relative;z-index:1}
+.tl .s.past{color:var(--dim)}
+.tl .s.past i{background:var(--dim);border-color:var(--dim)}
+.tl .s.cur i{width:20px;height:20px;border-color:var(--go);background:var(--go);box-shadow:0 0 0 6px rgba(22,199,132,.2)}
+.tl .s.cur b{color:var(--go-2)}
+.tl .s b{font-weight:600}
+.tl .s .n{font-size:.82rem;font-weight:700;color:#FFC768}
+.plist{display:grid;gap:.5rem}
+.pp{display:flex;align-items:center;gap:.8rem;padding:.7rem .85rem;border-radius:14px;background:var(--s2)}
+.pp .code{font-family:var(--display);font-weight:700;letter-spacing:.06em;font-size:.88rem;color:var(--swift-2);flex:none}
+.pp .t{flex:1;min-width:0}
+.pp .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp .t span{font-size:.82rem;color:var(--muted)}
+.pp .go2{font-size:.8rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin-top:.4rem}
+.sec h2{font-size:1.05rem}
+/* Camera */
+.camwrap{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column}
+.cam{position:relative;flex:1;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .frame{position:absolute;left:12%;right:12%;top:50%;aspect-ratio:1;translate:0 -50%;border-radius:26px;box-shadow:0 0 0 999px rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.9);max-height:70%}
+.cam .frame::after{content:"";position:absolute;left:8%;right:8%;height:3px;border-radius:3px;background:var(--go);top:10%;animation:scan 2.2s ease-in-out infinite;box-shadow:0 0 18px var(--go)}
+@keyframes scan{50%{top:86%}}
+.cam .msg{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 1rem);text-align:center;font-weight:700;font-size:1.05rem;text-shadow:0 2px 10px #000}
+.cam .off{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:2rem;gap:1rem;align-content:center;background:var(--s1)}
+.cambar{display:flex;gap:.6rem;padding:.9rem max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + .9rem);background:#05080F}
+.cambar .btn{flex:1}
+/* Full-screen results and drop-off alerts */
+.result{position:fixed;inset:0;z-index:100;display:grid;place-items:center;align-content:center;gap:.7rem;text-align:center;padding:2rem 1.4rem;color:#fff;animation:pop .25s var(--ease)}
+.result.ok{background:#0E9F63}.result.bad{background:#C2364A}.result.warn{background:#B7791F}.result.drop{background:#C77A12}
+.result .big{font-family:var(--display);font-size:clamp(3rem,16vw,5.5rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.result .why{font-size:1.35rem;font-weight:600;max-width:22ch}
+.result .trip{font-size:1.25rem;font-weight:600}
+.result .dropat{font-family:var(--display);font-size:1.6rem;font-weight:700;background:rgba(0,0,0,.18);padding:.6rem 1.1rem;border-radius:14px}
+.result .sub{font-size:.98rem;opacity:.88}
+.result svg{width:88px;height:88px}
+.result .names{display:grid;gap:.5rem;width:min(100%,420px);margin:.6rem 0;max-height:40vh;overflow:auto}
+.result .names div{display:flex;justify-content:space-between;gap:1rem;font-size:1.1rem;font-weight:600;background:rgba(0,0,0,.18);padding:.65rem 1rem;border-radius:12px}
+.result .btn{background:#fff;color:#111;min-width:220px}
+@keyframes pop{from{opacity:0;transform:scale(.96)}}
+.modal-back{position:fixed;inset:0;z-index:120;background:rgba(3,6,12,.65);display:grid;place-items:end center;animation:fade .2s}
+.endsum{width:min(560px,100%);border-radius:22px 22px 0 0;background:var(--s1);border:1px solid var(--line2);padding:1.4rem 1.2rem calc(env(safe-area-inset-bottom,0px) + 1.2rem);display:grid;gap:1rem}
 </style>
 </head>
 <body>
@@ -62,29 +122,31 @@ body{min-height:100dvh}
     </form>
   </section>
 
-  <section id="vMain" hidden style="display:grid;gap:1rem">
-    <div class="bus"><div><small>Your bus</small><b id="busName">Choose your bus</b><small id="busRoute"></small></div><button class="btn ghost sm" id="bBus">Change</button></div>
-    <div class="cam" id="cam">
-      <video id="video" playsinline muted></video>
-      <div class="frame" aria-hidden="true"></div>
-      <div class="msg" id="camMsg">Point at the passenger's ticket</div>
-      <div class="off" id="camOff"><p class="muted" id="camWhy">The camera is off.</p><button class="btn primary" id="bCam">Start scanning</button></div>
-    </div>
-    <div class="stats"><div class="stat"><small>Boarded today</small><b class="num" id="sBoard">0</b></div><div class="stat"><small>Rejected today</small><b class="num" id="sReject">0</b></div></div>
-    <div class="sync ok" id="sync"><span id="syncTxt">All scans sent</span><button class="btn ghost sm" id="bSync" hidden>Send now</button></div>
-  </section>
+  <main id="vMain" hidden style="display:grid;gap:1rem"></main>
+  <div class="sync ok" id="sync" hidden><span id="syncTxt">All scans sent</span><button class="btn ghost sm" id="bSync" hidden>Send now</button></div>
+</div>
+
+<div class="camwrap" id="camWrap" hidden>
+  <div class="cam">
+    <video id="video" playsinline muted></video>
+    <div class="frame" aria-hidden="true"></div>
+    <div class="msg" id="camMsg">Point at the passenger's QR ticket</div>
+    <div class="off" id="camOff"><p class="muted" id="camWhy">Starting camera…</p><button class="btn primary" id="bCamRetry" hidden>Try again</button></div>
+  </div>
+  <div class="cambar"><button class="btn ghost" id="bCode">Type code</button><button class="btn" id="bCamClose">Done</button></div>
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
 <script src="/assets/sg.js"></script>
 <script>
 (function(){
-  const $=id=>document.getElementById(id),esc=SG.esc;
+  const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
   const sess=SG.session('driver');
   const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgd_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgd_'+k,JSON.stringify(v))}catch{}}};
   const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();}});
   $('mark').innerHTML=SG.wordmark('Driver');
-  let boot=store.get('boot',null),key=null,vehicle=store.get('vehicle',null);
+  let boot=store.get('boot',null),key=null,vehicle=store.get('vehicle',null),trip=store.get('trip',null);
+  const saveTrip=()=>store.set('trip',trip);
 
   // ---------- sign in ----------
   $('fIn').addEventListener('submit',async e=>{
@@ -94,84 +156,214 @@ body{min-height:100dvh}
       sess.set(j.token);await start();
     }catch(err){$('eIn').textContent=err.message;}finally{SG.busy($('bIn'),false);}
   });
-  $('bOut').addEventListener('click',()=>{if(queue().length){SG.toast('Send your saved scans before signing out.','bad');return;}sess.set('');store.set('boot',null);location.reload();});
+  $('bOut').addEventListener('click',()=>{if(queue().length){SG.toast('Send your saved scans before signing out.','bad');return;}if(trip&&trip.status==='active'){SG.toast('End your trip before signing out.','bad');return;}sess.set('');store.set('boot',null);store.set('trip',null);location.reload();});
 
   async function start(){
-    $('vAuth').hidden=true;$('vMain').hidden=false;$('bOut').hidden=false;
-    try{boot=await api('GET','/driver/bootstrap');store.set('boot',boot);}catch(e){if(!boot){SG.toast(e.message,'bad');return;}}
+    $('vAuth').hidden=true;$('vMain').hidden=false;$('bOut').hidden=false;$('sync').hidden=false;
+    try{boot=await api('GET','/driver/bootstrap');store.set('boot',boot);
+      // the server knows best, unless we have offline work still to send for our trip
+      if(!queue().length){trip=boot.trip;saveTrip();}
+    }catch(e){if(!boot){SG.toast(e.message,'bad');return;}}
     key=await crypto.subtle.importKey('jwk',{...boot.publicKey,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
-    if(!vehicle||!boot.vehicles.some(v=>v.id===vehicle))vehicle=null;
-    paintBus();paintStats();paintSync();sync();
-    if(!vehicle)chooseBus();
+    if(!vehicle||!boot.vehicles.some(v=>v.id===vehicle))vehicle=trip?trip.vehicle.id:null;
+    render();paintSync();sync();refreshToday();
   }
 
-  // ---------- bus ----------
+  // ---------- helpers ----------
   const routeOf=id=>boot.routes.find(r=>r.id===id);
-  function paintBus(){const v=boot.vehicles.find(x=>x.id===vehicle);$('busName').textContent=v?(v.label||v.plate)+' · '+v.plate:'Choose your bus';const r=v&&routeOf(v.route);$('busRoute').textContent=r?`${r.code} · ${r.name}`:(v?'No route set':'');}
-  async function chooseBus(){
-    const val=await SG.choose({title:'Which bus are you driving?',value:vehicle,options:boot.vehicles.map(v=>{const r=routeOf(v.route);return{value:v.id,label:(v.label||v.plate)+' · '+v.plate,sub:r?`${r.code} · ${r.name}`:'No route set'};})});
-    if(val){vehicle=val;store.set('vehicle',val);paintBus();}
-  }
-  $('bBus').addEventListener('click',chooseBus);
-
-  // ---------- local records (work offline) ----------
+  const busOf=id=>boot.vehicles.find(v=>v.id===id);
+  const stopName=id=>{if(trip){const s=trip.stops.find(x=>x.id===id);if(s)return s.name;}for(const r of boot.routes){const s=r.stops.find(x=>x.id===id);if(s)return s.name;}return '';};
+  const onBoard=()=>trip?trip.manifest.filter(p=>!p.alightedAt):[];
+  const dropsAt=i=>trip?onBoard().filter(p=>p.to===trip.stops[i].id):[];
   const today=()=>new Date().toISOString().slice(0,10);
-  const stats=()=>{const s=store.get('stats',{});return s.day===today()?s:{day:today(),ok:0,bad:0};};
-  const bump=k=>{const s=stats();s[k]++;store.set('stats',s);paintStats();};
-  const paintStats=()=>{const s=stats();$('sBoard').textContent=s.ok;$('sReject').textContent=s.bad;};
-  const used=()=>store.get('used',{}); // ticketId -> expiry (seconds)
-  const markUsed=(id,exp)=>{const u=used();u[id]=exp;const now=Date.now()/1000;for(const k in u)if(u[k]<now-86400)delete u[k];store.set('used',u);};
-  const queue=()=>store.get('queue',[]);
-  const paintSync=()=>{const n=queue().length;$('sync').className='sync '+(n?'wait':'ok');$('syncTxt').textContent=n?`${n} scan${n>1?'s':''} saved offline, will send when online`:'All scans sent';$('bSync').hidden=!n||!navigator.onLine;};
-  async function sync(){
-    const q=queue();if(!q.length||!navigator.onLine)return paintSync();
-    try{const j=await api('POST','/driver/sync',{items:q});const done=new Set(j.results.map(r=>r.clientId));store.set('queue',queue().filter(x=>!done.has(x.clientId)));
-      const late=j.results.filter(r=>r.result==='already_used'&&!r.duplicate).length;if(late)SG.toast(`${late} offline scan${late>1?'s were':' was'} already used elsewhere. The operator will see it.`,'bad');
-    }catch{}
-    paintSync();
+  const stats=()=>{const s=store.get('stats',{});return s.day===today()?s:{day:today(),ok:0,bad:0,trips:0};};
+  const bump=k=>{const s=stats();s[k]=(s[k]||0)+1;store.set('stats',s);};
+  async function refreshToday(){if(!navigator.onLine)return;try{const j=await api('GET','/driver/today');const s=stats();store.set('stats',{...s,ok:Math.max(s.ok,j.boarded),bad:Math.max(s.bad,j.rejected),trips:Math.max(s.trips||0,j.trips)});if(!trip)render();}catch{}}
+
+  // ---------- screens ----------
+  function render(){
+    const m=$('vMain');
+    if(trip&&trip.status==='active')return tripView(m);
+    homeView(m);
   }
-  addEventListener('online',sync);addEventListener('offline',paintSync);setInterval(sync,30000);$('bSync').addEventListener('click',sync);
+
+  function homeView(m){
+    const v=busOf(vehicle),r=v&&routeOf(v.route),s=stats();
+    const first=r?r.stops[0]:null,last=r?r.stops[r.stops.length-1]:null;
+    m.innerHTML=`
+      <div class="card2 bus"><div><span class="lbl2">Your bus</span><b>${v?esc((v.label||v.plate)):'Choose your bus'}</b><small>${v?esc(v.plate)+(r?' · '+esc(r.code+' '+r.name):' · no route set'):'Pick the bus you are driving today'}</small></div><button class="btn ghost sm" id="bBus">${v?'Change':'Choose'}</button></div>
+      <div><h1 style="font-size:1.6rem;letter-spacing:-.03em">Start a trip</h1><p class="muted" style="margin-top:.3rem">Choose the way you are driving. SwiftGo will tell you who gets off at each stop.</p></div>
+      ${r&&r.stops.length>1?`<div class="dirs">
+        <button class="dir" data-dir="up"><span class="ar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>${esc(first.name)} → ${esc(last.name)}</b><small>${r.stops.length} stops · ${esc(r.code)}</small></span></button>
+        <button class="dir" data-dir="down"><span class="ar" style="background:rgba(22,199,132,.14);color:var(--go-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>${esc(last.name)} → ${esc(first.name)}</b><small>${r.stops.length} stops · ${esc(r.code)}</small></span></button>
+      </div>`:`<p class="card2 muted">${v?'This bus has no route yet. Ask your operator to set one in Fleet.':'Choose your bus first.'}</p>`}
+      <div class="stats"><div class="stat"><small>Boarded</small><b class="num">${s.ok}</b></div><div class="stat"><small>Rejected</small><b class="num">${s.bad}</b></div><div class="stat"><small>Trips</small><b class="num">${s.trips||0}</b></div></div>
+      <button class="btn ghost block" id="bQuick">Scan without a trip</button>`;
+    m.querySelector('#bBus').addEventListener('click',chooseBus);
+    m.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>startTrip(b.dataset.dir,b)));
+    m.querySelector('#bQuick').addEventListener('click',openCam);
+  }
+
+  async function chooseBus(){
+    if(trip&&trip.status==='active'){SG.toast('End your trip before changing bus.','bad');return;}
+    const val=await SG.choose({title:'Which bus are you driving?',value:vehicle,options:boot.vehicles.map(v=>{const r=routeOf(v.route);return{value:v.id,label:(v.label||v.plate)+' · '+v.plate,sub:r?`${r.code} · ${r.name}`:'No route set'};})});
+    if(val){vehicle=val;store.set('vehicle',val);render();}
+  }
+
+  async function startTrip(direction,btn){
+    if(!navigator.onLine){SG.toast('You need signal to start a trip. Scanning still works offline once it has started.','bad');return;}
+    SG.busy(btn,true,'Starting');
+    try{const j=await api('POST','/driver/trips',{vehicle,direction,clientId:SG.key()});trip=j.trip;saveTrip();bump('trips');render();SG.toast('Trip started. Scan passengers as they board.','ok');}
+    catch(e){SG.toast(e.message,'bad');SG.busy(btn,false);}
+  }
+
+  function tripView(m){
+    const i=trip.at,cur=trip.stops[i],nxt=trip.stops[i+1],ob=onBoard(),cap=(trip.vehicle&&trip.vehicle.capacity)||18;
+    const nd=nxt?dropsAt(i+1):[];
+    const color=(trip.route&&trip.route.color)||'#16C784';
+    m.innerHTML=`
+      <div class="thead"><div class="rt"><span class="rcode" style="background:${esc(color)}22;color:${esc(color)}">${esc(trip.route.code)}</span><b>to ${esc(trip.stops[trip.stops.length-1].name)}</b></div><button class="btn ghost sm" id="bEnd">End trip</button></div>
+      <div class="now"><span class="lbl2">${i===0?'Starting at':'Now at'}</span><div class="stop">${esc(cur.name)}</div>
+        <div class="seats"><span><b class="num">${ob.length}</b> on board</span><span class="bar"><i style="width:${Math.min(100,ob.length/cap*100)}%"></i></span><span class="num">${Math.max(0,cap-ob.length)} free</span></div></div>
+      ${nxt?`<div class="next ${nd.length?'has':''}">
+        <div class="nrow"><div><span class="lbl2">Next stop</span><div class="nname">${esc(nxt.name)}</div></div>${nd.length?`<span class="off-badge">↓ ${nd.length} getting off</span>`:'<span class="muted" style="font-size:.9rem">No one getting off</span>'}</div>
+        ${nd.length?`<div class="plist">${nd.map(p=>`<div class="pp"><span class="code">${esc(p.code||'')}</span><span class="t"><b>${esc(p.name||'Passenger')}</b></span></div>`).join('')}</div>`:''}
+        <button class="btn ${nd.length?'go':'blue'} block arrive" id="bArrive">Arrived at ${esc(nxt.name)}</button></div>`
+        :`<div class="next"><div class="nname">Last stop</div><p class="muted">Everyone gets off here. End the trip when the bus is empty.</p><button class="btn primary block arrive" id="bFinish">End trip</button></div>`}
+      <button class="btn primary block scanbtn" id="bScan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Scan tickets</button>
+      <div class="sec"><h2>Stops</h2><span class="muted" style="font-size:.85rem">Tap a stop if you skipped ahead</span></div>
+      <div class="card2 tl" id="tl">${trip.stops.map((s,k)=>{const n=dropsAt(k).length;return `<div class="s ${k<i?'past':k===i?'cur':''}" data-k="${k}"><i></i><b>${esc(s.name)}</b><span class="n">${k>i&&n?'↓ '+n:''}</span></div>`;}).join('')}</div>
+      <div class="sec"><h2>On board (${ob.length})</h2></div>
+      <div class="plist">${ob.length?ob.map(p=>{const k=trip.stops.findIndex(s=>s.id===p.to);const togo=k-i;return `<div class="pp"><span class="code">${esc(p.code||'')}</span><span class="t"><b>${esc(p.name||'Passenger')}</b><span>Gets off at ${esc(stopName(p.to))}</span></span><span class="go2">${togo<=0?'Here':togo===1?'Next stop':togo+' stops'}</span></div>`;}).join(''):'<p class="card2 muted" style="text-align:center">No one on board yet. Scan tickets as passengers get on.</p>'}</div>`;
+    m.querySelector('#bEnd').addEventListener('click',()=>endTrip());
+    const a=m.querySelector('#bArrive');if(a)a.addEventListener('click',()=>arriveAt(i+1));
+    const f=m.querySelector('#bFinish');if(f)f.addEventListener('click',()=>endTrip());
+    m.querySelector('#bScan').addEventListener('click',openCam);
+    m.querySelector('#tl').addEventListener('click',async e=>{const s=e.target.closest('.s');if(!s)return;const k=+s.dataset.k;if(k<=trip.at)return;
+      const ok=await SG.choose({title:`Mark the bus as at ${trip.stops[k].name}?`,options:[{value:'y',label:'Yes, we are here',sub:'Passengers for the stops before it are dropped too'},{value:'n',label:'Cancel'}]});if(ok==='y')arriveAt(k);});
+  }
+
+  // ---------- arriving: who gets off ----------
+  async function arriveAt(k){
+    const when=new Date().toISOString();
+    const local=onBoard().filter(p=>{const j=trip.stops.findIndex(s=>s.id===p.to);return j>=0&&j<=k;});
+    // update the phone straight away (works offline)
+    trip.at=k;trip.visits.push({stop:trip.stops[k].id,at:when});
+    local.forEach(p=>{p.alightedAt=when;});saveTrip();
+    const isLast=k===trip.stops.length-1;
+    showDrop(trip.stops[k].name,local,isLast);
+    render();
+    const item={kind:'arrive',trip:trip.id,index:k,at:when,clientId:SG.key()};
+    if(navigator.onLine&&!queue().length){
+      try{const j=await api('POST',`/driver/trips/${trip.id}/arrive`,{index:k,at:when});mergeServer(j.trip);return;}catch(e){if(!e.offline){SG.toast(e.message,'bad');return;}}
+    }
+    enqueue(item);
+  }
+  function showDrop(stop,people,isLast){
+    const el=$('res');
+    if(!people.length&&!isLast){SG.toast(`At ${stop}. No one getting off.`);return;}
+    el.className='result drop';el.hidden=false;showing=true;
+    el.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v13M6 11l6 6 6-6M5 21h14"/></svg>
+      <div class="big">DROP OFF</div><div class="trip">${esc(stop)}</div>
+      ${people.length?`<div class="sub">${people.length} passenger${people.length>1?'s':''} getting off here</div><div class="names">${people.map(p=>`<div><span>${esc(p.name||'Passenger')}</span><span class="num">${esc(p.code||'')}</span></div>`).join('')}</div>`:'<div class="sub">Last stop: everyone gets off.</div>'}
+      <button class="btn" id="bDropOk">${isLast?'End trip':'Done, drive on'}</button>`;
+    if(navigator.vibrate)navigator.vibrate([200,100,200,100,200]);
+    el.querySelector('#bDropOk').addEventListener('click',e=>{e.stopPropagation();el.hidden=true;showing=false;if(isLast)endTrip(true);});
+  }
+  function mergeServer(t){
+    if(!t)return;
+    // keep passengers scanned offline that the server hasn't seen yet
+    const pending=queue().filter(x=>(x.kind||'scan')==='scan').length;
+    if(pending&&trip){const ids=new Set(t.manifest.map(p=>p.id));trip.manifest.filter(p=>!ids.has(p.id)).forEach(p=>t.manifest.push(p));}
+    trip=t;saveTrip();if(!showing&&$('camWrap').hidden)render();
+  }
+
+  async function endTrip(skipAsk){
+    if(!skipAsk){const left=onBoard().length;const ok=await SG.choose({title:'End this trip?',options:[{value:'y',label:'Yes, end the trip',sub:left?`${left} still marked on board will be dropped`:'Everyone has got off'},{value:'n',label:'Keep driving'}]});if(ok!=='y')return;}
+    const when=new Date().toISOString(),done={...trip};
+    const item={kind:'end',trip:trip.id,at:when,clientId:SG.key()};
+    let sent=false;
+    if(navigator.onLine&&!queue().length){try{await api('POST',`/driver/trips/${trip.id}/end`);sent=true;}catch(e){if(!e.offline)SG.toast(e.message,'bad');}}
+    if(!sent)enqueue(item);
+    trip=null;saveTrip();render();
+    const back=document.createElement('div');back.className='modal-back';
+    back.innerHTML=`<div class="endsum"><h2>Trip finished</h2><div class="stats"><div class="stat"><small>Boarded</small><b class="num">${done.manifest.length}</b></div><div class="stat"><small>Stops</small><b class="num">${done.at+1}/${done.stops.length}</b></div><div class="stat"><small>Fares</small><b class="num" style="font-size:1rem;white-space:nowrap;margin-top:.45rem">${money(done.manifest.reduce((s,p)=>s+(p.fare||0),0))}</b></div></div><button class="btn primary block">Start the next trip</button></div>`;
+    document.body.appendChild(back);back.querySelector('button').addEventListener('click',()=>back.remove());back.addEventListener('click',e=>{if(e.target===back)back.remove();});
+  }
+
+  // ---------- offline queue ----------
+  const queue=()=>store.get('queue',[]);
+  const enqueue=x=>{store.set('queue',[...queue(),x]);paintSync();};
+  const paintSync=()=>{const n=queue().length;$('sync').className='sync '+(n?'wait':'ok');$('syncTxt').textContent=n?`${n} update${n>1?'s':''} saved on this phone, will send when online`:(navigator.onLine?'Everything sent':'Offline. Scans are checked on this phone.');$('bSync').hidden=!n||!navigator.onLine;};
+  let syncing=false;
+  async function sync(){
+    const q=queue();if(syncing||!navigator.onLine)return paintSync();
+    syncing=true;
+    try{
+      if(q.length){const j=await api('POST','/driver/sync',{items:q});const done=new Set(j.results.map(r=>r.clientId));store.set('queue',queue().filter(x=>!done.has(x.clientId)));
+        const late=j.results.filter(r=>r.result==='already_used'&&!r.duplicate).length;if(late)SG.toast(`${late} offline scan${late>1?'s were':' was'} already used elsewhere. The operator will see it.`,'bad');}
+      if(!queue().length&&trip&&trip.status==='active'){const j=await api('GET','/driver/trips/current');if(j.trip&&j.trip.id===trip.id)mergeServer(j.trip);else if(!j.trip){trip=null;saveTrip();render();}}
+    }catch{}
+    syncing=false;paintSync();
+  }
+  addEventListener('online',sync);addEventListener('offline',paintSync);setInterval(sync,25000);$('bSync').addEventListener('click',sync);
 
   // ---------- checking a ticket ----------
+  const used=()=>store.get('used',{}); // ticketId -> expiry (seconds)
+  const markUsed=(id,exp)=>{const u=used();u[id]=exp;const now=Date.now()/1000;for(const k in u)if(u[k]<now-86400)delete u[k];store.set('used',u);};
   const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
   async function localCheck(token){
     const p=token.split('.');if(p[0]!=='SG1'||p.length!==3)return{result:'invalid'};
     let ok=false;try{ok=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64u(p[2]),new TextEncoder().encode('SG1.'+p[1]));}catch{}
     if(!ok)return{result:'invalid'};
     const t=JSON.parse(new TextDecoder().decode(b64u(p[1])));
-    const r=routeOf(t.r),name=id=>((r&&r.stops.find(s=>s.id===id))||{}).name||'';
-    const info={id:t.i,exp:t.e,from:name(t.o),to:name(t.d),fare:t.f,route:r?r.code:''};
-    const v=boot.vehicles.find(x=>x.id===vehicle);
-    if(v&&v.route&&v.route!==t.r)return{result:'wrong_route',...info};
+    const r=routeOf(t.r);
+    const info={id:t.i,exp:t.e,code:t.c||'',from:stopName(t.o),to:stopName(t.d),fromId:t.o,toId:t.d,fare:t.f,route:r?r.code:''};
+    if(trip&&trip.status==='active'){
+      if(trip.route.id!==t.r)return{result:'wrong_route',...info};
+      const a=trip.stops.findIndex(s=>s.id===t.o),b=trip.stops.findIndex(s=>s.id===t.d);
+      if(a<0||b<0)return{result:'wrong_route',...info};
+      if(b<a)return{result:'wrong_direction',...info};
+      if(b<=trip.at)return{result:'stop_passed',...info};
+      info.stopsToGo=b-trip.at;
+    }else{const v=busOf(vehicle);if(v&&v.route&&v.route!==t.r)return{result:'wrong_route',...info};}
     if(used()[t.i])return{result:'already_used',...info};
     if(t.e*1000<Date.now())return{result:'expired',...info};
     return{result:'ok',...info};
   }
-  const WHY={invalid:'Not a SwiftGo ticket',wrong_route:'Ticket is for another route',already_used:'Ticket already used',expired:'Ticket has expired',refunded:'Ticket was refunded'};
-  let showing=false;
+  const WHY={invalid:'Not a SwiftGo ticket',wrong_route:'Ticket is for another route',wrong_direction:'Wrong direction: this bus is going the other way',stop_passed:'We have already passed their stop',already_used:'Ticket already used',expired:'Ticket has expired',refunded:'Ticket was refunded'};
+  let showing=false,hideT=null;
   function show(r,offline){
-    showing=true;const ok=r.result==='ok';
+    showing=true;const ok=r.result==='ok';clearTimeout(hideT);
     const el=$('res');el.className='result '+(ok?'ok':(r.result==='expired'?'warn':'bad'));el.hidden=false;
-    el.innerHTML=ok?`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div class="big">BOARD</div><div class="trip">${esc(r.from)} → ${esc(r.to)}</div><div class="sub">${esc(r.route)} · ${SG.money(r.fare)}${offline?' · checked offline':''}</div>`
-      :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><div class="big">STOP</div><div class="why">${esc(WHY[r.result]||'Not valid')}</div>${r.from?`<div class="sub">${esc(r.from)} → ${esc(r.to)}</div>`:''}`;
+    const togo=r.stopsToGo;
+    el.innerHTML=ok?`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div class="big">BOARD</div>${r.name?`<div class="trip">${esc(r.name)}</div>`:''}<div class="dropat">Drop at ${esc(r.to)}</div><div class="sub">${togo?togo===1?'Next stop · ':togo+' stops · ':''}${esc(r.code||r.route)} · ${money(r.fare)}${offline?' · checked offline':''}</div>`
+      :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><div class="big">STOP</div><div class="why">${esc(WHY[r.result]||'Not valid')}</div>${r.from?`<div class="sub">${esc(r.from)} → ${esc(r.to)}${r.code?' · '+esc(r.code):''}</div>`:''}`;
     if(navigator.vibrate)navigator.vibrate(ok?80:[90,60,90]);
-    setTimeout(()=>{el.hidden=true;showing=false;},ok?1800:2600);
+    hideT=setTimeout(()=>{el.hidden=true;showing=false;if($('camWrap').hidden)render();},ok?2200:3000);
   }
-  $('res').addEventListener('click',()=>{$('res').hidden=true;showing=false;});
+  $('res').addEventListener('click',e=>{if(e.target.closest('button'))return;if($('res').classList.contains('drop'))return;$('res').hidden=true;showing=false;if($('camWrap').hidden)render();});
+  function addRider(r){
+    if(!trip||trip.status!=='active')return;
+    if(trip.manifest.some(p=>p.id===r.id))return;
+    trip.manifest.push({id:r.id,code:r.code||'',name:r.name||'',from:r.fromId,to:r.toId,fare:r.fare,boardedAt:new Date().toISOString(),alightedAt:null});saveTrip();
+  }
   let last='',lastAt=0;
   async function onCode(token){
-    if(showing||!vehicle||!key)return;
+    if(showing||!key)return;
+    if(!trip&&!vehicle){SG.toast('Choose your bus first.','bad');return;}
     if(token===last&&Date.now()-lastAt<4000)return;last=token;lastAt=Date.now();
     const local=await localCheck(token);
-    const clientId=SG.key(),scannedAt=new Date().toISOString();
-    if(local.result==='invalid'||local.result==='wrong_route'||local.result==='already_used'){bump('bad');return show(local,false);}
+    const clientId=SG.key(),scannedAt=new Date().toISOString(),tripId=trip&&trip.status==='active'?trip.id:undefined;
+    if(local.result!=='ok'&&local.result!=='expired'){bump('bad');return show(local,false);}
     if(navigator.onLine){
-      try{const s=await api('POST','/driver/validate',{token,vehicle,clientId,scannedAt});
-        if(s.result==='ok')markUsed(local.id,local.exp);bump(s.result==='ok'?'ok':'bad');return show({...local,...s},false);
+      try{const s=await api('POST','/driver/validate',{token,vehicle,trip:tripId,clientId,scannedAt});
+        if(s.result==='ok'){markUsed(local.id,local.exp);addRider({...local,...s});bump('ok');}else bump('bad');
+        return show({...local,...s},false);
       }catch(e){if(!e.offline){SG.toast(e.message,'bad');return;}}
     }
     // offline: trust the signature, remember it, send later
-    if(local.result==='ok'){markUsed(local.id,local.exp);store.set('queue',[...queue(),{token,vehicle,clientId,scannedAt}]);paintSync();bump('ok');}else bump('bad');
+    if(local.result==='ok'){markUsed(local.id,local.exp);addRider(local);enqueue({kind:'scan',token,vehicle,trip:tripId,clientId,scannedAt});bump('ok');}else bump('bad');
     show(local,true);
   }
 
@@ -179,17 +371,20 @@ body{min-height:100dvh}
   let stream=null,detector=null,jsQR=null,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
   async function ensureDecoder(){
     if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code')){detector=new BarcodeDetector({formats:['qr_code']});return;}}catch{}}
-    if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the scanner. Check your connection once, then it works offline.'));document.head.appendChild(s);});
+    if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the scanner. Connect once, then it works offline.'));document.head.appendChild(s);});
     jsQR=window.jsQR;
   }
-  async function startCam(){
-    if(!vehicle){await chooseBus();if(!vehicle)return;}
+  async function openCam(){
+    if(!trip&&!vehicle){await chooseBus();if(!vehicle)return;}
+    $('camWrap').hidden=false;$('camOff').hidden=false;$('bCamRetry').hidden=true;$('camWhy').textContent='Starting camera…';
+    $('camMsg').textContent=trip&&trip.status==='active'?`At ${trip.stops[trip.at].name} · point at the QR ticket`:'Point at the passenger\'s QR ticket';
     try{
       await ensureDecoder();
       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
       const v=$('video');v.srcObject=stream;await v.play();$('camOff').hidden=true;loop();
-    }catch(e){$('camWhy').textContent=e.name==='NotAllowedError'?'Camera permission was refused. Allow the camera for this site in your browser settings, then try again.':(e.message||'The camera could not start.');$('camOff').hidden=false;}
+    }catch(e){$('camWhy').textContent=e.name==='NotAllowedError'?'Camera permission was refused. Allow the camera for this site in your browser settings, then try again.':(e.message||'The camera could not start.');$('bCamRetry').hidden=false;}
   }
+  function closeCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('camWrap').hidden=true;render();}
   async function loop(){
     const v=$('video');if(!stream)return;
     if(v.readyState>=2&&!showing){
@@ -200,12 +395,19 @@ body{min-height:100dvh}
     }
     setTimeout(()=>requestAnimationFrame(loop),120);
   }
-  $('bCam').addEventListener('click',startCam);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camOff').hidden=false;$('camWhy').textContent='Scanning paused.';}});
+  $('bCamClose').addEventListener('click',closeCam);$('bCamRetry').addEventListener('click',openCam);
+  // A passenger whose phone died can read out the code: look it up online
+  $('bCode').addEventListener('click',async()=>{
+    const code=((await SG.ask({title:'Type the ticket code',label:'Code on the passenger\'s ticket',placeholder:'e.g. K7Q-4M2',button:'Check ticket',hint:'Use this if the passenger\'s phone has died but they have their code.'}))||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(code.length!==6)return;
+    if(!navigator.onLine){SG.toast('Typing a code needs signal. Scan the QR instead.','bad');return;}
+    try{const j=await api('POST','/driver/lookup',{code:code.slice(0,3)+'-'+code.slice(3)});onCode(j.token);}catch(e){SG.toast(e.message,'bad');}
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)closeCam();});
   window.SG_driverCheck=onCode; // for testing without a camera
 
   if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-  if(sess.get()&&boot)start();else if(sess.get())start();else{$('vAuth').hidden=false;}
+  if(sess.get())start();else{$('vAuth').hidden=false;}
 })();
 </script>
 </body>
