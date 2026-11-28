@@ -25,7 +25,11 @@ services:
       - key: TICKET_PUBLIC_KEY
         sync: false
       - key: OTP_PROVIDER
-        value: console
+        value: arkesel
+      - key: ARKESEL_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        value: SwiftGo
       - key: PAYMENTS_MODE
         value: paystack
       - key: PAYSTACK_SECRET_KEY
