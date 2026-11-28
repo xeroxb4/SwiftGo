@@ -63,6 +63,7 @@ const RouteSchema = new Schema(
     color: { type: String, default: '#16C784', match: /^#[0-9a-fA-F]{6}$/ },
     stops: [{ type: ObjectId, ref: 'Stop' }], // in travel order
     schedule: { type: String, trim: true, maxlength: 200, default: '' }, // e.g. "Every 20 min, 5:30am–9pm"
+    minutesPerStop: { type: Number, min: 1, max: 60, default: 5 }, // used to estimate when a bus reaches each stop
     active: { type: Boolean, default: true },
   },
   { timestamps: true }
@@ -107,10 +108,62 @@ const TicketSchema = new Schema(
     driver: { type: ObjectId, ref: 'User' },
     trip: { type: ObjectId, ref: 'Trip', index: true }, // the bus run they boarded
     alightedAt: { type: Date }, // when the driver dropped them at their stop
+    // Booked seats (from a pass): one ticket per day, valid around its departure time
+    pass: { type: ObjectId, ref: 'Pass', index: true },
+    departure: { type: ObjectId, ref: 'Departure' },
+    serviceDate: { type: String }, // YYYY-MM-DD (Ghana time = UTC)
+    validFrom: { type: Date },
   },
   { timestamps: true }
 );
 TicketSchema.index({ createdAt: -1 });
+TicketSchema.index({ departure: 1, serviceDate: 1 });
+
+// Timetable: a bus leaving the first stop (in its direction) at a set time on set days
+const DepartureSchema = new Schema(
+  {
+    route: { type: ObjectId, ref: 'Route', required: true, index: true },
+    direction: { type: String, enum: ['up', 'down'], default: 'up' },
+    time: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ }, // "06:30"
+    days: { type: [Number], default: [1, 2, 3, 4, 5] }, // 0 = Sunday … 6 = Saturday
+    vehicle: { type: ObjectId, ref: 'Vehicle' },
+    capacity: { type: Number, min: 1, max: 100, default: 18 }, // used when no bus is assigned
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+// Seats taken on one departure on one day. Only ever changed with guarded $inc, so it can't be oversold.
+const SeatCountSchema = new Schema({
+  departure: { type: ObjectId, ref: 'Departure', required: true },
+  date: { type: String, required: true },
+  n: { type: Number, default: 0, min: 0 },
+});
+SeatCountSchema.index({ departure: 1, date: 1 }, { unique: true });
+
+// A pass: one payment for the same trip on several days (and optionally the trip home)
+const PassSchema = new Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true, index: true },
+    route: { type: ObjectId, ref: 'Route', required: true },
+    from: { type: ObjectId, ref: 'Stop', required: true },
+    to: { type: ObjectId, ref: 'Stop', required: true },
+    out: { type: ObjectId, ref: 'Departure', required: true },
+    back: { type: ObjectId, ref: 'Departure' },
+    dates: [String],
+    trips: { type: Number, required: true },
+    fare: { type: Number, required: true }, // normal single fare
+    perTrip: { type: Number, required: true }, // after discount
+    total: { type: Number, required: true },
+    discountPercent: { type: Number, default: 0 },
+    status: { type: String, enum: ['active', 'cancelled', 'done'], default: 'active' },
+    reference: { type: String, required: true, unique: true },
+  },
+  { timestamps: true }
+);
+
+// Operator settings (one document per key)
+const SettingSchema = new Schema({ key: { type: String, required: true, unique: true }, value: Schema.Types.Mixed }, { timestamps: true });
 
 // One run of a bus along its route, in one direction. The driver starts it, scans passengers on,
 // and taps each stop on arrival; SwiftGo then tells the driver who gets off there.
@@ -120,6 +173,7 @@ const TripSchema = new Schema(
     route: { type: ObjectId, ref: 'Route', required: true, index: true },
     driver: { type: ObjectId, ref: 'User', required: true, index: true },
     direction: { type: String, enum: ['up', 'down'], default: 'up' }, // up = route stop order, down = reverse
+    departure: { type: ObjectId, ref: 'Departure' }, // the timetable slot this run serves, if any
     stops: [{ type: ObjectId, ref: 'Stop' }], // in this trip's travel order (fixed when the trip starts)
     at: { type: Number, default: 0 }, // index in `stops` of the stop the bus is at / last left
     visits: [{ stop: { type: ObjectId, ref: 'Stop' }, at: Date, _id: false }],
@@ -143,7 +197,7 @@ const ValidationSchema = new Schema(
     trip: { type: ObjectId, ref: 'Trip' },
     scannedAt: { type: Date, required: true },
     offline: { type: Boolean, default: false },
-    result: { type: String, enum: ['ok', 'already_used', 'expired', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded'], required: true },
+    result: { type: String, enum: ['ok', 'already_used', 'expired', 'too_early', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded'], required: true },
     clientId: { type: String, unique: true, sparse: true }, // de-duplicates offline syncs
   },
   { timestamps: true }
@@ -160,5 +214,9 @@ module.exports = {
   Vehicle: define('Vehicle', VehicleSchema),
   Ticket: define('Ticket', TicketSchema),
   Trip: define('Trip', TripSchema),
+  Departure: define('Departure', DepartureSchema),
+  SeatCount: define('SeatCount', SeatCountSchema),
+  Pass: define('Pass', PassSchema),
+  Setting: define('Setting', SettingSchema),
   Validation: define('Validation', ValidationSchema),
 };

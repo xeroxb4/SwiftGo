@@ -1,7 +1,7 @@
 // Driver app API: start a trip, check tickets on board, mark arrivals (who gets off where), end the trip.
 // Scans and arrivals made with no signal are queued on the phone and sent later through /sync.
 const express = require('express');
-const { Ticket, Validation, Vehicle, Route, Trip } = require('../models');
+const { Ticket, Validation, Vehicle, Route, Trip, Departure } = require('../models');
 const { verifyTicket, publicJwk } = require('../lib/ticketsign');
 const trips = require('../lib/trips');
 const { asyncRoute, httpError, isId } = require('../lib/util');
@@ -68,11 +68,18 @@ router.post(
     // One active trip per driver and per bus: finish any that was left open
     const open = await Trip.find({ status: 'active', $or: [{ driver: req.user._id }, { vehicle: vehicle._id }] });
     for (const o of open) await trips.end(o);
+    // Link the run to the timetable: the departure on this route and direction closest to now (within 45 min)
+    const now = new Date();
+    const deps = await Departure.find({ route: route._id, direction, active: true, days: now.getUTCDay() }).lean();
+    const mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+    const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
+    const best = deps.map((d) => ({ d, gap: Math.abs(mins(d.time) - nowMin) })).filter((x) => x.gap <= 45).sort((x, y) => x.gap - y.gap)[0];
     const trip = await Trip.create({
       vehicle: vehicle._id,
       route: route._id,
       driver: req.user._id,
       direction,
+      departure: best ? best.d._id : undefined,
       stops: trips.travelOrder(route, direction),
       at: 0,
       visits: [],
@@ -142,6 +149,7 @@ async function check({ token, vehicle, trip: tripId, scannedAt, offline, clientI
     fromId: ticket.from && String(ticket.from._id),
     route: ticket.route && ticket.route.code,
     fare: ticket.fare,
+    booked: ticket.validFrom ? new Date(ticket.validFrom.getTime() + 15 * 60000).toISOString().slice(11, 16) : undefined, // pass: time the bus is due at their stop
   };
   if (trip) {
     // offline scans were checked against the bus position on the phone at the time
@@ -164,9 +172,14 @@ async function check({ token, vehicle, trip: tripId, scannedAt, offline, clientI
     return { result: 'already_used', usedAt: ticket.usedAt, ...info };
   }
   if (ticket.expiresAt < at) {
-    await Ticket.updateOne({ _id: ticket._id, status: 'issued' }, { status: 'expired' });
+    if (!ticket.pass) await Ticket.updateOne({ _id: ticket._id, status: 'issued' }, { status: 'expired' });
     await log('expired', ticket._id);
     return { result: 'expired', ...info };
+  }
+  // A booked pass day opens 15 minutes before the bus reaches the passenger's stop
+  if (ticket.validFrom && ticket.validFrom.getTime() > at.getTime() + 60 * 1000) {
+    await log('too_early', ticket._id);
+    return { result: 'too_early', validFrom: ticket.validFrom, ...info };
   }
   // Atomic: only one scan can ever turn an issued ticket into a used one
   const used = await Ticket.findOneAndUpdate(

@@ -24,6 +24,7 @@ router.get(
         minTopup: config.minTopup,
         maxTopup: config.maxTopup,
         ticketValidMinutes: config.ticketValidMinutes,
+        passDiscountPercent: await require('../lib/passes').getDiscount(),
       },
     });
   })

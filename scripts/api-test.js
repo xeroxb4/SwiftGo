@@ -130,6 +130,47 @@ const srv = app.listen(0, async () => {
     [, j] = await call('GET', '/api/admin/reports?days=7', null, OP); ok('report counts trips and rejections', j.totals.trips === 2 && j.totals.rejected >= 2, j.totals);
     [, j] = await call('GET', '/api/admin/tickets?q=' + TA.code, null, OP); ok('ticket search by code', j.items.length === 1 && j.items[0].code === TA.code);
 
+    // ---- Timetable and passes ----
+    const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const D1 = day(1), D2 = day(2);
+    [s, j] = await call('POST', '/api/admin/departures', { route: R, direction: 'up', time: '7:00', days: [0, 1, 2, 3, 4, 5, 6], capacity: 2 }, OP); const DEP = j._id;
+    ok('departure added (time tidied)', s === 201 && j.time === '07:00', j);
+    [s, j] = await call('POST', '/api/admin/departures', { route: R, direction: 'down', time: '17:30', days: [0, 1, 2, 3, 4, 5, 6], capacity: 5 }, OP); const DEPB = j._id;
+    [s, j] = await call('POST', '/api/admin/departures', { route: R, direction: 'up', time: '07:00', days: [1] }, OP); ok('duplicate departure refused', s === 409);
+    [s, j] = await call('GET', '/api/routes'); ok('timetable is public', j.routes.find(r => r.id === R).departures.length === 2);
+    await call('POST', '/api/wallet/topups', { amount: 50, network: 'mtn', key: key() }, P);
+    const passBody = { route: R, from: st[0], to: st[2], out: DEP, back: DEPB, dates: [D2, D1, D1] };
+    [s, j] = await call('POST', '/api/passes/quote', { ...passBody, back: undefined, out: DEPB }, P); ok('departure going the other way refused', s === 400, j);
+    [s, j] = await call('POST', '/api/passes/quote', passBody, P); ok('quote: 2 days × 2 trips at the normal fare', s === 200 && j.trips === 4 && j.total === 2000 && j.items[0].seatsLeft === 2 && j.items[0].boardTime === '07:00', j);
+    [s, j] = await call('PUT', '/api/admin/settings', { passDiscountPercent: 10 }, OP); ok('operator sets pass discount', j.passDiscountPercent === 10);
+    [s, j] = await call('POST', '/api/passes/quote', passBody, P); ok('discount applied', j.perTrip === 450 && j.total === 1800, j);
+    const bal0 = (await call('GET', '/api/wallet', null, P))[1].balance;
+    const pk = key();
+    [s, j] = await call('POST', '/api/passes', { ...passBody, key: pk }, P); const PASS = j.pass;
+    ok('pass bought, paid once', s === 201 && j.balance === bal0 - 1800 && PASS.trips === 4 && PASS.counts.upcoming === 4, j);
+    [s, j] = await call('POST', '/api/passes', { ...passBody, key: pk }, P); ok('retried pass purchase: no double charge', j.replay && j.balance === bal0 - 1800);
+    [, j] = await call('GET', '/api/tickets', null, P); const PT = j.tickets.filter(t => t.pass === PASS.id).sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+    ok('one ticket per trip, opening 15 min early', PT.length === 4 && PT[0].serviceDate === D1 && PT[0].boardTime === '07:00' && PT[0].validFrom.slice(11, 16) === '06:45', PT[0]);
+    [s, j] = await call('POST', '/api/driver/validate', { token: PT[0].token, vehicle: V, clientId: key() }, DR); ok('pass day cannot be used early', j.result === 'too_early' && j.booked === '07:00', j);
+    const one = { route: R, from: st[0], to: st[2], out: DEP, dates: [D1] };
+    const race = await Promise.all([1, 2, 3].map(() => call('POST', '/api/passes', { ...one, key: key() }, P)));
+    ok('last seat sold only once', race.filter(([x]) => x === 201).length === 1 && race.filter(([x]) => x === 409).length === 2, race.map(r => r[0]));
+    [s, j] = await call('GET', `/api/admin/routes/${R}/departures`, null, OP); ok('operator sees seats taken', j.items.find(d => d.id === DEP).booked[D1] === 2, j.items);
+    [s, j] = await call('GET', '/api/admin/bookings?date=' + D1, null, OP); ok('bookings by day', j.items.find(d => d.id === DEP).booked === 2 && j.items.find(d => d.id === DEP).towards === 'Delta', j.items);
+    [s, j] = await call('DELETE', `/api/admin/departures/${DEP}`, null, OP); ok('booked departure cannot be deleted', s === 409);
+    // a missed day is refunded once its ticket runs out
+    await mongoose.connection.db.collection('tickets').updateOne({ _id: new mongoose.Types.ObjectId(PT[0].id) }, { $set: { validFrom: new Date(Date.now() - 3 * 3600e3), expiresAt: new Date(Date.now() - 3600e3) } });
+    const bal1 = (await call('GET', '/api/wallet', null, P))[1].balance;
+    [, j] = await call('GET', '/api/tickets', null, P); ok('missed day refunded to wallet', j.tickets.find(t => t.id === PT[0].id).status === 'refunded');
+    ok('refund is the discounted fare', (await call('GET', '/api/wallet', null, P))[1].balance === bal1 + 450);
+    [, j] = await call('GET', '/api/tickets', null, P); ok('refund happens only once', (await call('GET', '/api/wallet', null, P))[1].balance === bal1 + 450);
+    [s, j] = await call('POST', `/api/passes/${PASS.id}/cancel`, {}, P); ok('cancel the remaining days', s === 200 && j.days === 3 && j.refunded === 1350 && j.balance === bal1 + 1800, j);
+    const seatsD2 = await mongoose.connection.db.collection('seatcounts').findOne({ departure: new mongoose.Types.ObjectId(DEP), date: D2 });
+    ok('cancelled seats freed', seatsD2 && seatsD2.n === 0, seatsD2);
+    [s, j] = await call('GET', '/api/admin/bookings?date=' + D2, null, OP); ok('cancelled days no longer counted', j.items.find(d => d.id === DEP).booked === 0 && j.items.find(d => d.id === DEP).refunded === 1, j.items);
+    [s, j] = await call('GET', '/api/passes', null, P); ok('pass shows as cancelled', j.passes.find(p => p.id === PASS.id).status === 'cancelled', j.passes[0]);
+    [s, j] = await call('GET', '/api/admin/passes', null, OP); ok('operator pass list', s === 200 && j.items.length === 2);
+
     [, j] = await call('GET', '/api/tickets', null, P); const T3 = j.tickets.find(t => t.status === 'issued' && t.fare === 625);
     const before = (await call('GET', '/api/wallet', null, P))[1].balance;
     [s, j] = await call('POST', `/api/admin/tickets/${T3.id}/refund`, {}, OP); ok('operator refund', s === 200);

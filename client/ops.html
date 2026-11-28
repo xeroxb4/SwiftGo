@@ -137,6 +137,9 @@ td.r,th.r{text-align:right}
 .steps .s.ok span{color:var(--muted)}
 .status{display:flex;align-items:center;gap:.9rem;padding:.95rem 1rem;border-radius:14px;background:var(--s2)}
 .status i{width:10px;height:10px;border-radius:50%;flex:none}
+.seatbar{display:inline-block;width:90px;height:7px;border-radius:99px;background:var(--s3);overflow:hidden;vertical-align:middle;margin-right:.4rem}
+.seatbar i{display:block;height:100%;border-radius:99px}
+.tth{font-size:.9rem;margin:1rem 0 .6rem;color:var(--muted);font-family:var(--ui);font-weight:600}
 .status .t{flex:1}.status .t b{display:block;font-weight:600}.status .t span{font-size:.86rem;color:var(--muted)}
 @media (max-width:1200px){.grid4{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
 @media (max-width:1000px){
@@ -190,6 +193,7 @@ td.r,th.r{text-align:right}
   const I={
     overview:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z"/>',
     live:'<rect x="3" y="5" width="18" height="12" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
+    bookings:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>',
     routes:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
     stops:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     fleet:'<path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/>',
@@ -202,7 +206,7 @@ td.r,th.r{text-align:right}
     settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
   };
   const MENU=[
-    ['Today',[['overview','Overview'],['live','Live trips']]],
+    ['Today',[['overview','Overview'],['live','Live trips'],['bookings','Bookings']]],
     ['Network',[['routes','Routes & fares'],['stops','Stops'],['fleet','Fleet']]],
     ['People',[['staff','Staff'],['passengers','Passengers']]],
     ['Records',[['tickets','Tickets'],['money','Money'],['scans','Scans'],['reports','Reports']]],
@@ -226,7 +230,7 @@ td.r,th.r{text-align:right}
   async function liveCount(){try{const o=await adm('GET','/trips');const c=$('liveCnt');c.hidden=!o.items.length;c.textContent=o.items.length;}catch{}}
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b){openMenu(false);go(b.dataset.p);}});
   addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p!==cur)go(p);});
-  const PAGES={overview,live:livePage,routes,stops,fleet,staff,passengers,tickets,money:moneyPage,scans,reports,settings};
+  const PAGES={overview,live:livePage,bookings,routes,stops,fleet,staff,passengers,tickets,money:moneyPage,scans,reports,settings};
   let cur='',timer=null;
   function go(p){
     if(!PAGES[p])p='overview';cur=p;clearInterval(timer);
@@ -239,8 +243,8 @@ td.r,th.r{text-align:right}
 
   // ---------- Shared bits ----------
   const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
-  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',ended:'',paused:'warn',off:''};
-  const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed'};
+  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',too_early:'warn',booked:'blue',ended:'',paused:'warn',off:''};
+  const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed',too_early:'too early'};
   const pill=s=>`<span class="pill ${PILL[s]||''}">${esc(LABEL[s]||String(s).replace(/_/g,' '))}</span>`;
   const rc=r=>r?`<span class="rc" style="background:${esc(r.color||'#3D7BFF')}22;color:${esc(r.color||'#3D7BFF')}">${esc(r.code)}</span>`:'';
   const who=u=>u?(u.name||u.phone):'';
@@ -329,6 +333,70 @@ td.r,th.r{text-align:right}
     if(mode==='active'){clearInterval(timer);timer=setInterval(async()=>{if(cur!=='live'||document.querySelector('.modal-back'))return;try{const j=await adm('GET','/trips');items.splice(0,items.length,...j.items);draw();}catch{}},15000);}
   }
 
+  // ---------- Timetable (on each route) ----------
+  const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const daysTxt=d=>{const s=[...d].sort().join(',');return s==='1,2,3,4,5'?'Mon–Fri':s==='0,1,2,3,4,5,6'?'Every day':s==='1,2,3,4,5,6'?'Mon–Sat':d.map(x=>DAYN[x]).join(' ');};
+  const ymdN=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  const dayTxt=d=>{if(d===ymdN(0))return'Today';if(d===ymdN(1))return'Tomorrow';return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});};
+  async function timetable(box,r,buses,after){
+    const {items,dates}=await adm('GET',`/routes/${r._id}/departures`);
+    const ends=[r.stops[0]?r.stops[0].name:'',r.stops.length?r.stops[r.stops.length-1].name:''];
+    const dirTxt=d=>d==='down'?`${ends[1]} → ${ends[0]}`:`${ends[0]} → ${ends[1]}`;
+    const bar=(n,cap)=>`<span class="seatbar"><i style="width:${Math.min(100,n/Math.max(1,cap)*100)}%;background:${n>=cap?'var(--bad)':n/cap>.8?'var(--warn)':'var(--go)'}"></i></span><span class="num">${n}/${cap}</span>`;
+    box.innerHTML=`<h2>Timetable <button class="lnk" id="addDep">+ Add departure</button></h2>
+      <p class="hint" style="margin:-.5rem 0 1rem">Passengers book seats on these buses with a pass. Times are when the bus leaves the first stop; each stop after adds ${r.minutesPerStop||5} min.</p>
+      ${items.length?['up','down'].map(dir=>{const l=items.filter(d=>d.direction===dir);return l.length?`<h3 class="tth">${esc(dirTxt(dir))}</h3>${table([{t:'Leaves'},{t:'Days'},{t:'Bus'},{t:dayTxt(dates[0])},{t:dayTxt(dates[1])},{t:''},{t:'',r:1}],l.map(d=>`<tr><td class="code">${esc(d.time)}</td><td>${esc(daysTxt(d.days))}</td><td>${d.vehicle?esc(d.vehicle.label||d.vehicle.plate):`<span class="muted">${d.capacity} seats</span>`}</td><td class="nowrap">${bar(d.booked[dates[0]],d.cap)}</td><td class="nowrap">${bar(d.booked[dates[1]],d.cap)}</td><td>${d.active?'':pill('off')}</td><td class="r"><button class="btn ghost sm" data-dep="${d.id}">Edit</button></td></tr>`),'')}`:'';}).join(''):'<p class="muted">No timetable yet. Add the times your buses leave, so passengers can book a seat with a pass.</p>'}`;
+    const form=(d)=>{let dir=d?d.direction:'up',days=d?[...d.days]:[1,2,3,4,5];
+      const f=modal(d?'Edit departure':'Add departure',`<div class="form">
+        <div class="field full"><span class="lbl">Direction</span><div class="seg" id="dir"><button type="button" data-v="up">${esc(dirTxt('up'))}</button><button type="button" data-v="down">${esc(dirTxt('down'))}</button></div></div>
+        <div class="field"><label>Leaves first stop at (24h, HH:MM)</label><input class="input num" name="time" maxlength="5" placeholder="06:30" value="${esc(d?d.time:'')}" inputmode="numeric"></div>
+        <div class="field"><label>Seats (if no bus is set)</label><input class="input num" name="capacity" inputmode="numeric" value="${d?d.capacity:18}"></div>
+        <div class="field full"><span class="lbl">Runs on</span><div class="seg" id="days">${[1,2,3,4,5,6,0].map(x=>`<button type="button" data-v="${x}">${DAYN[x]}</button>`).join('')}</div><div style="display:flex;gap:.5rem;margin-top:.5rem"><button type="button" class="btn ghost sm" data-set="1,2,3,4,5">Mon–Fri</button><button type="button" class="btn ghost sm" data-set="1,2,3,4,5,6">Mon–Sat</button><button type="button" class="btn ghost sm" data-set="0,1,2,3,4,5,6">Every day</button></div></div>
+        <div class="field full"><span class="lbl">Bus</span><button class="picker" id="bp"></button><p class="hint">With a bus set, its seat count is used.</p></div>
+        ${d?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${d.active?'checked':''}> Running (passengers can book it)</label></div>`:''}
+        ${actions(d?'Save':'Add departure',d?'<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>':'')}</div>`,async g=>{
+          const body={direction:dir,time:g.time.value,days,capacity:Number(g.capacity.value)||18,vehicle:bp.get()||''};
+          if(d){body.active=g.active.checked;await adm('PATCH','/departures/'+d.id,body);}else await adm('POST','/departures',{...body,route:r._id});
+          SG.toast(d?'Saved':'Departure added','ok');after();});
+      const paint=()=>{f.querySelectorAll('#dir button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===dir)));f.querySelectorAll('#days button').forEach(b=>b.setAttribute('aria-pressed',String(days.includes(+b.dataset.v))));};
+      f.querySelector('#dir').addEventListener('click',e=>{const b=e.target.closest('button');if(b){dir=b.dataset.v;paint();}});
+      f.querySelector('#days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=+b.dataset.v;days=days.includes(x)?days.filter(y=>y!==x):[...days,x];paint();});
+      f.querySelectorAll('[data-set]').forEach(b=>b.addEventListener('click',()=>{days=b.dataset.set.split(',').map(Number);paint();}));
+      const bp=SG.picker(f.querySelector('#bp'),{title:'Which bus runs this departure?',placeholder:'No bus set',options:[{value:'',label:'No bus set',sub:'Use the seat number above'},...buses.filter(b=>!b.route||b.route._id===r._id).map(b=>({value:b._id,label:`${b.label||b.plate} · ${b.plate}`,sub:`${b.capacity} seats`}))]});bp.set(d&&d.vehicle?d.vehicle.id:'');
+      const del=f.querySelector('#del');if(del)del.addEventListener('click',async()=>{if(!await confirmIt(`Delete the ${d.time} departure?`,'Yes, delete','Only possible if it was never booked. Otherwise switch it off.'))return;try{await adm('DELETE','/departures/'+d.id);SG.toast('Deleted','ok');f.close();after();}catch(e){SG.toast(e.message,'bad');}});
+      paint();};
+    box.querySelector('#addDep').addEventListener('click',()=>form(null));
+    box.querySelectorAll('[data-dep]').forEach(b=>b.addEventListener('click',()=>form(items.find(x=>x.id===b.dataset.dep))));
+  }
+
+  // ---------- Bookings ----------
+  async function bookings(c,st={tab:'day',date:ymdN(0),pstatus:'active'}){
+    const re=p=>bookings(c,{...st,...p});
+    const days=[0,1,2,3,4,5,6].map(ymdN);
+    const tabs=seg('tab',[['day','Seats by day'],['passes','Passes']],st.tab);
+    if(st.tab==='passes'){
+      const {items}=await adm('GET','/passes'+(st.pstatus?'?status='+st.pstatus:''));
+      c.innerHTML=head('Bookings','Passes passengers have bought, and how many of their days they have ridden. Days not ridden are refunded to their wallet automatically.',tabs)+
+        `<div class="toolbar">${seg('ps',[['active','Active'],['done','Finished'],['cancelled','Cancelled'],['','All']],st.pstatus)}<span class="sp"></span><button class="btn ghost sm" id="csv">Export CSV</button></div>`+
+        table([{t:'Passenger'},{t:'Trip'},{t:'Bus'},{t:'Days',r:1},{t:'Ridden',r:1},{t:'Left',r:1},{t:'Refunded',r:1},{t:'Paid',r:1},{t:'Status'},{t:'',r:1}],items.map(p=>`<tr><td><b>${esc(who(p.user))}</b><div class="muted num" style="font-size:.8rem">${esc(p.user?p.user.phone:'')}</div></td><td>${rc(p.route)} ${esc(p.from?p.from.name:'')} → ${esc(p.to?p.to.name:'')}</td><td class="nowrap">${esc(p.out?p.out.time:'')}${p.back?' & '+esc(p.back.time):''}</td><td class="r num">${p.dates.length}</td><td class="r num">${p.counts.ridden}</td><td class="r num">${p.counts.upcoming}</td><td class="r num">${p.counts.refunded}</td><td class="r num nowrap">${money(p.total)}${p.discountPercent?`<div class="muted" style="font-size:.78rem">−${p.discountPercent}%</div>`:''}</td><td>${pill(p.status==='done'?'used':p.status==='cancelled'?'refunded':'active').replace('used','finished').replace('refunded','cancelled')}</td><td class="r">${p.status==='active'&&p.counts.upcoming?`<button class="btn ghost sm" data-cancel="${p._id}">Cancel</button>`:''}</td></tr>`),'No passes here.');
+      onSeg(c,'tab',v=>re({tab:v}));onSeg(c,'ps',v=>re({pstatus:v}));
+      c.querySelector('#csv').addEventListener('click',()=>csv('passes',['Passenger','Phone','Route','From','To','Bus','Return','Days','Ridden','Left','Refunded','Paid GHS','Discount %','Status','Bought'],items.map(p=>[p.user&&p.user.name,p.user&&p.user.phone,p.route&&p.route.code,p.from&&p.from.name,p.to&&p.to.name,p.out&&p.out.time,p.back?p.back.time:'',p.dates.length,p.counts.ridden,p.counts.upcoming,p.counts.refunded,cedis(p.total),p.discountPercent,p.status,p.createdAt])));
+      c.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',async()=>{if(!await confirmIt('Cancel the remaining days of this pass?','Yes, cancel and refund','Days not started go back to the passenger\'s wallet and their seats are freed.'))return;try{const j=await adm('POST',`/passes/${b.dataset.cancel}/cancel`);SG.toast(`${money(j.refunded)} refunded`,'ok');re({});}catch(e){SG.toast(e.message,'bad');}}));
+      return;
+    }
+    const b=await adm('GET','/bookings?date='+st.date);
+    const total=b.items.reduce((s,x)=>s+x.booked,0),cap=b.items.reduce((s,x)=>s+x.cap,0);
+    c.innerHTML=head('Bookings','Seats booked on each timetabled bus. Passengers book with a pass; walk-up tickets don\'t take a seat here.',tabs)+
+      `<div class="toolbar">${seg('day',days.map(d=>[d,dayTxt(d)]),st.date)}</div>
+      <div class="grid3" style="margin-bottom:1rem"><div class="kpi hl"><small>Seats booked · ${esc(dayTxt(st.date))}</small><b class="num">${total}</b><span>of ${cap} on ${b.items.length} buses</span></div><div class="kpi live"><small>Boarded</small><b class="num">${b.items.reduce((s,x)=>s+x.boarded,0)}</b></div><div class="kpi"><small>Refunded or cancelled</small><b class="num">${b.items.reduce((s,x)=>s+x.refunded,0)}</b></div></div>`+
+      table([{t:'Leaves'},{t:'Route'},{t:'Going'},{t:'Bus'},{t:'Booked'},{t:'Boarded',r:1},{t:'',r:1}],b.items.map(x=>`<tr class="click" data-open="${x.id}"><td class="code">${esc(x.time)}</td><td>${rc(x.route)}</td><td>${esc(x.fromName)} → <b>${esc(x.towards)}</b></td><td>${esc(x.bus||'—')}</td><td class="nowrap"><span class="seatbar"><i style="width:${Math.min(100,x.booked/Math.max(1,x.cap)*100)}%;background:${x.booked>=x.cap?'var(--bad)':x.booked/x.cap>.8?'var(--warn)':'var(--go)'}"></i></span> <span class="num">${x.booked}/${x.cap}</span></td><td class="r num">${x.boarded}</td><td class="r"><span class="muted">›</span></td></tr>`),'No timetabled buses run on this day. Add departures on a route in Routes &amp; fares.');
+    onSeg(c,'tab',v=>re({tab:v}));onSeg(c,'day',v=>re({date:v}));
+    c.querySelectorAll('[data-open]').forEach(r=>r.addEventListener('click',async()=>{
+      const x=b.items.find(i=>i.id===r.dataset.open);const {items}=await adm('GET',`/bookings/${x.id}?date=${st.date}`);
+      modal(`${x.time} ${x.route.code} to ${x.towards} · ${dayTxt(st.date)}`,`<p class="muted" style="margin-bottom:1rem">${x.booked} of ${x.cap} seats booked.</p>`+table([{t:'Passenger'},{t:'Phone'},{t:'Gets on'},{t:'Gets off'},{t:'At stop'},{t:'Code'},{t:'Status'}],items.map(t=>`<tr><td><b>${esc(who(t.user))}</b></td><td class="num nowrap">${esc(t.user?t.user.phone:'')}</td><td>${esc(t.from?t.from.name:'')}</td><td>${esc(t.to?t.to.name:'')}</td><td class="num">${t.validFrom?new Date(new Date(t.validFrom).getTime()+15*60000).toISOString().slice(11,16):''}</td><td class="code">${esc(t.code)}</td><td>${pill(t.status==='issued'?'booked':t.status)}</td></tr>`),'No one has booked this bus yet.'),null,{wide:true});
+    }));
+  }
+
   // ---------- Stops ----------
   async function stops(c,q=''){
     const {items}=await adm('GET','/stops');
@@ -363,7 +431,9 @@ td.r,th.r{text-align:right}
       `<div class="grid4"><div class="kpi"><small>Status</small><b style="font-size:1.2rem">${r.active?'Running':'Paused'}</b></div><div class="kpi"><small>Tickets, 7 days</small><b class="num">${stat.tickets}</b></div><div class="kpi hl"><small>Fares, 7 days</small><b class="num">${money(stat.revenue)}</b></div><div class="kpi live"><small>Buses on it now</small><b class="num">${lt.items.length}</b><span>${buses.filter(b=>b.route&&b.route._id===r._id).length} assigned</span></div></div>
       <div class="half"><div class="panel"><h2>Stops, in order</h2><div class="stoplist">${r.stops.map(s=>`<div class="s"><span><b>${esc(s.name)}</b>${s.area?` <span class="muted" style="font-size:.85rem">· ${esc(s.area)}</span>`:''}</span><span class="muted num" style="font-size:.85rem">${s._id===first._id?'Start':'from start '+fare(first._id,s._id)}</span></div>`).join('')}</div></div>
       <div class="panel"><h2>Buses on this route</h2>${lt.items.length?`<div class="trips" style="grid-template-columns:1fr">${lt.items.map(tripCard).join('')}</div>`:'<p class="muted">No bus is running this route right now.</p>'}
-        <div style="display:grid;gap:.5rem;margin-top:1rem">${buses.filter(b=>b.route&&b.route._id===r._id).map(b=>`<div class="status"><i style="background:${b.trip?'var(--go)':'var(--dim)'}"></i><span class="t"><b>${esc(b.label||b.plate)}</b><span>${esc(b.plate)} · ${b.trip?'on a trip, at '+esc(b.trip.atName):'not on a trip'}</span></span></div>`).join('')||'<p class="muted">No buses assigned. Set the route on a bus in Fleet.</p>'}</div></div></div>`;
+        <div style="display:grid;gap:.5rem;margin-top:1rem">${buses.filter(b=>b.route&&b.route._id===r._id).map(b=>`<div class="status"><i style="background:${b.trip?'var(--go)':'var(--dim)'}"></i><span class="t"><b>${esc(b.label||b.plate)}</b><span>${esc(b.plate)} · ${b.trip?'on a trip, at '+esc(b.trip.atName):'not on a trip'}</span></span></div>`).join('')||'<p class="muted">No buses assigned. Set the route on a bus in Fleet.</p>'}</div></div></div>
+      <div class="panel mt" id="tt"><p class="muted">Loading timetable…</p></div>`;
+    const tt=c.querySelector('#tt'),redraw=()=>timetable(tt,r,buses,redraw).catch(e=>{tt.innerHTML=`<p class="muted">${esc(e.message)}</p>`;});redraw();
     c.querySelector('#back').addEventListener('click',()=>routes(c));
     c.querySelector('#fr').addEventListener('click',()=>fareTable(c,r));
     c.querySelector('#ed').addEventListener('click',async()=>{const {items:allStops}=await adm('GET','/stops');routeForm(r,allStops,c);});
@@ -374,12 +444,13 @@ td.r,th.r{text-align:right}
     const f=modal(r?'Edit route':'New route',`<div class="form">
       <div class="field"><label>Code</label><input class="input" name="code" maxlength="12" placeholder="e.g. A1" value="${esc(r?r.code:'')}"></div>
       <div class="field"><label>Name</label><input class="input" name="name" maxlength="80" placeholder="e.g. Circle – Madina" value="${esc(r?r.name:'')}"></div>
-      <div class="field full"><label>Schedule (shown to passengers)</label><input class="input" name="schedule" maxlength="200" placeholder="e.g. Every 20 min, 5:30am – 9pm" value="${esc(r?r.schedule:'')}"></div>
+      <div class="field"><label>Schedule (shown to passengers)</label><input class="input" name="schedule" maxlength="200" placeholder="e.g. Every 20 min, 5:30am – 9pm" value="${esc(r?r.schedule:'')}"></div>
+      <div class="field"><label>Minutes between stops</label><input class="input num" name="mps" inputmode="numeric" value="${r?r.minutesPerStop||5:5}"></div>
       <div class="field full"><span class="lbl">Colour</span><div class="swatches">${COLORS.map(x=>`<button type="button" class="sw" data-c="${x}" style="background:${x}" aria-label="Colour ${x}" aria-pressed="${x===color}"></button>`).join('')}</div></div>
       <div class="field full"><span class="lbl">Stops, in travel order</span><div class="stoplist" id="sl"></div><button type="button" class="picker empty" id="addStop" style="margin-top:.4rem">+ Add a stop</button></div>
       ${r?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${r.active?'checked':''}> Running (visible to passengers)</label></div>`:''}
       ${actions(r?'Save route':'Create route',r?'<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>':'')}</div>`,async f=>{
-        const body={code:f.code.value,name:f.name.value,schedule:f.schedule.value,color,stops:list};
+        const body={code:f.code.value,name:f.name.value,schedule:f.schedule.value,minutesPerStop:Number(f.mps.value)||5,color,stops:list};
         if(r){body.active=f.active.checked;await adm('PATCH','/routes/'+r._id,body);}else await adm('POST','/routes',body);
         SG.toast(r?'Route saved':'Route created. Now set its fares.','ok');routes(c);
       });
@@ -538,7 +609,7 @@ td.r,th.r{text-align:right}
 
   // ---------- Settings ----------
   async function settings(c){
-    const s=await adm('GET','/system');
+    const [s,cfg]=await Promise.all([adm('GET','/system'),adm('GET','/settings')]);
     const row=(ok,t,sub)=>`<div class="status"><i style="background:${ok===true?'var(--go)':ok===false?'var(--warn)':'var(--swift)'}"></i><span class="t"><b>${t}</b><span>${sub}</span></span></div>`;
     c.innerHTML=head('Settings','How SwiftGo is set up, what is ready for real passengers, and your own account.')+
       `<div class="half" style="margin-top:0"><div class="panel"><h2>Ready for launch?</h2><div style="display:grid;gap:.6rem">
@@ -550,9 +621,12 @@ td.r,th.r{text-align:right}
       </div></div>
       <div class="panel"><h2>Your account</h2><dl class="kv" style="margin-bottom:1rem"><dt>Name</dt><dd>${esc(me.name||'—')}</dd><dt>Phone</dt><dd class="num">${esc(me.phone)}</dd><dt>Role</dt><dd>Operator</dd></dl><div class="toolbar"><button class="btn blue sm" id="pin">Change my PIN</button><button class="btn ghost sm" id="nm">Change my name</button></div>
         <h2 style="margin-top:1.2rem">Apps</h2><div style="display:grid;gap:.6rem">${[['/app','Passenger app','Passengers buy tickets and top up here.'],['/driver','Driver app','Drivers start trips and scan tickets.'],['/','Website','The public SwiftGo page.']].map(([h,t,sub])=>`<a class="status" href="${h}" target="_blank" rel="noopener" style="text-decoration:none"><i style="background:var(--swift)"></i><span class="t"><b>${t} <span class="muted num" style="font-weight:500">${location.origin}${h}</span></b><span>${sub}</span></span><span class="muted">↗</span></a>`).join('')}</div></div></div>
+      <div class="panel mt"><h2>Passes</h2><p class="muted" style="margin-bottom:1rem">Passengers who book the same bus for two or more days pay once. Days they don't ride are refunded to their wallet automatically.</p>
+        <form class="toolbar" id="fDisc" novalidate style="margin:0"><label class="lbl" for="disc" style="margin-right:.4rem">Pass discount</label><input class="input num" id="disc" inputmode="numeric" value="${cfg.passDiscountPercent}" style="max-width:110px"><span class="muted">% off each trip (0–50)</span><button class="btn blue sm" type="submit">Save</button></form></div>
       <div class="panel mt"><h2>In the system <span class="muted" style="font-family:var(--ui);font-size:.85rem;font-weight:500">Running on ${esc(s.host)}</span></h2><div class="grid4">${[['Passengers',s.counts.passengers],['Drivers',s.counts.drivers],['Operators',s.counts.operators],['Routes',s.counts.routes],['Stops',s.counts.stops],['Buses',s.counts.vehicles],['Tickets',s.counts.tickets],['Trips',s.counts.trips]].map(([l,n])=>`<div class="kpi"><small>${l}</small><b class="num">${n}</b></div>`).join('')}</div>
         <p class="hint" style="margin-top:1rem">Limits: top-ups from ${money(s.limits.minTopup)} to ${money(s.limits.maxTopup)}; a wallet can hold up to ${money(s.limits.maxWallet)}.</p></div>`;
     c.querySelector('#pin').addEventListener('click',()=>modal('Change my PIN',`<div class="form"><div class="field full"><label>New PIN (4–8 digits)</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div><p class="hint full">You will be signed out everywhere and need to sign in again with the new PIN.</p>${actions('Change PIN')}</div>`,async f=>{await adm('PATCH','/staff/'+me.id,{pin:f.pin.value});SG.toast('PIN changed. Please sign in again.','ok');setTimeout(()=>{sess.set('');location.reload();},1200);}));
+    c.querySelector('#fDisc').addEventListener('submit',async e=>{e.preventDefault();try{const j=await adm('PUT','/settings',{passDiscountPercent:Number(c.querySelector('#disc').value)});SG.toast(`Pass discount set to ${j.passDiscountPercent}%`,'ok');}catch(err){SG.toast(err.message,'bad');}});
     c.querySelector('#nm').addEventListener('click',()=>modal('Change my name',`<div class="form"><div class="field full"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(me.name||'')}"></div>${actions()}</div>`,async f=>{await adm('PATCH','/staff/'+me.id,{name:f.name.value});me.name=f.name.value;$('meName').textContent=me.name;SG.toast('Saved','ok');settings(c);}));
   }
 

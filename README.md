@@ -52,6 +52,20 @@ the server makes sure each ticket boards only once.
 4. Passengers see where their bus is before boarding, and on board how many stops are left, with an alert when theirs is next.
 5. Operators follow every bus in **Live trips** on `/ops`, with the passenger list and drop-off stops.
 
+## Passes: book the same bus for the week
+
+1. On `/ops`, open a route and add its **timetable**: the times buses leave the first stop, in each direction,
+   and the days they run. Set "Minutes between stops" on the route so SwiftGo can tell passengers when the
+   bus reaches their stop.
+2. In the passenger app, **Pass** lets a passenger pick their stops, their bus (e.g. "about 06:30 at Tema
+   Station"), optionally the bus home, and the days (this week, next week, or any days up to 14 ahead).
+   They pay once. Seats are counted per bus per day, so a bus is never oversold.
+3. Each day becomes its own QR ticket that opens 15 minutes before the bus reaches their stop.
+   Shown earlier, the driver sees **Booked for a later bus**.
+4. A day not ridden goes back to the wallet automatically once it has passed. Passengers (or operators)
+   can cancel the remaining days at any time for a full refund of those days.
+5. Operators see **Bookings** (seats per bus per day, and every pass) and set the **pass discount** in Settings.
+
 ## Set up locally (VS Code)
 
 ```

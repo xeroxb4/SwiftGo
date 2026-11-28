@@ -329,16 +329,18 @@ body{min-height:100dvh}
     }else{const v=busOf(vehicle);if(v&&v.route&&v.route!==t.r)return{result:'wrong_route',...info};}
     if(used()[t.i])return{result:'already_used',...info};
     if(t.e*1000<Date.now())return{result:'expired',...info};
+    if(t.s&&t.s*1000>Date.now()+60000)return{result:'too_early',validFrom:t.s*1000,...info};
+    if(t.s)info.booked=new Date(t.s*1000+15*60000).toISOString().slice(11,16);
     return{result:'ok',...info};
   }
-  const WHY={invalid:'Not a SwiftGo ticket',wrong_route:'Ticket is for another route',wrong_direction:'Wrong direction: this bus is going the other way',stop_passed:'We have already passed their stop',already_used:'Ticket already used',expired:'Ticket has expired',refunded:'Ticket was refunded'};
+  const WHY={invalid:'Not a SwiftGo ticket',wrong_route:'Ticket is for another route',wrong_direction:'Wrong direction: this bus is going the other way',stop_passed:'We have already passed their stop',already_used:'Ticket already used',expired:'Ticket has expired',refunded:'Ticket was refunded',too_early:'Booked for a later bus'};
   let showing=false,hideT=null;
   function show(r,offline){
     showing=true;const ok=r.result==='ok';clearTimeout(hideT);
     const el=$('res');el.className='result '+(ok?'ok':(r.result==='expired'?'warn':'bad'));el.hidden=false;
     const togo=r.stopsToGo;
-    el.innerHTML=ok?`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div class="big">BOARD</div>${r.name?`<div class="trip">${esc(r.name)}</div>`:''}<div class="dropat">Drop at ${esc(r.to)}</div><div class="sub">${togo?togo===1?'Next stop · ':togo+' stops · ':''}${esc(r.code||r.route)} · ${money(r.fare)}${offline?' · checked offline':''}</div>`
-      :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><div class="big">STOP</div><div class="why">${esc(WHY[r.result]||'Not valid')}</div>${r.from?`<div class="sub">${esc(r.from)} → ${esc(r.to)}${r.code?' · '+esc(r.code):''}</div>`:''}`;
+    el.innerHTML=ok?`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><div class="big">BOARD</div>${r.name?`<div class="trip">${esc(r.name)}</div>`:''}<div class="dropat">Drop at ${esc(r.to)}</div><div class="sub">${r.booked?'Booked '+esc(r.booked)+' · ':''}${togo?togo===1?'Next stop · ':togo+' stops · ':''}${esc(r.code||r.route)} · ${money(r.fare)}${offline?' · checked offline':''}</div>`
+      :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><div class="big">STOP</div><div class="why">${esc(WHY[r.result]||'Not valid')}</div>${r.result==='too_early'&&r.validFrom?`<div class="trip">Valid from ${new Date(r.validFrom).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})}</div>`:''}${r.from?`<div class="sub">${esc(r.from)} → ${esc(r.to)}${r.code?' · '+esc(r.code):''}</div>`:''}`;
     if(navigator.vibrate)navigator.vibrate(ok?80:[90,60,90]);
     hideT=setTimeout(()=>{el.hidden=true;showing=false;if($('camWrap').hidden)render();},ok?2200:3000);
   }

@@ -27,6 +27,7 @@ function signTicket(t) {
     e: Math.floor(new Date(t.expiresAt).getTime() / 1000), // expiry (unix seconds)
   };
   if (t.code) payload.c = t.code; // short code, so the driver sees it even offline
+  if (t.validFrom) payload.s = Math.floor(new Date(t.validFrom).getTime() / 1000); // booked seat: not valid before this
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto.sign('sha256', Buffer.from(`SG1.${body}`), { key: keys().privateKey, dsaEncoding: 'ieee-p1363' });
   return `SG1.${body}.${sig.toString('base64url')}`;

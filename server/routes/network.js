@@ -1,6 +1,6 @@
 // Public: routes, stops and fares (what passengers browse before buying).
 const express = require('express');
-const { Fare } = require('../models');
+const { Fare, Departure } = require('../models');
 const { activeRoutes, fareFor } = require('../lib/network');
 const { liveForRoute } = require('../lib/trips');
 const { asyncRoute, httpError, isId } = require('../lib/util');
@@ -12,6 +12,7 @@ router.get(
   asyncRoute(async (req, res) => {
     const routes = await activeRoutes();
     const fares = await Fare.find({ route: { $in: routes.map((r) => r._id) } }).select('route a b price').lean();
+    const deps = await Departure.find({ route: { $in: routes.map((r) => r._id) }, active: true }).select('route direction time days').sort({ time: 1 }).lean();
     res.set('Cache-Control', 'public, max-age=60');
     res.json({
       routes: routes.map((r) => ({
@@ -20,6 +21,9 @@ router.get(
         name: r.name,
         color: r.color,
         schedule: r.schedule,
+        minutesPerStop: r.minutesPerStop || 5,
+        allStops: (r.stops || []).filter(Boolean).map((s) => String(s._id)), // travel order incl. stops not in use, for timing
+        departures: deps.filter((d) => String(d.route) === String(r._id)).map((d) => ({ id: String(d._id), direction: d.direction, time: d.time, days: d.days })),
         stops: (r.stops || []).filter((s) => s && s.active !== false).map((s) => ({ id: String(s._id), name: s.name, area: s.area })),
         fares: fares.filter((f) => String(f.route) === String(r._id)).map((f) => [String(f.a), String(f.b), f.price]),
       })),

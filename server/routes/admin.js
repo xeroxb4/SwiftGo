@@ -1,6 +1,7 @@
 // Operator dashboard API: network setup, fleet, staff, passengers, money and reports.
 const express = require('express');
-const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip } = require('../models');
+const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting } = require('../models');
+const passes = require('../lib/passes');
 const wallet = require('../lib/wallet');
 const trips = require('../lib/trips');
 const config = require('../config');
@@ -29,6 +30,7 @@ const save = async (fn) => {
 router.get(
   '/overview',
   asyncRoute(async (req, res) => {
+    await passes.settleMissed();
     const days = 14;
     const since = new Date();
     since.setHours(0, 0, 0, 0);
@@ -111,7 +113,7 @@ async function checkStops(ids) {
 router.post(
   '/routes',
   asyncRoute(async (req, res) => {
-    const data = pick(req.body, ['code', 'name', 'color', 'stops', 'schedule', 'active']);
+    const data = pick(req.body, ['code', 'name', 'color', 'stops', 'schedule', 'minutesPerStop', 'active']);
     await checkStops(data.stops);
     res.status(201).json(await save(() => Route.create(data)));
   })
@@ -122,7 +124,7 @@ router.patch(
     if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
     const r = await Route.findById(req.params.id);
     if (!r) throw httpError(404, 'Route not found.');
-    const data = pick(req.body, ['code', 'name', 'color', 'stops', 'schedule', 'active']);
+    const data = pick(req.body, ['code', 'name', 'color', 'stops', 'schedule', 'minutesPerStop', 'active']);
     if (data.stops) await checkStops(data.stops);
     r.set(data);
     const saved = await save(() => r.save());
@@ -454,6 +456,7 @@ router.post(
     if (!isId(req.params.id)) throw httpError(404, 'Ticket not found.');
     const t = await Ticket.findOneAndUpdate({ _id: req.params.id, status: { $in: ['issued', 'expired'] } }, { status: 'refunded' }, { returnDocument: 'after' });
     if (!t) throw httpError(409, 'Only unused tickets can be refunded.');
+    if (t.departure && t.serviceDate && t.validFrom > new Date()) await passes.releaseSeat(t.departure, t.serviceDate);
     await wallet.refund({ user: t.user, amount: t.fare, reference: `rf_${t._id}`, ticket: t._id, note: String((req.body && req.body.note) || 'Refunded by operator').slice(0, 200), by: req.user._id });
     res.json({ ok: true });
   })
@@ -594,6 +597,156 @@ router.get(
       pendingTopups,
       host: process.env.VERCEL ? 'Vercel' : process.env.RENDER ? 'Render' : 'This computer',
     });
+  })
+);
+
+
+// ---------- Timetable ----------
+const depOut = async (d, dates) => {
+  const cap = await passes.capacityOf(d);
+  const booked = {};
+  for (const date of dates) booked[date] = await passes.seatsTaken(d._id, date);
+  return { id: String(d._id), route: String(d.route._id || d.route), direction: d.direction, time: d.time, days: d.days, active: d.active, capacity: d.capacity, cap, vehicle: d.vehicle && d.vehicle._id ? { id: String(d.vehicle._id), label: d.vehicle.label, plate: d.vehicle.plate } : null, booked };
+};
+router.get(
+  '/routes/:id/departures',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
+    const today = passes.todayStr();
+    const dates = [today, passes.addDays(today, 1)];
+    const list = await Departure.find({ route: req.params.id }).populate('vehicle', 'label plate capacity').sort({ direction: 1, time: 1 });
+    const items = [];
+    for (const d of list) items.push(await depOut(d, dates));
+    res.json({ items, dates });
+  })
+);
+const depData = (b) => {
+  const d = pick(b, ['direction', 'time', 'days', 'capacity', 'active', 'vehicle']);
+  if (d.time != null) d.time = String(d.time).trim().replace(/^(\d):/, '0$1:');
+  if (d.days != null) d.days = [...new Set((Array.isArray(d.days) ? d.days : []).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+  if (d.days && !d.days.length) throw httpError(400, 'Choose at least one day the bus runs.');
+  if (d.vehicle === '') d.vehicle = null;
+  return d;
+};
+router.post(
+  '/departures',
+  asyncRoute(async (req, res) => {
+    const b = req.body || {};
+    if (!isId(b.route) || !(await Route.exists({ _id: b.route }))) throw httpError(404, 'Route not found.');
+    const data = depData(b);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time || '')) throw httpError(400, 'Enter the time as HH:MM, e.g. 06:30.');
+    if (await Departure.exists({ route: b.route, direction: data.direction || 'up', time: data.time })) throw httpError(409, 'There is already a bus at that time in that direction.');
+    if (!data.vehicle) delete data.vehicle;
+    res.status(201).json(await save(() => Departure.create({ ...data, route: b.route })));
+  })
+);
+router.patch(
+  '/departures/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Departure not found.');
+    const d = await Departure.findById(req.params.id);
+    if (!d) throw httpError(404, 'Departure not found.');
+    const data = depData(req.body || {});
+    if (data.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time)) throw httpError(400, 'Enter the time as HH:MM, e.g. 06:30.');
+    const booked = await Ticket.exists({ departure: d._id, status: 'issued', validFrom: { $gt: new Date() } });
+    if (booked && ((data.time && data.time !== d.time) || (data.direction && data.direction !== d.direction))) throw httpError(409, 'Passengers have booked this bus. Keep the time and direction, or add a new departure instead.');
+    d.set(data);
+    res.json(await save(() => d.save()));
+  })
+);
+router.delete(
+  '/departures/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Departure not found.');
+    if (await Ticket.exists({ departure: req.params.id })) throw httpError(409, 'Passengers have booked this bus before, so it is kept for the records. Switch it off instead.');
+    await Promise.all([Departure.deleteOne({ _id: req.params.id }), SeatCount.deleteMany({ departure: req.params.id })]);
+    res.json({ ok: true });
+  })
+);
+
+// ---------- Bookings (seats on timetabled buses, by day) ----------
+router.get(
+  '/bookings',
+  asyncRoute(async (req, res) => {
+    await passes.settleMissed();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : passes.todayStr();
+    const deps = await Departure.find({ active: true, days: passes.dow(date) }).populate('route', 'code name color stops minutesPerStop').populate('vehicle', 'label plate capacity').sort({ time: 1 }).lean();
+    const items = [];
+    for (const d of deps) {
+      if (!d.route) continue;
+      const tks = await Ticket.find({ departure: d._id, serviceDate: date }).select('status').lean();
+      items.push({
+        id: String(d._id),
+        time: d.time,
+        direction: d.direction,
+        route: { id: String(d.route._id), code: d.route.code, name: d.route.name, color: d.route.color },
+        towards: null,
+        bus: d.vehicle ? d.vehicle.label || d.vehicle.plate : null,
+        cap: d.vehicle ? d.vehicle.capacity : d.capacity,
+        booked: tks.filter((t) => t.status !== 'refunded').length,
+        boarded: tks.filter((t) => t.status === 'used').length,
+        refunded: tks.filter((t) => t.status === 'refunded').length,
+      });
+    }
+    // name the end stop each bus is heading to
+    const stopIds = [...new Set(deps.flatMap((d) => (d.route ? [String(d.route.stops[0]), String(d.route.stops[d.route.stops.length - 1])] : [])))];
+    const names = Object.fromEntries((await Stop.find({ _id: { $in: stopIds } }).select('name').lean()).map((s) => [String(s._id), s.name]));
+    items.forEach((it, k) => {
+      const r = deps.filter((d) => d.route)[k].route;
+      const ends = [String(r.stops[0]), String(r.stops[r.stops.length - 1])];
+      it.towards = names[it.direction === 'down' ? ends[0] : ends[1]] || '';
+      it.fromName = names[it.direction === 'down' ? ends[1] : ends[0]] || '';
+    });
+    res.json({ date, label: passes.label(date), items });
+  })
+);
+router.get(
+  '/bookings/:depId',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.depId)) throw httpError(404, 'Departure not found.');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : passes.todayStr();
+    const items = await Ticket.find({ departure: req.params.depId, serviceDate: date })
+      .select('-token')
+      .populate([{ path: 'user', select: 'name phone' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }])
+      .sort({ validFrom: 1 })
+      .lean();
+    res.json({ items });
+  })
+);
+
+// ---------- Passes ----------
+router.get(
+  '/passes',
+  asyncRoute(async (req, res) => {
+    await passes.settleMissed();
+    const f = ['active', 'cancelled', 'done'].includes(req.query.status) ? { status: req.query.status } : {};
+    const list = await Pass.find(f)
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .populate([{ path: 'user', select: 'name phone' }, { path: 'route', select: 'code color' }, { path: 'from', select: 'name' }, { path: 'to', select: 'name' }, { path: 'out', select: 'time' }, { path: 'back', select: 'time' }])
+      .lean();
+    const counts = await Ticket.aggregate([{ $match: { pass: { $in: list.map((p) => p._id) } } }, { $group: { _id: { p: '$pass', s: '$status' }, n: { $sum: 1 } } }]);
+    const c = (p, s) => (counts.find((x) => String(x._id.p) === String(p._id) && x._id.s === s) || {}).n || 0;
+    res.json({ items: list.map((p) => ({ ...p, counts: { upcoming: c(p, 'issued'), ridden: c(p, 'used'), refunded: c(p, 'refunded') } })) });
+  })
+);
+router.post(
+  '/passes/:id/cancel',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Pass not found.');
+    res.json(await passes.cancel(req.params.id, { by: req.user._id, note: String((req.body && req.body.note) || 'Cancelled by operator').slice(0, 120) }));
+  })
+);
+
+// ---------- Settings ----------
+router.get('/settings', asyncRoute(async (req, res) => res.json({ passDiscountPercent: await passes.getDiscount() })));
+router.put(
+  '/settings',
+  asyncRoute(async (req, res) => {
+    const v = Number(req.body && req.body.passDiscountPercent);
+    if (!Number.isFinite(v) || v < 0 || v > 50) throw httpError(400, 'The pass discount must be between 0% and 50%.');
+    await Setting.updateOne({ key: 'passDiscountPercent' }, { value: Math.round(v) }, { upsert: true });
+    res.json({ passDiscountPercent: Math.round(v) });
   })
 );
 

@@ -2,7 +2,8 @@
 const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
-const { Route, Ticket, User, Transaction, Trip } = require('../models');
+const { Route, Ticket, User, Transaction, Trip, Departure } = require('../models');
+const passes = require('../lib/passes');
 const wallet = require('../lib/wallet');
 const { fareFor } = require('../lib/network');
 const { signTicket } = require('../lib/ticketsign');
@@ -41,6 +42,15 @@ async function present(t, withQr) {
     usedAt: t.usedAt,
   };
   out.alightedAt = t.alightedAt || null;
+  // Booked seat from a pass: which day and bus, and when the ticket opens
+  if (t.pass) {
+    out.pass = String(t.pass);
+    out.serviceDate = t.serviceDate;
+    out.validFrom = t.validFrom;
+    const dep = t.departure ? await Departure.findById(t.departure).select('time').lean() : null;
+    out.departureTime = dep ? dep.time : null;
+    out.boardTime = t.validFrom ? new Date(t.validFrom.getTime() + passes.BEFORE_MIN * 60000).toISOString().slice(11, 16) : null;
+  }
   if (withQr && t.status === 'issued') {
     out.token = t.token;
     out.qr = await qrSvg(t.token);
@@ -67,8 +77,11 @@ async function present(t, withQr) {
   return out;
 }
 
-// Mark old unused tickets as expired
-const expireOld = (user) => Ticket.updateMany({ user, status: 'issued', expiresAt: { $lt: new Date() } }, { status: 'expired' });
+// Missed pass days go back to the wallet; other old unused tickets are marked expired
+const expireOld = async (user) => {
+  await passes.settleMissed({ user });
+  await Ticket.updateMany({ user, status: 'issued', expiresAt: { $lt: new Date() } }, { status: 'expired' });
+};
 
 router.post(
   '/',
@@ -123,7 +136,7 @@ router.get(
   requireUser('passenger'),
   asyncRoute(async (req, res) => {
     await expireOld(req.user._id);
-    const list = await Ticket.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(40);
+    const list = await Ticket.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(80);
     const tickets = [];
     for (const t of list) tickets.push(await present(t, t.status === 'issued'));
     res.json({ tickets });
