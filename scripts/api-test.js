@@ -1,0 +1,120 @@
+// End-to-end API test. Uses a THROWAWAY database (it is wiped before and after).
+//   TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test
+// Never point this at your real database.
+const path = require('path');
+const crypto = require('crypto');
+const root = path.resolve(__dirname, '..');
+const uri = process.env.TEST_MONGODB_URI;
+if (!uri || /mongodb\.net/.test(uri)) {
+  console.error('Set TEST_MONGODB_URI to a local throwaway MongoDB (not Atlas). This test deletes everything in its database.');
+  process.exit(1);
+}
+const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+Object.assign(process.env, {
+  MONGODB_URI: uri, MONGODB_DB: 'swiftgo_test',
+  SESSION_SECRET: crypto.randomBytes(40).toString('hex'),
+  TICKET_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+  TICKET_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
+  OTP_PROVIDER: 'console', OTP_DEV_ECHO: 'true', PAYMENTS_MODE: 'demo', NODE_ENV: 'test',
+});
+const origLog = console.log;
+console.log = (...a) => { if (!String(a[0]).startsWith('[otp]')) origLog(...a); };
+const mongoose = require('mongoose');
+const app = require(root + '/server/app');
+const { User } = require(root + '/server/models');
+const { hashPin } = require(root + '/server/lib/pins');
+let pass = 0, fail = 0;
+const ok = (label, cond, extra) => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}${!cond && extra !== undefined ? '  ' + JSON.stringify(extra) : ''}`); };
+const key = () => crypto.randomBytes(9).toString('base64url');
+
+const srv = app.listen(0, async () => {
+  const B = 'http://127.0.0.1:' + srv.address().port;
+  const call = async (m, p, body, token) => {
+    const r = await fetch(B + p, { method: m, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let j; try { j = await r.json(); } catch { j = null; }
+    return [r.status, j];
+  };
+  try {
+    for (let i = 0; i < 30; i++) { const [, h] = await call('GET', '/api/health'); if (h.db === 'connected') break; await new Promise(r => setTimeout(r, 500)); }
+    await mongoose.connection.db.dropDatabase();
+    const [, h] = await call('GET', '/api/health'); ok('health ready', h.ready, h);
+
+    await User.create({ phone: '+233200000001', name: 'Op', role: 'admin', pinHash: hashPin('1234') });
+    await User.create({ phone: '+233200000002', name: 'Kofi', role: 'driver', pinHash: hashPin('5678') });
+    let [s, j] = await call('POST', '/api/auth/staff', { phone: '020 000 0001', pin: '9999' }); ok('wrong PIN rejected', s === 401);
+    [s, j] = await call('POST', '/api/auth/staff', { phone: '020 000 0001', pin: '1234' }); ok('operator sign-in', s === 200 && j.user.role === 'admin'); const OP = j.token;
+    [s, j] = await call('POST', '/api/auth/staff', { phone: '0200000002', pin: '5678' }); const DR = j.token; ok('driver sign-in', s === 200);
+
+    const mk = async (name) => (await call('POST', '/api/admin/stops', { name }, OP))[1]._id;
+    const st = [await mk('Alpha'), await mk('Bravo'), await mk('Charlie'), await mk('Delta')];
+    [s, j] = await call('POST', '/api/admin/routes', { code: 'r1', name: 'Route One', stops: [st[0]] }, OP); ok('route needs 2 stops', s === 400);
+    [s, j] = await call('POST', '/api/admin/routes', { code: 'r1', name: 'Route One', stops: st, schedule: 'Every 20 min' }, OP); ok('route created (code uppercased)', s === 201 && j.code === 'R1'); const R = j._id;
+    [s, j] = await call('POST', '/api/admin/routes', { code: 'r2', name: 'Route Two', stops: [st[0], st[3]] }, OP); const R2 = j._id;
+    [s, j] = await call('PUT', `/api/admin/routes/${R}/fares`, { items: [{ a: st[0], b: st[1], price: '3.50' }, { a: st[2], b: st[0], price: 5 }, { a: st[0], b: st[3], price: 6.25 }] }, OP); ok('fares saved', s === 200 && j.saved === 3);
+    [s, j] = await call('GET', `/api/fare?route=${R}&from=${st[2]}&to=${st[0]}`); ok('fare lookup either direction', j.price === 500, j);
+    [s, j] = await call('POST', '/api/admin/vehicles', { plate: 'gr 1234-26', label: 'Bus 1', route: R }, OP); const V = j._id; ok('vehicle created', s === 201 && j.plate === 'GR 1234-26');
+    [s, j] = await call('POST', '/api/admin/vehicles', { plate: 'GR 9999-26', label: 'Bus 2', route: R2 }, OP); const V2 = j._id;
+    [s, j] = await call('GET', '/api/routes'); ok('public routes list', j.routes.length === 2 && j.routes[0].stops.length === 4 && j.routes[0].fares.length === 3);
+
+    [s, j] = await call('POST', '/api/auth/otp/request', { phone: '12345' }); ok('bad phone rejected', s === 400);
+    [s, j] = await call('POST', '/api/auth/otp/request', { phone: '024 555 0101' }); ok('code requested', s === 200 && /^\d{6}$/.test(j.devCode)); const code = j.devCode;
+    [s, j] = await call('POST', '/api/auth/otp/verify', { phone: '0245550101', code: code === '000000' ? '111111' : '000000' }); ok('wrong code rejected', s === 400);
+    [s, j] = await call('POST', '/api/auth/otp/verify', { phone: '+233245550101', code }); ok('passenger signed in', s === 200 && j.user.role === 'passenger'); const P = j.token;
+    [s, j] = await call('POST', '/api/auth/otp/verify', { phone: '+233245550101', code }); ok('code cannot be reused', s === 400);
+    [s, j] = await call('POST', '/api/auth/otp/request', { phone: '0200000002' }); const dcode = j.devCode;
+    [s, j] = await call('POST', '/api/auth/otp/verify', { phone: '0200000002', code: dcode }); ok('staff number blocked from passenger sign-in', s === 403);
+    [s, j] = await call('PATCH', '/api/me', { name: 'Ama' }, P); ok('name saved', j.user.name === 'Ama');
+    [s, j] = await call('GET', '/api/admin/overview', null, P); ok('passenger blocked from operator API', s === 403);
+
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[0], to: st[1], key: key() }, P); ok('buy with empty wallet blocked', s === 402);
+    [s, j] = await call('POST', '/api/wallet/topups', { amount: 0.5, key: key() }, P); ok('top-up below minimum rejected', s === 400);
+    const tk = key();
+    [s, j] = await call('POST', '/api/wallet/topups', { amount: 20, network: 'mtn', key: tk }, P); ok('demo top-up GH₵ 20', s === 200 && j.status === 'success' && j.balance === 2000);
+    [s, j] = await call('POST', '/api/wallet/topups', { amount: 20, network: 'mtn', key: tk }, P); ok('retried top-up: no double credit', j.balance === 2000, j);
+
+    const bk = key();
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[0], key: bk }, P); ok('ticket bought', s === 201 && j.balance === 1650 && j.ticket.qr.startsWith('<svg')); const T1 = j.ticket;
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[0], key: bk }, P); ok('retried purchase: no double charge', j.balance === 1650 && j.ticket.id === T1.id);
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[1], to: st[3], key: key() }, P); ok('no fare between stops → 404', s === 404);
+    [s, j] = await call('POST', '/api/tickets', { route: R, from: st[0], to: st[0], key: key() }, P); ok('same start/end rejected', s === 400);
+    const buys = await Promise.all([1, 2, 3, 4].map(() => call('POST', '/api/tickets', { route: R, from: st[0], to: st[3], key: key() }, P)));
+    const okBuys = buys.filter(([x]) => x === 201).length;
+    const [, w] = await call('GET', '/api/wallet', null, P);
+    ok('parallel purchases never overdraw', okBuys === 2 && w.balance === 400, { okBuys, bal: w.balance });
+
+    [s, j] = await call('GET', '/api/driver/bootstrap', null, DR); ok('driver bootstrap', !!j.publicKey && j.publicKey.crv === 'P-256' && j.vehicles.length === 2);
+    [s, j] = await call('POST', '/api/driver/validate', { token: T1.token, vehicle: V2, clientId: key() }, DR); ok('wrong route rejected', j.result === 'wrong_route');
+    [s, j] = await call('POST', '/api/driver/validate', { token: T1.token.slice(0, -4) + 'AAAA', vehicle: V, clientId: key() }, DR); ok('tampered ticket rejected', j.result === 'invalid');
+    [s, j] = await call('POST', '/api/driver/validate', { token: T1.token, vehicle: V, clientId: key() }, DR); ok('valid ticket boards', j.result === 'ok' && j.from === 'Bravo');
+    [s, j] = await call('POST', '/api/driver/validate', { token: T1.token, vehicle: V, clientId: key() }, DR); ok('second scan = already used', j.result === 'already_used');
+    [, j] = await call('GET', '/api/tickets', null, P); const T2 = j.tickets.find(t => t.status === 'issued');
+    const cid = key();
+    [s, j] = await call('POST', '/api/driver/sync', { items: [{ token: T2.token, vehicle: V, clientId: cid, scannedAt: new Date(Date.now() - 60000).toISOString() }, { token: T2.token, vehicle: V, clientId: cid }] }, DR);
+    ok('offline sync de-duplicates', j.results[0].result === 'ok' && j.results[1].duplicate);
+    [s, j] = await call('GET', '/api/driver/today', null, DR); ok('driver count today', j.boarded === 2, j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: T1.token, vehicle: V }, P); ok('passenger cannot use driver API', s === 403);
+
+    [, j] = await call('GET', '/api/tickets', null, P); const T3 = j.tickets.find(t => t.status === 'issued');
+    const before = (await call('GET', '/api/wallet', null, P))[1].balance;
+    [s, j] = await call('POST', `/api/admin/tickets/${T3.id}/refund`, {}, OP); ok('operator refund', s === 200);
+    [s, j] = await call('POST', `/api/admin/tickets/${T3.id}/refund`, {}, OP); ok('refund only once', s === 409);
+    const after = (await call('GET', '/api/wallet', null, P))[1].balance; ok('refund credited', after === before + 625, { before, after });
+    [s, j] = await call('POST', '/api/driver/validate', { token: T3.token, vehicle: V, clientId: key() }, DR); ok('refunded ticket cannot board', j.result === 'refunded');
+    const pid = (await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id;
+    [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: -100, note: 'test', key: key() }, OP); ok('debit larger than wallet refused', s === 400);
+    [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: 1, note: 'goodwill', key: key() }, OP); ok('operator credit adjustment', s === 200 && j.balance === after + 100, j);
+    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 2 && j.totals.passengers === 1, j.today);
+    [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '12' }, OP); ok('short PIN rejected', s === 400);
+    [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '4321' }, OP); ok('driver added', s === 201);
+    [s, j] = await call('PATCH', `/api/admin/staff/${j.id}`, { status: 'suspended' }, OP);
+    [s, j] = await call('POST', '/api/auth/staff', { phone: '0201112222', pin: '4321' }); ok('suspended driver blocked', s === 403);
+    const u = await User.findById(pid).lean();
+    const sum = (await mongoose.connection.db.collection('transactions').aggregate([{ $match: { user: u._id, status: 'success' } }, { $group: { _id: null, s: { $sum: '$amount' } } }]).toArray())[0].s;
+    ok('ledger matches wallet balance', sum === u.balance, { sum, balance: u.balance });
+    [s, j] = await call('POST', '/api/auth/signout-all', {}, P);
+    [s, j] = await call('GET', '/api/me', null, P); ok('sign out everywhere works', s === 401);
+  } catch (e) { fail++; console.error(e); }
+  console.log(`\n${pass} passed, ${fail} failed`);
+  await mongoose.connection.db.dropDatabase().catch(() => {});
+  await mongoose.disconnect(); srv.close(); process.exit(fail ? 1 : 0);
+});

@@ -53,6 +53,12 @@ npm run seed:demo     # optional: a clearly marked demo route, fares and bus for
 npm run dev           # http://localhost:4500
 ```
 
+Tests (wipe their own throwaway database; never use your real one):
+
+```
+TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test
+```
+
 ## Before real money
 
 - `PAYMENTS_MODE=demo` credits wallets with **no real money** (pilots and testing). Switch to `paystack`
