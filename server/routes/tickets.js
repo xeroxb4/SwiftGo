@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
-const { Route, Ticket, User, Transaction, Trip, Departure } = require('../models');
+const { Route, Ticket, User, Transaction, Trip, Departure, Rating, Report } = require('../models');
 const passes = require('../lib/passes');
 const wallet = require('../lib/wallet');
 const { fareFor } = require('../lib/network');
@@ -16,6 +16,7 @@ const router = express.Router();
 
 // A passenger can stay on past their stop while the bus is still there (or any time before it gets there)
 const STAY_WINDOW_MIN = 10;
+const RATE_HOURS = 48; // a ride can be rated or reported up to two days later
 
 // Short human code, e.g. "K7Q-4M2" (no 0/O/1/I to avoid mix-ups)
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -61,7 +62,7 @@ async function present(t, withQr) {
   }
   // On board: where the bus is now and how many stops are left
   if (t.status === 'used' && t.trip) {
-    const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name').lean();
+    const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name').populate('driver', 'name').lean();
     if (trip) {
       const to = trip.stops.findIndex((s) => String(s._id) === String(t.to._id || t.to));
       const live = trip.status === 'active' && trip.startedAt >= new Date(Date.now() - trips.STALE_HOURS * 3600e3);
@@ -90,6 +91,14 @@ async function present(t, withQr) {
         }
       }
       if (t.changes && t.changes.length) out.ride.changed = t.changes.length;
+      // Rate the driver and report a problem (with video) for a couple of days after the ride
+      out.ride.driver = trip.driver ? trips.firstName(trip.driver) || 'Your driver' : null;
+      out.ride.canRate = !!trip.driver && !!t.usedAt && Date.now() - t.usedAt.getTime() < RATE_HOURS * 3600e3;
+      if (withQr) {
+        const [rating, reports] = await Promise.all([Rating.findOne({ ticket: t._id }).select('stars comment').lean(), Report.countDocuments({ ticket: t._id, by: t.user._id || t.user })]);
+        out.ride.rating = rating ? { stars: rating.stars, comment: rating.comment } : null;
+        out.ride.reports = reports;
+      }
     }
   }
   return out;
@@ -195,6 +204,25 @@ router.post(
     await Transaction.updateOne({ _id: txn._id }, { ticket: t._id });
     if (wasDropped) await Trip.updateOne({ _id: trip._id, alighted: { $gt: 0 } }, { $inc: { alighted: -1 } });
     res.json({ ticket: await present(updated, true), balance: (await User.findById(req.user._id)).balance, extra });
+  })
+);
+
+// Rate the driver of this ride, 1 to 5 stars (can be changed while rating is open)
+router.post(
+  '/:id/rating',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Ticket not found.');
+    const stars = Number((req.body || {}).stars);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw httpError(400, 'Choose 1 to 5 stars.');
+    const comment = String((req.body || {}).comment || '').trim().slice(0, 300);
+    const t = await Ticket.findOne({ _id: req.params.id, user: req.user._id });
+    if (!t) throw httpError(404, 'Ticket not found.');
+    const trip = t.trip && (await Trip.findById(t.trip).select('driver').lean());
+    if (t.status !== 'used' || !trip || !trip.driver) throw httpError(400, 'You can rate your driver once you have boarded.');
+    if (!t.usedAt || Date.now() - t.usedAt.getTime() > RATE_HOURS * 3600e3) throw httpError(400, 'Rating for this ride has closed.');
+    await Rating.updateOne({ ticket: t._id }, { $set: { stars, comment, user: req.user._id, driver: trip.driver, trip: trip._id } }, { upsert: true });
+    res.json({ ticket: await present(t, true) });
   })
 );
 

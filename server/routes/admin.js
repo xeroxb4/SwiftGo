@@ -1,6 +1,7 @@
 // Operator dashboard API: network setup, fleet, staff, passengers, money and reports.
 const express = require('express');
-const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting } = require('../models');
+const mongoose = require('mongoose');
+const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting, Rating, Report, ReportChunk } = require('../models');
 const passes = require('../lib/passes');
 const otp = require('../lib/otp');
 const wallet = require('../lib/wallet');
@@ -227,6 +228,7 @@ router.patch(
 const REASONS = ['skill', 'misconduct', 'other'];
 const staffOut = (u) => ({
   id: String(u._id), phone: u.phone, name: u.name, role: u.role, status: u.status, lastSeenAt: u.lastSeenAt,
+  hasPin: !!u.pinHash,
   reason: u.status === 'active' ? null : u.statusReason || null, note: u.status === 'active' ? '' : u.statusNote || '', statusAt: u.statusAt || null,
   history: (u.statusLog || []).slice(-10).reverse().map((h) => ({ status: h.status, reason: h.reason || null, note: h.note || '', at: h.at })),
 });
@@ -234,11 +236,13 @@ router.get(
   '/staff',
   asyncRoute(async (req, res) => {
     const today = startOfDay();
-    const [users, scans, tripsToday, live] = await Promise.all([
+    const [users, scans, tripsToday, live, ratings, reports] = await Promise.all([
       User.find({ role: { $in: ['driver', 'admin'] } }).sort({ role: 1, name: 1 }),
       Validation.aggregate([{ $match: { scannedAt: { $gte: today } } }, { $group: { _id: { d: '$driver', ok: { $eq: ['$result', 'ok'] } }, n: { $sum: 1 } } }]),
       Trip.aggregate([{ $match: { startedAt: { $gte: today } } }, { $group: { _id: '$driver', n: { $sum: 1 } } }]),
       Trip.find(trips.activeFilter()).populate('vehicle', 'label plate').lean(),
+      Rating.aggregate([{ $group: { _id: '$driver', avg: { $avg: '$stars' }, n: { $sum: 1 } } }]),
+      Report.aggregate([{ $match: { status: 'open', aboutUser: { $ne: null } } }, { $group: { _id: '$aboutUser', n: { $sum: 1 } } }]),
     ]);
     const cnt = (id, ok) => (scans.find((x) => String(x._id.d) === String(id) && x._id.ok === ok) || {}).n || 0;
     res.json({
@@ -248,6 +252,8 @@ router.get(
           ...staffOut(u),
           today: { boarded: cnt(u._id, true), rejected: cnt(u._id, false), trips: (tripsToday.find((x) => String(x._id) === String(u._id)) || {}).n || 0 },
           onTrip: t ? (t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus') : null,
+          rating: (() => { const r = ratings.find((x) => String(x._id) === String(u._id)); return r ? { avg: Math.round(r.avg * 10) / 10, n: r.n } : null; })(),
+          openReports: (reports.find((x) => String(x._id) === String(u._id)) || {}).n || 0,
         };
       }),
     });
@@ -301,6 +307,96 @@ router.patch(
     }
     await save(() => u.save());
     res.json(staffOut(u));
+  })
+);
+
+// A driver's recent ratings and the reports about them
+router.get(
+  '/staff/:id/feedback',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Staff member not found.');
+    const [ratings, stars] = await Promise.all([
+      Rating.find({ driver: req.params.id }).sort({ updatedAt: -1 }).limit(20).populate('user', 'name').lean(),
+      Rating.aggregate([{ $match: { driver: new mongoose.Types.ObjectId(req.params.id) } }, { $group: { _id: '$stars', n: { $sum: 1 } } }]),
+    ]);
+    res.json({
+      stars: [1, 2, 3, 4, 5].map((s) => (stars.find((x) => x._id === s) || {}).n || 0),
+      ratings: ratings.map((r) => ({ stars: r.stars, comment: r.comment, by: trips.firstName(r.user), at: r.updatedAt })),
+    });
+  })
+);
+
+// ---------- Reports (complaints with video evidence) ----------
+const reportOut = (r) => ({
+  id: String(r._id),
+  status: r.status,
+  byRole: r.byRole,
+  about: r.about,
+  by: r.by && { id: String(r.by._id), name: r.by.name || '', phone: r.by.phone || '', email: r.by.email || '', role: r.by.role, status: r.by.status },
+  aboutUser: r.aboutUser && { id: String(r.aboutUser._id), name: r.aboutUser.name || '', phone: r.aboutUser.phone || '', email: r.aboutUser.email || '', role: r.aboutUser.role, status: r.aboutUser.status },
+  ticket: r.ticket && { id: String(r.ticket._id), code: r.ticket.code },
+  trip: r.trip ? String(r.trip._id || r.trip) : null,
+  bus: r.vehicle ? r.vehicle.label || r.vehicle.plate : '',
+  route: r.route ? r.route.code : '',
+  note: r.note,
+  video: r.video && r.video.size ? { complete: !!r.video.complete, size: r.video.size, seconds: r.video.seconds || 0, type: r.video.type } : null,
+  outcome: r.outcome,
+  reviewedBy: r.reviewedBy ? r.reviewedBy.name || 'Operator' : null,
+  reviewedAt: r.reviewedAt || null,
+  createdAt: r.createdAt,
+});
+const reportPop = [
+  { path: 'by', select: 'name phone email role status' },
+  { path: 'aboutUser', select: 'name phone email role status' },
+  { path: 'ticket', select: 'code' },
+  { path: 'vehicle', select: 'label plate' },
+  { path: 'route', select: 'code' },
+  { path: 'reviewedBy', select: 'name' },
+];
+router.get(
+  '/complaints',
+  asyncRoute(async (req, res) => {
+    const q = {};
+    if (['open', 'reviewed', 'actioned', 'dismissed'].includes(req.query.status)) q.status = req.query.status;
+    if (isId(req.query.about)) q.aboutUser = req.query.about;
+    const [items, open] = await Promise.all([Report.find(q).sort({ createdAt: -1 }).limit(200).populate(reportPop).lean(), Report.countDocuments({ status: 'open' })]);
+    res.json({ items: items.map(reportOut), open });
+  })
+);
+router.get(
+  '/complaints/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Report not found.');
+    const r = await Report.findById(req.params.id).populate(reportPop).lean();
+    if (!r) throw httpError(404, 'Report not found.');
+    res.json({ report: reportOut(r) });
+  })
+);
+// The video itself, sent to the dashboard in one go (it fetches it with the operator's sign-in)
+router.get(
+  '/complaints/:id/video',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Report not found.');
+    const r = await Report.findById(req.params.id).select('video').lean();
+    if (!r || !r.video || !r.video.complete) throw httpError(404, 'No video for this report.');
+    const chunks = await ReportChunk.find({ report: r._id }).sort({ n: 1 }).lean();
+    const buf = Buffer.concat(chunks.map((c) => Buffer.from(c.data.buffer || c.data)));
+    res.set('Content-Type', String(r.video.type || 'video/webm').split(';')[0]);
+    res.set('Content-Disposition', `inline; filename="swiftgo-report-${r._id}.${/mp4|quicktime/.test(r.video.type) ? 'mp4' : 'webm'}"`);
+    res.send(buf);
+  })
+);
+router.patch(
+  '/complaints/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Report not found.');
+    const b = req.body || {};
+    if (!['open', 'reviewed', 'actioned', 'dismissed'].includes(b.status)) throw httpError(400, 'Choose what happened with this report.');
+    const outcome = String(b.outcome || '').trim().slice(0, 500);
+    if (['actioned', 'dismissed'].includes(b.status) && !outcome) throw httpError(400, 'Say briefly what was decided.');
+    const r = await Report.findByIdAndUpdate(req.params.id, { status: b.status, outcome, reviewedBy: req.user._id, reviewedAt: new Date() }, { returnDocument: 'after' }).populate(reportPop).lean();
+    if (!r) throw httpError(404, 'Report not found.');
+    res.json({ report: reportOut(r) });
   })
 );
 

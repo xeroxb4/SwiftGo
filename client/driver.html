@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=5">
+<link rel="stylesheet" href="/assets/sg.css?v=6">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=5"></script>
+<script src="/assets/sg.js?v=6"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -238,6 +238,7 @@ body{min-height:100dvh}
         <button class="btn ${nd.length?'go':'blue'} block arrive" id="bArrive">Arrived at ${esc(nxt.name)}</button></div>`
         :`<div class="next"><div class="nname">Last stop</div><p class="muted">Everyone gets off here. End the trip when the bus is empty.</p><button class="btn primary block arrive" id="bFinish">End trip</button></div>`}
       <button class="btn primary block scanbtn" id="bScan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Scan tickets</button>
+      <button class="btn ghost block" id="bRep" style="margin-top:.7rem">Report a problem (video)</button>
       <div class="sec"><h2>Stops</h2><span class="muted" style="font-size:.85rem">Tap a stop if you skipped ahead</span></div>
       <div class="card2 tl" id="tl">${trip.stops.map((s,k)=>{const n=dropsAt(k).length;return `<div class="s ${k<i?'past':k===i?'cur':''}" data-k="${k}"><i></i><b>${esc(s.name)}</b><span class="n">${k>i&&n?'↓ '+n:''}</span></div>`;}).join('')}</div>
       <div class="sec"><h2>On board (${ob.length})</h2></div>
@@ -246,8 +247,33 @@ body{min-height:100dvh}
     const a=m.querySelector('#bArrive');if(a)a.addEventListener('click',()=>arriveAt(i+1));
     const f=m.querySelector('#bFinish');if(f)f.addEventListener('click',()=>endTrip());
     m.querySelector('#bScan').addEventListener('click',openCam);
+    m.querySelector('#bRep').addEventListener('click',e=>reportProblem(e.currentTarget));
     m.querySelector('#tl').addEventListener('click',async e=>{const s=e.target.closest('.s');if(!s)return;const k=+s.dataset.k;if(k<=trip.at)return;
       const ok=await SG.choose({title:`Mark the bus as at ${trip.stops[k].name}?`,options:[{value:'y',label:'Yes, we are here',sub:'Passengers for the stops before it are dropped too'},{value:'n',label:'Cancel'}]});if(ok==='y')arriveAt(k);});
+  }
+
+  // ---------- report a passenger (or anything else on the bus), with video as evidence ----------
+  async function reportProblem(btn){
+    if(!navigator.onLine){SG.toast('You need a signal to send a report. Try again at the next stop.','bad');return;}
+    const people=trip.manifest.slice().reverse();
+    const who=await SG.choose({title:'Who is it about?',search:people.length>6,options:[...people.map(p=>({value:p.id,label:(p.name||'Passenger')+' · '+(p.code||''),sub:(p.alightedAt?'Got off at ':'Gets off at ')+stopName(p.to)})),{value:'none',label:'Not about one passenger',sub:'Something else on this trip'}]});
+    if(!who)return;
+    const how=await SG.choose({title:'Add a video?',options:[{value:'video',label:'Record a video',sub:'Up to 2 minutes, with sound. Only when the bus is stopped and safe.'},{value:'text',label:'Write it down only'}]});
+    if(!how)return;
+    let video=null;
+    if(how==='video'){video=await SG.recordVideo({title:'Record what is happening'});if(!video)return;}
+    const note=await SG.ask({title:'What happened?',label:video?'Note (optional)':'Tell us what happened',placeholder:'e.g. refused to show ticket, insulted passengers',button:'Send report',hint:'Goes to the operator only.'});
+    if(note==null)return;
+    if(!video&&!note.trim()){SG.toast('Say what happened, or record a video.','bad');return;}
+    const key=SG.key(),tripId=trip.id;
+    const send=async()=>{
+      SG.busy(btn,true,video?'Sending 0%':'Sending');
+      try{
+        await SG.sendReport({token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();},body:{trip:tripId,ticket:who==='none'?undefined:who,note,key},video,onProgress:p=>{btn.innerHTML='<span class="spin" aria-hidden="true"></span>Sending '+Math.round(p*100)+'%';}});
+        SG.busy(btn,false);SG.toast('Report sent to the operator.','ok');
+      }catch(e){SG.busy(btn,false);const again=await SG.choose({title:'Report not sent',options:[{value:'y',label:'Try again',sub:e.message},{value:'n',label:'Cancel'}]});if(again==='y')send();}
+    };
+    send();
   }
 
   // ---------- arriving: who gets off ----------

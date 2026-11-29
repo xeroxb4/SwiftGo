@@ -9,7 +9,7 @@
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=5">
+<link rel="stylesheet" href="/assets/sg.css?v=6">
 <style>
 /* Operator dashboard. Desktop: grouped sidebar menu. Tablet and phone: a top bar with a Menu button
    that slides the same menu in from the left (no scrolling strip). */
@@ -179,7 +179,7 @@ td.r,th.r{text-align:right}
   <main class="content" id="content"></main>
 </div>
 
-<script src="/assets/sg.js?v=5"></script>
+<script src="/assets/sg.js?v=6"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -199,6 +199,7 @@ td.r,th.r{text-align:right}
     fleet:'<path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/>',
     staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/>',
     passengers:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    complaints:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     tickets:'<path d="M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V5H3z"/>',
     money:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>',
     scans:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
@@ -208,12 +209,12 @@ td.r,th.r{text-align:right}
   const MENU=[
     ['Today',[['overview','Overview'],['live','Live trips'],['bookings','Bookings']]],
     ['Network',[['routes','Routes & fares'],['stops','Stops'],['fleet','Fleet']]],
-    ['People',[['staff','Staff'],['passengers','Passengers']]],
+    ['People',[['staff','Staff'],['passengers','Passengers'],['complaints','Complaints & video']]],
     ['Records',[['tickets','Tickets'],['money','Money'],['scans','Scans'],['reports','Reports']]],
     ['System',[['settings','Settings']]]
   ];
   const TITLES=Object.fromEntries(MENU.flatMap(g=>g[1]));
-  $('nav').innerHTML=MENU.map(([g,items])=>`<div class="grp"><small>${g}</small>${items.map(([k,l])=>`<button data-p="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>${esc(l)}${k==='live'?'<span class="cnt" id="liveCnt" hidden></span>':''}</button>`).join('')}</div>`).join('');
+  $('nav').innerHTML=MENU.map(([g,items])=>`<div class="grp"><small>${g}</small>${items.map(([k,l])=>`<button data-p="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>${esc(l)}${k==='live'?'<span class="cnt" id="liveCnt" hidden></span>':k==='complaints'?'<span class="cnt" id="repCnt" hidden></span>':''}</button>`).join('')}</div>`).join('');
   const openMenu=o=>{document.body.classList.toggle('menu-open',o);$('bMenu').setAttribute('aria-expanded',String(o));};
   $('bMenu').addEventListener('click',()=>openMenu(true));$('drawerBack').addEventListener('click',()=>openMenu(false));
   addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false);});
@@ -227,10 +228,11 @@ td.r,th.r{text-align:right}
   });
   $('bOut').addEventListener('click',()=>{sess.set('');location.reload();});
   function boot(u){me=u;$('vAuth').hidden=true;$('vApp').hidden=false;$('meName').textContent=u?(u.name||u.phone):'';go(location.hash.slice(1)||'overview');liveCount();setInterval(liveCount,30000);}
-  async function liveCount(){try{const o=await adm('GET','/trips');const c=$('liveCnt');c.hidden=!o.items.length;c.textContent=o.items.length;}catch{}}
+  async function liveCount(){try{const o=await adm('GET','/trips');const c=$('liveCnt');c.hidden=!o.items.length;c.textContent=o.items.length;}catch{}repCount();}
+  async function repCount(){try{const r=await adm('GET','/complaints?status=open');const c=$('repCnt');c.hidden=!r.open;c.textContent=r.open;}catch{}}
   $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b){openMenu(false);go(b.dataset.p);}});
   addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p!==cur)go(p);});
-  const PAGES={overview,live:livePage,bookings,routes,stops,fleet,staff,passengers,tickets,money:moneyPage,scans,reports,settings};
+  const PAGES={overview,live:livePage,bookings,routes,stops,fleet,staff,passengers,complaints,tickets,money:moneyPage,scans,reports,settings};
   let cur='',timer=null;
   function go(p){
     if(!PAGES[p])p='overview';cur=p;clearInterval(timer);
@@ -243,8 +245,8 @@ td.r,th.r{text-align:right}
 
   // ---------- Shared bits ----------
   const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
-  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',removed:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',too_early:'warn',booked:'blue',ended:'',paused:'warn',off:''};
-  const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed',too_early:'too early'};
+  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',removed:'bad',open:'warn',reviewed:'blue',actioned:'ok',dismissed:'',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',too_early:'warn',booked:'blue',ended:'',paused:'warn',off:''};
+  const LABEL={actioned:'action taken',ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed',too_early:'too early'};
   const pill=s=>`<span class="pill ${PILL[s]||''}">${esc(LABEL[s]||String(s).replace(/_/g,' '))}</span>`;
   const rc=r=>r?`<span class="rc" style="background:${esc(r.color||'#3D7BFF')}22;color:${esc(r.color||'#3D7BFF')}">${esc(r.code)}</span>`:'';
   const who=u=>u?(u.name||u.phone||u.email||''):'';
@@ -502,6 +504,7 @@ td.r,th.r{text-align:right}
   const whyLine=u=>u.status==='active'?'':`<div class="muted" style="font-size:.8rem;margin-top:.25rem">${esc(REASON[u.reason]||'')}${u.note?': '+esc(u.note):''}${u.statusAt?' · '+SG.when(u.statusAt):''}</div>`;
   // Suspend or remove a staff member: always with a reason
   async function setStatus(u,status,done){
+    if(status!=='suspended'&&status!=='removed')return;
     const verb=status==='removed'?'Remove':'Suspend';
     const reason=await SG.choose({title:`${verb} ${u.name||u.phone}: why?`,options:[{value:'skill',label:'Skill',sub:'Driving or work not up to standard'},{value:'misconduct',label:'Misconduct',sub:'Behaviour, cash, safety or rules'},{value:'other',label:'Other reason',sub:'You will be asked to say why'}]});
     if(!reason)return;
@@ -512,18 +515,59 @@ td.r,th.r{text-align:right}
     if(!await confirmIt(`${verb} ${u.name||u.phone}?`,`Yes, ${verb.toLowerCase()}`,sub))return;
     try{await adm('PATCH','/staff/'+u.id,{status,reason,note});SG.toast(status==='removed'?'Removed':'Suspended','ok');done();}catch(e){SG.toast(e.message,'bad');}
   }
+  // ---------- Complaints with video evidence ----------
+  const ABOUT={driver:'Driver',passenger:'Passenger',other:'Something else'};
+  const secs=s=>s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'';
+  async function complaints(c,status='open',about=''){
+    const r=await adm('GET',`/complaints?${status==='all'?'':'status='+status}${about?'&about='+about:''}`);
+    c.innerHTML=head('Complaints & video','Reports from passengers about drivers, and from drivers about passengers. Watch the video, decide, and record what was done.')+
+      `<div class="toolbar">${seg('st',[['open','Open'],['reviewed','Reviewed'],['actioned','Action taken'],['dismissed','Dismissed'],['all','All']],status)}${about?'<button class="btn ghost sm" id="clrA">Show everyone</button>':''}</div>`+
+      table([{t:'When'},{t:'From'},{t:'About'},{t:'Trip'},{t:'What happened'},{t:'Video'},{t:'Status'}],r.items.map(x=>`<tr class="click" data-r="${x.id}"><td class="nowrap muted">${SG.when(x.createdAt)}</td><td>${x.byRole==='driver'?'<span class="pill">Driver</span>':'<span class="pill blue">Passenger</span>'}<div style="font-size:.85rem;margin-top:.2rem">${esc(who(x.by))}</div></td><td>${esc(ABOUT[x.about])}${x.aboutUser?`<div style="font-size:.85rem"><b>${esc(who(x.aboutUser))}</b></div>`:''}</td><td class="nowrap">${esc(x.route)}${x.bus?' · '+esc(x.bus):''}</td><td style="max-width:22rem">${esc((x.note||'').slice(0,90))}${(x.note||'').length>90?'…':''}</td><td class="nowrap">${x.video?(x.video.complete?'▶ '+(secs(x.video.seconds)||'Video'):'<span class="muted">Uploading…</span>'):'<span class="muted">—</span>'}</td><td>${pill(x.status)}</td></tr>`),status==='open'?'No open complaints.':'Nothing here.');
+    onSeg(c,'st',v=>complaints(c,v,about));
+    const ca=c.querySelector('#clrA');if(ca)ca.addEventListener('click',()=>complaints(c,status));
+    c.querySelectorAll('[data-r]').forEach(tr=>tr.addEventListener('click',()=>complaint(r.items.find(x=>x.id===tr.dataset.r),()=>{complaints(c,status,about);repCount();})));
+  }
+  function complaint(x,after){
+    const f=modal('Complaint',`<div class="form">
+      <div class="field"><span class="lbl">From</span><div><b>${esc(who(x.by))}</b> <span class="muted">(${x.byRole==='driver'?'driver':'passenger'})</span><div class="muted">${esc(contact(x.by))}</div></div></div>
+      <div class="field"><span class="lbl">About</span><div><b>${esc(x.aboutUser?who(x.aboutUser):ABOUT[x.about])}</b>${x.aboutUser?` <span class="muted">(${x.aboutUser.role==='driver'?'driver':'passenger'})</span> ${pill(x.aboutUser.status)}<div class="muted">${esc(contact(x.aboutUser))}</div>`:''}</div></div>
+      <div class="field"><span class="lbl">Trip</span><div>${esc(x.route)}${x.bus?' · '+esc(x.bus):''}${x.ticket?' · ticket '+esc(x.ticket.code):''}<div class="muted">${SG.when(x.createdAt)}</div></div></div>
+      <div class="field"><span class="lbl">Status</span><div>${pill(x.status)}${x.reviewedBy?`<div class="muted" style="font-size:.85rem">${esc(x.reviewedBy)}, ${SG.when(x.reviewedAt)}</div>`:''}</div></div>
+      <div class="field full"><span class="lbl">What happened</span><p>${esc(x.note||'(no note)')}</p></div>
+      ${x.video?`<div class="field full"><span class="lbl">Video evidence${x.video.seconds?' · '+secs(x.video.seconds):''}</span><div id="vid" class="muted">${x.video.complete?'Loading video…':'The video is still being uploaded from the phone.'}</div></div>`:''}
+      ${x.outcome?`<div class="field full"><span class="lbl">Decision</span><p>${esc(x.outcome)}</p></div>`:''}
+      <div class="field full"><span class="lbl">Decide</span><div class="toolbar">${x.status!=='reviewed'?'<button type="button" class="btn ghost sm" data-s="reviewed">Mark reviewed</button>':''}<button type="button" class="btn blue sm" data-s="actioned">Action taken</button><button type="button" class="btn ghost sm" data-s="dismissed">Dismiss</button>${x.status!=='open'?'<button type="button" class="btn ghost sm" data-s="open">Reopen</button>':''}</div>
+      ${x.aboutUser&&x.aboutUser.status==='active'?`<div class="toolbar" style="margin-top:.5rem">${x.aboutUser.role==='driver'?'<button type="button" class="btn danger sm" data-sus>Suspend or remove this driver</button>':'<button type="button" class="btn danger sm" data-sus>Suspend this passenger</button>'}</div>`:''}</div>
+      <p class="hint full">Keep videos private. Use them only to decide on this complaint.</p></div>`,null,{wide:true});
+    let url=null;const done=()=>{if(url)URL.revokeObjectURL(url);};
+    const oc=f.close;f.close=()=>{done();oc();};
+    if(x.video&&x.video.complete)fetch(`/api/admin/complaints/${x.id}/video`,{headers:{Authorization:'Bearer '+sess.get()}}).then(r=>{if(!r.ok)throw 0;return r.blob();}).then(b=>{url=URL.createObjectURL(b);const v=f.querySelector('#vid');if(v)v.innerHTML=`<video src="${url}" controls playsinline style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video><a class="btn ghost sm" href="${url}" download="swiftgo-complaint-${x.id}.${/mp4|quicktime/.test(x.video.type)?'mp4':'webm'}" style="margin-top:.5rem">Download video</a>`;}).catch(()=>{const v=f.querySelector('#vid');if(v)v.textContent='Could not load the video.';});
+    f.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',async()=>{const st=b.dataset.s;let outcome='';
+      if(st==='actioned'||st==='dismissed'){outcome=await SG.ask({title:st==='actioned'?'What action was taken?':'Why dismiss it?',label:'Decision',placeholder:st==='actioned'?'e.g. driver warned in writing':'e.g. video shows no wrongdoing',button:'Save'});if(outcome==null)return;if(!outcome.trim()){SG.toast('Say briefly what was decided.','bad');return;}}
+      try{await adm('PATCH','/complaints/'+x.id,{status:st,outcome});SG.toast('Saved','ok');f.close();after&&after();}catch(e){SG.toast(e.message,'bad');}}));
+    const sus=f.querySelector('[data-sus]');if(sus)sus.addEventListener('click',async()=>{
+      if(x.aboutUser.role==='driver'){f.close();await setStatus({id:x.aboutUser.id,name:x.aboutUser.name,phone:x.aboutUser.phone},await SG.choose({title:'What do you want to do?',options:[{value:'suspended',label:'Suspend',sub:'Blocked until you restore them'},{value:'removed',label:'Remove',sub:'Let them go. Records are kept'}]})||'cancel',()=>after&&after());return;}
+      if(!await confirmIt(`Suspend ${who(x.aboutUser)}?`,'Yes, suspend','They are signed out and cannot buy tickets until restored.'))return;
+      try{await adm('PATCH','/passengers/'+x.aboutUser.id,{status:'suspended'});SG.toast('Suspended','ok');f.close();after&&after();}catch(e){SG.toast(e.message,'bad');}});
+  }
+
   async function staff(c,role='all'){
     const {items}=await adm('GET','/staff');
     const list=items.filter(u=>role==='removed'?u.status==='removed':u.status!=='removed'&&(role==='all'||u.role===role));
     c.innerHTML=head('Staff','Drivers sign in to the driver app at /driver; operators to this dashboard. Both use phone number and PIN.',`<button class="btn primary" id="add">Add staff</button>`)+
       `<div class="toolbar">${seg('role',[['all','Everyone'],['driver','Drivers'],['admin','Operators'],['removed','Removed']],role)}</div>`+
-      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'Last seen'},{t:'',r:1}],list.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${u.onTrip?`<span class="dot-live">${esc(u.onTrip)}</span>`:'<span class="muted">—</span>'}</td><td class="r num nowrap">${u.today.boarded} scanned<div class="muted" style="font-size:.8rem">${u.today.trips} trips · ${u.today.rejected} rejected</div></td><td>${pill(u.status)}${whyLine(u)}</td><td class="muted nowrap">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),role==='removed'?'No one has been removed.':'No staff here yet.');
+      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'Last seen'},{t:'',r:1}],list.map(u=>`<tr><td><b>${esc(u.name||'—')}</b>${u.rating?`<div class="muted" style="font-size:.8rem"><span style="color:#F5B83D">★</span> ${u.rating.avg.toFixed(1)} · ${u.rating.n} rating${u.rating.n>1?'s':''}</div>`:''}${u.openReports?`<div style="font-size:.8rem;color:var(--warn)">${u.openReports} open complaint${u.openReports>1?'s':''}</div>`:''}${u.hasPin?'':'<div style="font-size:.8rem;color:var(--warn)">No PIN yet: click Edit to set one</div>'}</td><td class="num nowrap">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${u.onTrip?`<span class="dot-live">${esc(u.onTrip)}</span>`:'<span class="muted">—</span>'}</td><td class="r num nowrap">${u.today.boarded} scanned<div class="muted" style="font-size:.8rem">${u.today.trips} trips · ${u.today.rejected} rejected</div></td><td>${pill(u.status)}${whyLine(u)}</td><td class="muted nowrap">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),role==='removed'?'No one has been removed.':'No staff here yet.');
     onSeg(c,'role',v=>staff(c,v));
     const form=(u)=>{let rl=u?u.role:'driver';const f=modal(u?'Edit staff':'Add staff',`<div class="form"><div class="field"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(u?u.name:'')}"></div><div class="field"><label>Phone</label><input class="input" name="phone" inputmode="tel" value="${esc(u?u.phone:'')}" ${u?'disabled':''} placeholder="e.g. 024 123 4567"></div><div class="field"><span class="lbl">Role</span><div class="seg" id="rl"><button type="button" data-r="driver">Driver</button><button type="button" data-r="admin">Operator</button></div></div><div class="field"><label>${u?'New PIN (optional)':'PIN (4–8 digits)'}</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>${u?`<div class="field full"><span class="lbl">Status</span><div>${pill(u.status)}${whyLine(u)}</div><div class="toolbar" style="margin-top:.6rem">${u.status==='active'?'<button type="button" class="btn ghost sm" id="sSus">Suspend</button><button type="button" class="btn danger sm" id="sRem">Remove</button>':u.status==='suspended'?'<button type="button" class="btn blue sm" id="sAct">Restore</button><button type="button" class="btn danger sm" id="sRem">Remove</button>':'<button type="button" class="btn blue sm" id="sAct">Restore</button>'}</div>${u.history&&u.history.length?`<div class="muted" style="font-size:.8rem;margin-top:.6rem">${u.history.map(h=>`${esc(SG.when(h.at))}: ${esc(h.status==='active'?'Restored':h.status==='removed'?'Removed':'Suspended')}${h.reason?' · '+esc(REASON[h.reason]||h.reason):''}${h.note?' · '+esc(h.note):''}`).join('<br>')}</div>`:''}</div>`:''}<p class="hint full">Give the PIN to the person in private. A new PIN signs them out of every phone.</p>${actions()}</div>`,async f=>{
         if(u){const b={name:f.name.value,role:rl};if(f.pin.value)b.pin=f.pin.value;await adm('PATCH','/staff/'+u.id,b);}
         else await adm('POST','/staff',{name:f.name.value,phone:f.phone.value,role:rl,pin:f.pin.value});
         SG.toast('Saved','ok');staff(c,role);});
       const again=()=>{f.close();staff(c,role);};
+      if(u&&u.role==='driver'){const box=document.createElement('div');box.className='field full';box.innerHTML='<span class="lbl">Passenger feedback</span><p class="muted">Loading…</p>';f.querySelector('.form').insertBefore(box,f.querySelector('.form .hint'));
+        adm('GET',`/staff/${u.id}/feedback`).then(fb=>{const tot=fb.stars.reduce((a,b)=>a+b,0);
+          box.innerHTML=`<span class="lbl">Passenger feedback</span>${tot?`<div style="display:grid;gap:.25rem;margin:.3rem 0 .6rem">${[5,4,3,2,1].map(s=>`<div style="display:flex;align-items:center;gap:.5rem;font-size:.85rem"><span style="width:2.2rem">${s} ★</span><span style="flex:1;height:7px;border-radius:9px;background:var(--s3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(fb.stars[s-1]/tot*100)}%;background:#F5B83D"></i></span><span class="muted num" style="width:2rem;text-align:right">${fb.stars[s-1]}</span></div>`).join('')}</div>${fb.ratings.filter(r=>r.comment).slice(0,5).map(r=>`<div class="muted" style="font-size:.85rem;margin-bottom:.3rem">${'★'.repeat(r.stars)} “${esc(r.comment)}” · ${esc(r.by||'Passenger')}, ${SG.when(r.at)}</div>`).join('')}`:'<p class="muted">No ratings yet.</p>'}${u.openReports?`<button type="button" class="btn ghost sm" data-rp style="margin-top:.4rem">See ${u.openReports} open complaint${u.openReports>1?'s':''}</button>`:''}`;
+          const rp=box.querySelector('[data-rp]');if(rp)rp.addEventListener('click',()=>{f.close();cur='complaints';history.replaceState(null,'','#complaints');document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.p==='complaints'?'page':'false'));$('ttl').textContent=TITLES.complaints;complaints($('content'),'open',u.id);});
+        }).catch(()=>{box.innerHTML='<span class="lbl">Passenger feedback</span><p class="muted">Could not load.</p>';});}
       const sSus=f.querySelector('#sSus');if(sSus)sSus.addEventListener('click',()=>setStatus(u,'suspended',again));
       const sRem=f.querySelector('#sRem');if(sRem)sRem.addEventListener('click',()=>setStatus(u,'removed',again));
       const sAct=f.querySelector('#sAct');if(sAct)sAct.addEventListener('click',async()=>{if(!await confirmIt(`Restore ${u.name||u.phone}?`,'Yes, restore','They can sign in again with their PIN.'))return;try{await adm('PATCH','/staff/'+u.id,{status:'active'});SG.toast('Restored','ok');again();}catch(e){SG.toast(e.message,'bad');}});

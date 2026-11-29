@@ -224,7 +224,62 @@ const ValidationSchema = new Schema(
 );
 ValidationSchema.index({ scannedAt: -1 });
 
+// A passenger's star rating of the driver for one ride (one per ticket)
+const RatingSchema = new Schema(
+  {
+    ticket: { type: ObjectId, ref: 'Ticket', required: true, unique: true },
+    user: { type: ObjectId, ref: 'User', required: true },
+    driver: { type: ObjectId, ref: 'User', required: true, index: true },
+    trip: { type: ObjectId, ref: 'Trip' },
+    stars: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, trim: true, maxlength: 300, default: '' },
+  },
+  { timestamps: true }
+);
+
+// A complaint with optional video, by a passenger about the driver (or something else on the bus),
+// or by a driver about a passenger. Evidence for the operator to review and act on.
+const ReportSchema = new Schema(
+  {
+    by: { type: ObjectId, ref: 'User', required: true, index: true },
+    byRole: { type: String, enum: ['passenger', 'driver'], required: true },
+    about: { type: String, enum: ['driver', 'passenger', 'other'], required: true },
+    aboutUser: { type: ObjectId, ref: 'User', index: true },
+    ticket: { type: ObjectId, ref: 'Ticket' },
+    trip: { type: ObjectId, ref: 'Trip' },
+    vehicle: { type: ObjectId, ref: 'Vehicle' },
+    route: { type: ObjectId, ref: 'Route' },
+    note: { type: String, trim: true, maxlength: 1000, default: '' },
+    video: {
+      type: { type: String },
+      size: Number,
+      chunks: Number,
+      seconds: Number,
+      complete: { type: Boolean, default: false },
+    },
+    status: { type: String, enum: ['open', 'reviewed', 'actioned', 'dismissed'], default: 'open', index: true },
+    outcome: { type: String, trim: true, maxlength: 500, default: '' },
+    reviewedBy: { type: ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+    key: { type: String, required: true }, // the phone's id for this report: retries don't make duplicates
+  },
+  { timestamps: true }
+);
+ReportSchema.index({ by: 1, key: 1 }, { unique: true });
+ReportSchema.index({ createdAt: -1 });
+
+// Video pieces (each under 2 MB, so uploads fit through the hosting request limits)
+const ReportChunkSchema = new Schema({
+  report: { type: ObjectId, ref: 'Report', required: true },
+  n: { type: Number, required: true },
+  data: { type: Buffer, required: true },
+});
+ReportChunkSchema.index({ report: 1, n: 1 }, { unique: true });
+
 module.exports = {
+  Rating: define('Rating', RatingSchema),
+  Report: define('Report', ReportSchema),
+  ReportChunk: define('ReportChunk', ReportChunkSchema),
   User: define('User', UserSchema),
   Otp: define('Otp', OtpSchema),
   Transaction: define('Transaction', TransactionSchema),

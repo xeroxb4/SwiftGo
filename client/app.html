@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=5">
+<link rel="stylesheet" href="/assets/sg.css?v=6">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -31,6 +31,12 @@ body{min-height:100dvh}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
 .ordiv{display:flex;align-items:center;gap:.8rem;color:var(--dim);font-size:.85rem;margin:.4rem 0 .9rem}
 .ordiv::before,.ordiv::after{content:"";flex:1;height:1px;background:var(--line2)}
+.fb{margin-top:1rem;padding:1.1rem 1.15rem;border:1px solid var(--line);border-radius:var(--r);background:var(--s1)}
+.fb h2{font-family:var(--display);font-size:1.05rem;margin:0 0 .7rem}
+.stars{display:flex;gap:.35rem;margin-bottom:.5rem}
+.stars button{background:none;border:0;padding:.15rem;cursor:pointer;color:var(--dim);line-height:0}
+.stars button.on{color:#F5B83D}
+.stars svg{width:34px;height:34px}
 .gbtn{display:flex;justify-content:center;min-height:44px;color-scheme:light}/* matches Google's frame so it stays see-through on the dark page */
 .mailhint{font-size:.88rem;color:var(--muted);margin:-.3rem 0 0}
 .mailhint b{color:var(--text)}
@@ -241,7 +247,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=5"></script>
+<script src="/assets/sg.js?v=6"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -620,6 +626,45 @@ button.item:hover{border-color:var(--line2)}
       <p class="hint">The driver has your stop and will drop you there.${r.changed?' Your stop was changed on this trip.':''}</p>
       ${r.to<r.stops.length-1?'<button class="btn ghost block" id="bStay" style="margin-top:.7rem">Going further? Change your stop</button>':''}</div>`;
   }
+  // ---------- Rate the driver, report a problem (with video) ----------
+  const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.83 5.73 6.32.92-4.57 4.46 1.08 6.3L12 17.24l-5.66 2.97 1.08-6.3L2.85 9.45l6.32-.92z"/></svg>';
+  function feedbackCard(t){
+    const r=t.ride,got=r.rating&&r.rating.stars||0,who=r.driver||'your driver';
+    return `<div class="fb"><h2>${got?'You rated '+esc(who):'How was '+esc(who)+'’s driving?'}</h2>
+      <div class="stars" role="group" aria-label="Rate ${esc(who)}">${[1,2,3,4,5].map(s=>`<button type="button" data-s="${s}" class="${s<=got?'on':''}" aria-label="${s} star${s>1?'s':''}" aria-pressed="${s===got}">${STAR}</button>`).join('')}</div>
+      <p class="hint">${got?(r.rating.comment?'“'+esc(r.rating.comment)+'” · ':'')+'You can change it for 2 days.':'Tap the stars. Only the operator sees ratings.'}</p>
+      <button class="btn ghost block" id="bRep" style="margin-top:.9rem">Report a problem on this bus</button>
+      ${r.reports?`<p class="hint" style="margin-top:.6rem">You sent ${r.reports} report${r.reports>1?'s':''} about this trip. The operator will look into it.</p>`:''}</div>`;
+  }
+  async function rate(t,stars){
+    let comment='';
+    if(stars<=3){comment=await SG.ask({title:'What could be better?',label:'Comment (optional)',placeholder:'e.g. drove too fast',button:'Send rating'});if(comment==null)return;}
+    try{const j=await api('POST',`/tickets/${t.id}/rating`,{stars,comment});const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=j.ticket;store.set('tickets',S.tickets);SG.toast('Thanks for rating your driver.','ok');render();}
+    catch(e){SG.toast(e.message,'bad');}
+  }
+  async function report(t,btn){
+    const about=await SG.choose({title:'What is it about?',options:[{value:'driver',label:'The driver',sub:'Rude, unsafe driving, overcharging, not stopping'},{value:'other',label:'Something else on the bus',sub:'Another passenger, the bus itself, your safety'}]});
+    if(!about)return;
+    const how=await SG.choose({title:'Add a video?',options:[{value:'video',label:'Record a video',sub:'Best evidence. Up to 2 minutes, with sound'},{value:'text',label:'Write it down only'}]});
+    if(!how)return;
+    let video=null;
+    if(how==='video'){video=await SG.recordVideo({title:'Record what is happening'});if(!video)return;}
+    const note=await SG.ask({title:'What happened?',label:video?'Note (optional)':'Tell us what happened',placeholder:'e.g. driver shouted at a woman with a baby',button:'Send report',hint:'Your name and trip go to the operator only, never to the '+(about==='driver'?'driver':'other person')+'.'});
+    if(note==null)return;
+    if(!video&&!note.trim()){SG.toast('Tell us what happened, or record a video.','bad');return;}
+    const key=SG.key();
+    const send=async()=>{
+      SG.busy(btn,true,video?'Sending 0%':'Sending');
+      try{
+        await SG.sendReport({token:sess.get(),onSignedOut:signedOut,body:{ticket:t.id,about,note,key},video,onProgress:p=>{btn.innerHTML='<span class="spin" aria-hidden="true"></span>Sending '+Math.round(p*100)+'%';}});
+        SG.busy(btn,false);SG.toast('Report sent. Thank you, the operator will review it.','ok');
+        const j=await api('GET','/tickets/'+t.id);const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=j.ticket;store.set('tickets',S.tickets);render();
+      }catch(e){SG.busy(btn,false);
+        const again=await SG.choose({title:'Report not sent',options:[{value:'y',label:'Try again',sub:e.message},{value:'n',label:'Cancel'}]});
+        if(again==='y')send();}
+    };
+    send();
+  }
   // Stay on past your stop: choose a later stop, pay only the extra part
   async function stayOn(t,btn){
     let key=SG.key();
@@ -655,6 +700,7 @@ button.item:hover{border-color:var(--line2)}
           <div class="code" aria-label="Ticket code">${esc(t.code)}</div>
           <div class="meta"><span>Fare<b class="num">${money(t.fare)}</b></span><span>${t.pass?'Day':'Bought'}<b>${t.pass?esc(whenLabel(t.serviceDate)):SG.when(t.createdAt)}</b></span><span>${t.pass&&t.boardTime?'Bus at stop':ok?'Valid until':'Status'}<b>${t.pass&&t.boardTime?esc(t.boardTime):ok?SG.time(t.expiresAt):esc(riding?'On board':statusText(t))}</b></span></div>
         </div></div>
+      ${t.ride&&t.ride.canRate?feedbackCard(t):''}
       ${ok?`<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>
         <div id="buses"></div>
         <div class="howto"><h2>How to board</h2><ol>
@@ -665,6 +711,10 @@ button.item:hover{border-color:var(--line2)}
         </ol></div>`:''}`;
     const bkb=v.querySelector('#bk,#bkp');bkb.addEventListener('click',()=>t.pass?go('pass',{id:t.pass}):go('tickets'));
     const bst=v.querySelector('#bStay');if(bst)bst.addEventListener('click',()=>stayOn(t,bst));
+    const sts=v.querySelector('.stars');if(sts)sts.addEventListener('click',e=>{const b=e.target.closest('button');if(b)rate(t,+b.dataset.s);});
+    const brp=v.querySelector('#bRep');if(brp)brp.addEventListener('click',()=>report(t,brp));
+    // opened from the list: fetch the rating and reports once
+    if(t.ride&&t.ride.canRate&&t.ride.rating===undefined&&navigator.onLine)api('GET','/tickets/'+t.id).then(j=>{const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0){S.tickets[i]=j.ticket;store.set('tickets',S.tickets);}if(view.name==='ticket'&&view.id===t.id)render();}).catch(()=>{});
     if(ok&&!wait)busesFor(t).then(list=>{const box=v.querySelector('#buses');if(!box)return;
       box.innerHTML=list.length?list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`is ${b.away} stop${b.away>1?'s':''} away`}</b><span>${b.away<=0?'Get ready to board':'Now at '+esc(b.atName)}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}</span></span></div>`).join(''):'';
     }).catch(()=>{});

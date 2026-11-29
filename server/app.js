@@ -53,6 +53,7 @@ app.use('/api', require('./routes/account'));
 app.use('/api', require('./routes/network'));
 app.use('/api/tickets', require('./routes/tickets'));
 app.use('/api/passes', require('./routes/passes'));
+app.use('/api/reports', require('./routes/reports'));
 app.use('/api/driver', require('./routes/driver'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
