@@ -9,11 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/icon-apple-180.png">
+<meta name="apple-mobile-web-app-title" content="SwiftGo">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=15">
+<link rel="stylesheet" href="/assets/sg.css?v=16">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -314,12 +315,14 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=15"></script>
+<script src="/assets/sg.js?v=16"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
   const sess=SG.session('passenger');
   SG.theme.init();
+  const FROM_GET=new URLSearchParams(location.search).has('install'); // came from the Get the app page
+  SG.install.offer(document.getElementById('vAuth'),{name:'SwiftGo',icon:'/icons/icon-192.png',key:'app',force:FROM_GET});
   const S={user:null,settings:null,routes:[],tickets:[],wallet:null,tab:'home'};
   const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgp_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgp_'+k,JSON.stringify(v))}catch{}}};
   const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:signedOut});
@@ -514,6 +517,7 @@ button.item:hover{border-color:var(--line2)}
     v.querySelector('#hPass').addEventListener('click',()=>go('buy',{mode:'pass'}));
     v.querySelector('#hGroup').addEventListener('click',()=>go('group'));
     nearMap(v);
+    SG.install.offer(v,{name:'SwiftGo',icon:'/icons/icon-192.png',key:'app',force:FROM_GET});
     v.querySelector('#hHire').addEventListener('click',()=>go('charter'));
     v.querySelectorAll('[data-again]').forEach(b=>b.addEventListener('click',()=>{const a=again[+b.dataset.again];go('buy',{route:a.route,from:a.from,to:a.to});}));
     const hp=v.querySelector('#hPasses');if(hp)hp.addEventListener('click',()=>go('tickets'));

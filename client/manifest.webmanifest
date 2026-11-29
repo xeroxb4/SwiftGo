@@ -1,15 +1,19 @@
 {
+  "id": "/app",
   "name": "SwiftGo",
   "short_name": "SwiftGo",
-  "description": "Cashless tickets for scheduled minibuses. A Lymexa company.",
+  "description": "Cashless tickets for scheduled minibuses: buy, show your QR, track your bus. A Lymexa company.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#070B14",
   "theme_color": "#070B14",
+  "categories": ["travel", "navigation"],
   "icons": [
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

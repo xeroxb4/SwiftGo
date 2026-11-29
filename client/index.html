@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=15">
+<link rel="stylesheet" href="/assets/sg.css?v=16">
 <style>
 /* Landing: one night canvas; blue→green gradient used only on the key phrase and primary actions. */
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
@@ -85,7 +85,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 <body>
 <header class="nav"><div class="wrap">
   <a href="/" id="logo" aria-label="SwiftGo home"></a>
-  <nav><a class="lnk" href="#how">How it works</a><a class="lnk" href="#operators">For operators</a><a class="btn primary sm" href="/app">Open the app</a></nav>
+  <nav><a class="lnk" href="#how">How it works</a><a class="lnk" href="/get">Get the app</a><a class="lnk" href="#operators">For operators</a><a class="btn primary sm" href="/app">Open the app</a></nav>
 </div></header>
 
 <main>
@@ -141,7 +141,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
       <li><svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>See fares, top-ups and boardings as they happen</li>
       <li><svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>No cash on board means no leakage</li>
     </ul>
-    <div class="cta" style="margin-top:0"><a class="btn blue" href="/ops">Operator sign in</a><a class="btn ghost" href="/driver">Driver app</a></div>
+    <div class="cta" style="margin-top:0"><a class="btn blue" href="/ops">Operator sign in</a><a class="btn ghost" href="/get">Driver app</a></div>
   </div>
   <div class="dash" aria-hidden="true">
     <div class="kpis"><div class="kpi"><small>Fares today</small><i></i></div><div class="kpi"><small>Boarded</small><i></i></div><div class="kpi"><small>Top-ups</small><i></i></div></div>
@@ -160,10 +160,10 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 <footer><div class="wrap">
   <span id="logo3"></span>
   <span>SwiftGo is a <a href="https://lymexa-group-of-companies.vercel.app" target="_blank" rel="noopener">Lymexa Group</a> company · © 2026</span>
-  <span><a href="/app">Passenger app</a> · <a href="/driver">Driver</a> · <a href="/ops">Operators</a> · <a href="/privacy">Privacy</a></span>
+  <span><a href="/get">Get the app</a> · <a href="/app">Passenger app</a> · <a href="/driver">Driver</a> · <a href="/ops">Operators</a> · <a href="/privacy">Privacy</a></span>
 </div></footer>
 
-<script src="/assets/sg.js?v=15"></script>
+<script src="/assets/sg.js?v=16"></script>
 <script>
 document.getElementById('logo').innerHTML=SG.wordmark();
 document.getElementById('logo2').innerHTML=SG.wordmark();

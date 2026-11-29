@@ -689,5 +689,45 @@
     },
   };
 
+  // ---------- Install this app on the phone (home-screen app) ----------
+  // Android/Chrome offers an install prompt we can trigger from a button; iPhone needs Share → Add to Home Screen.
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.dispatchEvent(new Event('sg:installable')); });
+  addEventListener('appinstalled', () => { installEvt = null; document.querySelectorAll('.sg-inst').forEach((x) => x.remove()); });
+  SG.install = {
+    installed: () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+    ios: () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent),
+    // Puts an "Install <name>" card at the start of `slot` when installing is possible and not dismissed.
+    // force: show even if dismissed before (e.g. arriving from the Get the app page).
+    offer(slot, { name, icon, key, force } = {}) {
+      if (!slot || SG.install.installed()) return;
+      const k = 'sg_inst_no_' + (key || name);
+      let dismissed = false;
+      try { dismissed = !!localStorage.getItem(k); } catch {}
+      if (dismissed && !force) return;
+      const draw = () => {
+        if (slot.querySelector('.sg-inst') || SG.install.installed()) return;
+        const ios = SG.install.ios();
+        if (!installEvt && !ios) return; // this browser can't install (or it already is)
+        const el = document.createElement('div');
+        el.className = 'sg-inst';
+        el.style.cssText = 'display:flex;align-items:center;gap:.8rem;padding:.8rem .9rem;border-radius:16px;background:var(--s1);border:1px solid var(--line2);margin-bottom:1rem';
+        el.innerHTML = `<img src="${esc(icon)}" alt="" width="44" height="44" style="border-radius:11px;flex:none"><span style="flex:1;min-width:0"><b style="display:block">Install ${esc(name)}</b><span style="font-size:.85rem;color:var(--muted)">${ios ? 'Add it to your Home Screen. Opens full screen, works offline.' : 'Get the app on your phone. Opens full screen, works offline.'}</span></span><button type="button" class="btn primary sm" data-go>${ios ? 'How' : 'Install'}</button><button type="button" class="btn ghost sm" data-x aria-label="Not now" style="padding:.5rem .7rem">✕</button>`;
+        el.querySelector('[data-x]').onclick = () => { try { localStorage.setItem(k, '1'); } catch {} el.remove(); };
+        el.querySelector('[data-go]').onclick = async () => {
+          if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); if (r.outcome === 'accepted') el.remove(); installEvt = null; return; }
+          SG.choose({ title: `Add ${name} to your Home Screen`, options: [
+            { value: 1, label: '1. Tap the Share button', sub: 'The square with an arrow, at the bottom of Safari' },
+            { value: 2, label: '2. Tap “Add to Home Screen”', sub: 'Scroll down the list if you don’t see it' },
+            { value: 3, label: '3. Tap “Add”', sub: `${name} now opens from its own icon` },
+          ] });
+        };
+        slot.prepend(el);
+      };
+      draw();
+      document.addEventListener('sg:installable', draw);
+    },
+  };
+
   window.SG = SG;
 })();

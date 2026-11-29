@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Get the SwiftGo app</title>
+<meta name="description" content="Install SwiftGo on your phone: the passenger app to buy tickets and track your bus, or the driver app for SwiftGo drivers.">
+<meta name="theme-color" content="#070B14">
+<script>/* light or dark before the page draws (no flash) */try{var t=localStorage.getItem('sg_theme')||'system',r=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;document.documentElement.dataset.theme=r;if(r==='light')document.querySelector('meta[name="theme-color"]').content='#F2F5FA';}catch(e){}</script>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/sg.css?v=16">
+<style>
+body{background:var(--ink);color:var(--text);font-family:var(--ui)}
+.w{max-width:1040px;margin:0 auto;padding:1.2rem 1.2rem calc(3rem + env(safe-area-inset-bottom,0px))}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2.2rem}
+h1{font-family:var(--display);font-size:clamp(2rem,6vw,3.2rem);line-height:1.08;letter-spacing:-.03em;margin-bottom:.6rem}
+h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:1.08rem;max-width:42rem;margin-bottom:2rem}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.2rem}
+.app{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:1.4rem;display:grid;gap:1.1rem;align-content:start}
+.head{display:flex;gap:1rem;align-items:center}
+.head img{width:72px;height:72px;border-radius:18px;flex:none;box-shadow:0 12px 26px -14px rgba(0,0,0,.6)}
+.head h2{font-family:var(--display);font-size:1.35rem}
+.head p{color:var(--muted);font-size:.92rem;margin-top:.15rem}
+.for{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+ul.does{margin:0;padding-left:1.1rem;color:var(--muted);font-size:.95rem;display:grid;gap:.3rem}
+.qrrow{display:flex;gap:1rem;align-items:center;padding:1rem;border-radius:18px;background:var(--s2);border:1px solid var(--line)}
+.qr{width:132px;height:132px;flex:none;border-radius:12px;background:#fff;padding:6px}
+.qr img{width:100%;height:100%;display:block}
+.qrrow b{display:block;margin-bottom:.2rem}
+.qrrow span{color:var(--muted);font-size:.88rem}
+.steps{display:grid;gap:.7rem}
+.steps details{background:var(--s2);border:1px solid var(--line);border-radius:14px;padding:.75rem .9rem}
+.steps summary{cursor:pointer;font-weight:700}
+.steps ol{margin:.6rem 0 0;padding-left:1.2rem;color:var(--muted);font-size:.92rem;display:grid;gap:.35rem}
+.ops{margin-top:1.4rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:1.1rem 1.3rem}
+.ops p{color:var(--muted);font-size:.92rem}
+.thbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--s2);border:1px solid var(--line);color:var(--text);cursor:pointer;padding:0}
+.thbtn .sun{display:none}[data-theme=dark] .thbtn .sun{display:block}[data-theme=dark] .thbtn .moon{display:none}
+@media (max-width:520px){.qrrow{display:none}}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="top"><a href="/" id="mark" style="text-decoration:none"></a><button class="thbtn" id="th" aria-label="Switch light or dark mode"><svg class="sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></button></div>
+
+  <h1>Get <em>SwiftGo</em> on your phone</h1>
+  <p class="lead">Two apps, one for riding and one for driving. Install the one you need. It opens from its own icon, full screen, and works even with a weak signal. Free, no app store needed.</p>
+
+  <div class="apps">
+    <section class="app" aria-labelledby="pTitle">
+      <div class="head"><img src="/icons/icon-192.png" alt=""><div><span class="for">For passengers</span><h2 id="pTitle">SwiftGo</h2><p>Buy tickets, track your bus, ride without cash.</p></div></div>
+      <ul class="does"><li>Top up with MTN MoMo, Telecel Cash or AirtelTigo Money</li><li>Buy a ticket or a weekly pass, show the QR code</li><li>Watch your bus arrive on the map, get an alert when it’s near</li><li>Book for friends, or hire a whole bus</li></ul>
+      <a class="btn primary block" href="/app?install=1">Install the passenger app</a>
+      <div class="qrrow"><div class="qr"><img src="/assets/qr-passenger.svg" alt="QR code for the SwiftGo passenger app"></div><div><b>On a computer?</b><span>Scan this with your phone’s camera to open the passenger app there, then install it.</span></div></div>
+      <div class="steps">
+        <details><summary>Android phone</summary><ol><li>Tap <b>Install the passenger app</b> above.</li><li>Tap <b>Install</b> when SwiftGo offers it (or Chrome menu ⋮ → <b>Install app</b>).</li><li>Open <b>SwiftGo</b> from your home screen.</li></ol></details>
+        <details><summary>iPhone</summary><ol><li>Open this page in <b>Safari</b> and tap <b>Install the passenger app</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></details>
+      </div>
+    </section>
+
+    <section class="app" aria-labelledby="dTitle">
+      <div class="head"><img src="/icons/driver-192.png" alt=""><div><span class="for">For drivers</span><h2 id="dTitle">SwiftGo Driver</h2><p>Start trips, scan tickets, drop passengers at the right stop.</p></div></div>
+      <ul class="does"><li>Sign in with the phone number and PIN from your operator</li><li>Scan passengers’ QR tickets, even with no signal</li><li>See who gets off at each stop</li><li>Your trips, ratings and papers in your profile</li></ul>
+      <a class="btn blue block" href="/driver?install=1">Install the driver app</a>
+      <div class="qrrow"><div class="qr"><img src="/assets/qr-driver.svg" alt="QR code for the SwiftGo driver app"></div><div><b>Setting up a driver’s phone?</b><span>Scan this with their phone’s camera, then install it.</span></div></div>
+      <div class="steps">
+        <details><summary>Android phone</summary><ol><li>Tap <b>Install the driver app</b> above.</li><li>Tap <b>Install</b> when SwiftGo Driver offers it (or Chrome menu ⋮ → <b>Install app</b>).</li><li>Open <b>SG Driver</b> from your home screen and sign in.</li></ol></details>
+        <details><summary>iPhone</summary><ol><li>Open this page in <b>Safari</b> and tap <b>Install the driver app</b>.</li><li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</li><li>Open <b>SG Driver</b> and sign in.</li></ol></details>
+      </div>
+    </section>
+  </div>
+
+  <div class="ops"><div><b>Run the buses?</b><p>The operator dashboard opens in a web browser on a computer. Nothing to install.</p></div><a class="btn ghost" href="/ops">Open the operator dashboard</a></div>
+</div>
+<script src="/assets/sg.js?v=16"></script>
+<script>
+  SG.theme.init();
+  document.getElementById('mark').innerHTML = SG.wordmark('');
+  document.getElementById('th').onclick = () => SG.theme.set(SG.theme.resolved() === 'dark' ? 'light' : 'dark');
+</script>
+</body>
+</html>

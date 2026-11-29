@@ -6,11 +6,15 @@
 <title>SwiftGo Driver</title>
 <meta name="theme-color" content="#070B14">
 <meta name="robots" content="noindex">
-<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/driver.svg" type="image/svg+xml">
+<link rel="manifest" href="/driver.webmanifest">
+<link rel="apple-touch-icon" href="/icons/driver-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SG Driver">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=15">
+<link rel="stylesheet" href="/assets/sg.css?v=16">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,11 +141,13 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=15"></script>
+<script src="/assets/sg.js?v=16"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
   const sess=SG.session('driver');
+  const FROM_GET=new URLSearchParams(location.search).has('install'); // came from the Get the app page
+  SG.install.offer(document.getElementById('vAuth'),{name:'SwiftGo Driver',icon:'/icons/driver-192.png',key:'driver',force:FROM_GET});
   const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgd_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgd_'+k,JSON.stringify(v))}catch{}}};
   const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:()=>{sess.set('');location.reload();}});
   $('mark').innerHTML=SG.wordmark('Driver');
@@ -286,6 +292,7 @@ body{min-height:100dvh}
     const br=m.querySelector('#bRoute');if(br)br.addEventListener('click',chooseRoute);
     m.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>startTrip(b.dataset.dir,b)));
     m.querySelector('#bQuick').addEventListener('click',openCam);
+    SG.install.offer(m,{name:'SwiftGo Driver',icon:'/icons/driver-192.png',key:'driver',force:FROM_GET});
   }
 
   async function chooseBus(){
