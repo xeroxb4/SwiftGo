@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=6">
+<link rel="stylesheet" href="/assets/sg.css?v=7">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=6"></script>
+<script src="/assets/sg.js?v=7"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -247,7 +247,29 @@ body{min-height:100dvh}
     homeView(m);
   }
 
+  // ---------- Live map: the bus's own position (phone GPS), sent to SwiftGo so passengers see it ----------
+  let dmap=null,dmapEl=null,stopGps=null,lastFix=null,lastSent=0,gpsWarned=false;
+  function placeMap(m){
+    const slot=m.querySelector('#mapSlot');if(!slot)return;
+    if(!dmapEl){dmapEl=document.createElement('div');SG.map(dmapEl).then(x=>{dmap=x;paintMap(true);}).catch(()=>{dmapEl.innerHTML='<p class="muted" style="padding:1rem;text-align:center">Map not available offline. Everything else still works.</p>';});}
+    slot.appendChild(dmapEl);if(dmap){setTimeout(()=>dmap.map.invalidateSize(),30);paintMap(false);}
+  }
+  function paintMap(first){
+    if(!dmap||!trip)return;
+    const i=trip.at,last=trip.stops.length-1;
+    dmap.stops(trip.stops.map((s,k)=>({...s,state:k<i?'done':k===i?'cur':k===last?'dest':''})));
+    dmap.bus(lastFix,{label:'You',mine:true});dmap.fit(first);
+  }
+  function gpsOn(){
+    if(stopGps||!trip||trip.status!=='active')return;
+    stopGps=SG.watchMe(p=>{lastFix=p;paintMap(false);
+      if(navigator.onLine&&trip&&Date.now()-lastSent>8000){lastSent=Date.now();api('POST',`/driver/trips/${trip.id}/pos`,{lat:p.lat,lng:p.lng,acc:p.acc,heading:p.heading,speed:p.speed}).catch(()=>{});}
+    },e=>{if(!gpsWarned){gpsWarned=true;SG.toast(e.message+' Passengers will not see the bus on the map.','bad');}});
+  }
+  function gpsOff(){if(stopGps){stopGps();stopGps=null;}lastFix=null;if(dmap){dmap.destroy();dmap=null;}dmapEl=null;gpsWarned=false;}
+
   function homeView(m){
+    gpsOff();
     const v=busOf(vehicle),anyRoute=!!v&&!v.route,rid=v?(v.route||store.get('route',null)):null,r=rid&&routeOf(rid),s=stats();
     const first=r?r.stops[0]:null,last=r?r.stops[r.stops.length-1]:null;
     m.innerHTML=`
@@ -292,6 +314,7 @@ body{min-height:100dvh}
       <div class="thead"><div class="rt"><span class="rcode" style="background:${esc(color)}22;color:${esc(color)}">${esc(trip.route.code)}</span><b>to ${esc(trip.stops[trip.stops.length-1].name)}</b></div><button class="btn ghost sm" id="bEnd">End trip</button></div>
       <div class="now"><span class="lbl2">${i===0?'Starting at':'Now at'}</span><div class="stop">${esc(cur.name)}</div>
         <div class="seats"><span><b class="num">${ob.length}</b> on board</span><span class="bar"><i style="width:${Math.min(100,ob.length/cap*100)}%"></i></span><span class="num">${Math.max(0,cap-ob.length)} free</span></div></div>
+      <div id="mapSlot"></div>
       ${nxt?`<div class="next ${nd.length?'has':''}">
         <div class="nrow"><div><span class="lbl2">Next stop</span><div class="nname">${esc(nxt.name)}</div></div>${nd.length?`<span class="off-badge">↓ ${nd.length} getting off</span>`:'<span class="muted" style="font-size:.9rem">No one getting off</span>'}</div>
         ${nd.length?`<div class="plist">${nd.map(p=>`<div class="pp"><span class="code">${esc(p.code||'')}</span><span class="t"><b>${esc(p.name||'Passenger')}</b></span></div>`).join('')}</div>`:''}
@@ -303,6 +326,7 @@ body{min-height:100dvh}
       <div class="card2 tl" id="tl">${trip.stops.map((s,k)=>{const n=dropsAt(k).length;return `<div class="s ${k<i?'past':k===i?'cur':''}" data-k="${k}"><i></i><b>${esc(s.name)}</b><span class="n">${k>i&&n?'↓ '+n:''}</span></div>`;}).join('')}</div>
       <div class="sec"><h2>On board (${ob.length})</h2></div>
       <div class="plist">${ob.length?ob.map(p=>{const k=trip.stops.findIndex(s=>s.id===p.to);const togo=k-i;return `<div class="pp"><span class="code">${esc(p.code||'')}</span><span class="t"><b>${esc(p.name||'Passenger')}</b><span>Gets off at ${esc(stopName(p.to))}</span></span><span class="go2">${togo<=0?'Here':togo===1?'Next stop':togo+' stops'}</span></div>`;}).join(''):'<p class="card2 muted" style="text-align:center">No one on board yet. Scan tickets as passengers get on.</p>'}</div>`;
+    placeMap(m);gpsOn();
     m.querySelector('#bEnd').addEventListener('click',()=>endTrip());
     const a=m.querySelector('#bArrive');if(a)a.addEventListener('click',()=>arriveAt(i+1));
     const f=m.querySelector('#bFinish');if(f)f.addEventListener('click',()=>endTrip());
@@ -348,7 +372,7 @@ body{min-height:100dvh}
     render();
     const item={kind:'arrive',trip:trip.id,index:k,at:when,clientId:SG.key()};
     if(navigator.onLine&&!queue().length){
-      try{const j=await api('POST',`/driver/trips/${trip.id}/arrive`,{index:k,at:when});mergeServer(j.trip);return;}catch(e){if(!e.offline){SG.toast(e.message,'bad');return;}}
+      try{const j=await api('POST',`/driver/trips/${trip.id}/arrive`,{index:k,at:when,...(lastFix?{lat:lastFix.lat,lng:lastFix.lng,acc:lastFix.acc}:{})});mergeServer(j.trip);return;}catch(e){if(!e.offline){SG.toast(e.message,'bad');return;}}
     }
     enqueue(item);
   }

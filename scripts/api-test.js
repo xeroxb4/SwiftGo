@@ -270,6 +270,19 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('PUT', '/api/admin/settings/charter', { charterExtraPercent: 30, charterSeats: 14 }, OP); ok('operator sets bus hire price', s === 200 && j.charterExtraPercent === 30);
     [s, j] = await call('GET', `/api/charters/quote?route=${R}`, null, P2); ok('new bus hire price used', j.price === 625 * 14 + Math.round(625 * 14 * 0.3), j);
 
+    // ---- Live map: the bus's GPS position, stops learning their location ----
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/pos`, { lat: 'x', lng: 1 }, DR); ok('bad location refused', s === 400);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/pos`, { lat: 5.6668, lng: -0.0166, acc: 12, heading: 270, speed: 8 }, P); ok('passengers cannot move the bus', s === 403);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/pos`, { lat: 5.6668, lng: -0.0166, acc: 12, heading: 270, speed: 8 }, DR); ok('driver phone sends the bus position', s === 200 && j.ok === true, j);
+    [s, j] = await call('GET', `/api/routes/${R}/live`); ok('passengers see the bus on the map', j.buses[0].pos && j.buses[0].pos.lat === 5.6668 && j.buses[0].pos.heading === 270, j.buses);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride includes bus position and stop list for the map', j.ticket.ride.pos && j.ticket.ride.pos.lng === -0.0166 && j.ticket.ride.coords.length === 4, j.ticket.ride);
+    [s, j] = await call('GET', `/api/admin/trips`, null, OP); ok('operator live map has the bus', j.items.some((t) => t.pos && t.pos.lat === 5.6668));
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3, lat: 5.6700, lng: -0.0200, acc: 500 }, DR);
+    [s, j] = await call('GET', '/api/routes'); ok('inaccurate GPS does not set a stop location', !('lat' in j.routes[0].stops[3]));
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3, lat: 5.6700, lng: -0.0200, acc: 15 }, DR);
+    [s, j] = await call('GET', '/api/routes'); ok('stop learns its map location when the bus arrives', j.routes[0].stops[3].lat === 5.67 && j.routes[0].stops[3].lng === -0.02, j.routes[0].stops[3]);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3, lat: 9.9, lng: 9.9, acc: 5 }, DR);
+    [s, j] = await call('GET', '/api/routes'); ok('a stop’s location is not overwritten later', j.routes[0].stops[3].lat === 5.67);
     // ---- Driver profile and papers ----
     [s, j] = await call('GET', '/api/driver/profile', null, DR);
     ok('driver profile: rating, week, papers', s === 200 && j.user.name === 'Kofi' && j.rating.avg === 4 && j.week.trips >= 1 && j.docs.length === 4 && j.docs.every((d) => d.status === 'missing'), j);

@@ -343,5 +343,85 @@
     return (await call('POST', `/reports/${r.id}/video/done`)).report;
   };
 
+  // ---------- Live map (Leaflet + OpenStreetMap, loaded only when a map is shown) ----------
+  let leaflet = null;
+  const loadLeaflet = () =>
+    leaflet ||
+    (leaflet = new Promise((ok, no) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(css);
+      const js = document.createElement('script');
+      js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      js.onload = () => ok(window.L);
+      js.onerror = () => { leaflet = null; no(new Error('The map could not load. Check your connection.')); };
+      document.head.appendChild(js);
+      const st = document.createElement('style');
+      st.textContent = `.sgmap{height:260px;border-radius:16px;overflow:hidden;border:1px solid var(--line2);background:#0D1424;position:relative;z-index:0}
+.sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
+.sg-bus{width:34px;height:34px;border-radius:50%;background:#3D7BFF;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff}
+.sg-bus.me{background:#16C784}
+.sg-me{width:16px;height:16px;border-radius:50%;background:#3D9BFF;border:3px solid #fff;box-shadow:0 0 0 6px rgba(61,155,255,.25)}
+.sg-stop{width:12px;height:12px;border-radius:50%;background:#0D1424;border:3px solid #8E98AD}
+.sg-stop.done{border-color:#5E6880;opacity:.7}.sg-stop.cur{border-color:#3D7BFF}.sg-stop.dest{border-color:#16C784;width:16px;height:16px;background:#16C784}
+.sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}`;
+      document.head.appendChild(st);
+    }));
+  const BUS_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.3"/><circle cx="15.5" cy="19.5" r="1.3"/></svg>';
+  // SG.map(el) → { stops(list), bus(pos, {label, mine}), buses(list), me(pos), fit(), destroy() }
+  //   stops: [{ lat, lng, name, state: 'done'|'cur'|'dest'|'' }] (stops without a location are skipped)
+  SG.map = async (el) => {
+    const L = await loadLeaflet();
+    el.classList.add('sgmap');
+    const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([5.6, -0.1], 11); // Greater Accra until we know more
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false;
+    const pts = () => { const a = []; stopLayer.eachLayer((l) => l.getLatLng && a.push(l.getLatLng())); busLayer.eachLayer((l) => a.push(l.getLatLng())); if (meMark) a.push(meMark.getLatLng()); return a; };
+    const api = {
+      map: m,
+      stops(list) {
+        stopLayer.clearLayers();
+        const ok = (list || []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lng));
+        if (ok.length > 1) L.polyline(ok.map((s) => [s.lat, s.lng]), { color: '#3D7BFF', weight: 4, opacity: 0.55 }).addTo(stopLayer);
+        ok.forEach((s) => L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="sg-stop ${s.state || ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip(esc(s.name || ''), { direction: 'top', offset: [0, -8], permanent: s.state === 'dest' || s.state === 'cur' }).addTo(stopLayer));
+        return api;
+      },
+      buses(list) {
+        busLayer.clearLayers();
+        (list || []).filter((b) => b && b.pos).forEach((b) => L.marker([b.pos.lat, b.pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-bus ${b.mine ? 'me' : ''}">${BUS_SVG}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) }).bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -16], permanent: !!b.mine }).addTo(busLayer));
+        return api;
+      },
+      bus(pos, o = {}) { return api.buses(pos ? [{ pos, label: o.label, mine: o.mine }] : []); },
+      me(pos) {
+        if (!pos) { if (meMark) { meMark.remove(); meMark = null; } return api; }
+        if (!meMark) meMark = L.marker([pos.lat, pos.lng], { zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="sg-me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip('You', { direction: 'top', offset: [0, -8] }).addTo(m);
+        else meMark.setLatLng([pos.lat, pos.lng]);
+        return api;
+      },
+      // Fit everything once; later calls only follow the bus if it moves out of view
+      fit(force) {
+        const a = pts();
+        if (!a.length) return api;
+        if (force || !fitted) { if (a.length === 1) m.setView(a[0], 15); else m.fitBounds(L.latLngBounds(a), { padding: [30, 30], maxZoom: 16 }); fitted = true; }
+        else { let out = false; busLayer.eachLayer((l) => { if (!m.getBounds().pad(-0.1).contains(l.getLatLng())) out = true; }); if (out) busLayer.eachLayer((l) => m.panTo(l.getLatLng())); }
+        return api;
+      },
+      destroy() { m.remove(); },
+    };
+    setTimeout(() => m.invalidateSize(), 60);
+    return api;
+  };
+  // Follow this phone's location. Returns a stop() function.
+  SG.watchMe = (cb, onErr) => {
+    if (!navigator.geolocation) { onErr && onErr(new Error('This phone can’t share its location.')); return () => {}; }
+    const id = navigator.geolocation.watchPosition(
+      (p) => cb({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, heading: p.coords.heading, speed: p.coords.speed }),
+      (e) => onErr && onErr(new Error(e.code === 1 ? 'Allow location for SwiftGo to see yourself on the map.' : 'Your location is not available right now.')),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    );
+    return () => navigator.geolocation.clearWatch(id);
+  };
+
   window.SG = SG;
 })();

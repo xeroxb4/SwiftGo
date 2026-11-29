@@ -1,7 +1,7 @@
 // Driver app API: start a trip, check tickets on board, mark arrivals (who gets off where), end the trip.
 // Scans and arrivals made with no signal are queued on the phone and sent later through /sync.
 const express = require('express');
-const { Ticket, Validation, Vehicle, Route, Trip, Departure, Rating, DriverDoc } = require('../models');
+const { Ticket, Validation, Vehicle, Route, Trip, Departure, Rating, DriverDoc, Stop } = require('../models');
 const { hashPin, checkPin, validPin } = require('../lib/pins');
 const { verifyTicket, publicJwk } = require('../lib/ticketsign');
 const trips = require('../lib/trips');
@@ -99,10 +99,36 @@ router.post(
     if (trip.status !== 'active') return res.json({ dropped: [], trip: await trips.tripOut(trip) });
     const when = req.body && req.body.at ? new Date(req.body.at) : new Date();
     const { dropped } = await trips.arrive(trip, req.body && req.body.index, Number.isNaN(when.getTime()) ? new Date() : when);
+    await learnStop(trip, req.body);
     const fresh = await Trip.findById(trip._id);
     res.json({ dropped, trip: await trips.tripOut(fresh) });
   })
 );
+
+// The bus's GPS position while a trip is running (sent every few seconds by the driver's phone)
+const gps = (b) => {
+  const lat = Number(b && b.lat), lng = Number(b && b.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  return { lat, lng, acc: num(b.acc), heading: num(b.heading), speed: num(b.speed) };
+};
+router.post(
+  '/trips/:id/pos',
+  asyncRoute(async (req, res) => {
+    const p = gps(req.body);
+    if (!p) throw httpError(400, 'Location not valid.');
+    const r = await Trip.updateOne({ _id: isId(req.params.id) ? req.params.id : null, driver: req.user._id, status: 'active' }, { $set: { pos: { ...p, at: new Date() } } });
+    res.json({ ok: r.matchedCount === 1 });
+  })
+);
+// A stop with no map location gets the bus's position when the driver arrives there (if the GPS is accurate)
+async function learnStop(trip, body) {
+  const p = gps(body);
+  if (!p || !(p.acc <= 100)) return;
+  const i = Math.floor(Number(body.index));
+  const id = trip.stops[i] && (trip.stops[i]._id || trip.stops[i]);
+  if (id) await Stop.updateOne({ _id: id, $or: [{ lat: null }, { lat: { $exists: false } }] }, { $set: { lat: p.lat, lng: p.lng } });
+}
 
 router.post(
   '/trips/:id/end',

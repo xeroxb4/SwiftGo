@@ -64,7 +64,7 @@ async function present(t, withQr) {
   }
   // On board: where the bus is now and how many stops are left
   if (t.status === 'used' && t.trip) {
-    const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name').populate('driver', 'name').lean();
+    const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name lat lng').populate('driver', 'name').lean();
     if (trip) {
       const to = trip.stops.findIndex((s) => String(s._id) === String(t.to._id || t.to));
       const live = trip.status === 'active' && trip.startedAt >= new Date(Date.now() - trips.STALE_HOURS * 3600e3);
@@ -79,6 +79,8 @@ async function present(t, withQr) {
         nextName: trip.stops[trip.at + 1] ? trip.stops[trip.at + 1].name : '',
         stopsToGo: Math.max(0, to - trip.at),
         stops: trip.stops.map((s) => s.name),
+        coords: trip.stops.map((s) => trips.stopPos(s)),
+        pos: trips.posOut(trip.pos),
         at: trip.at,
         to,
         atStop,

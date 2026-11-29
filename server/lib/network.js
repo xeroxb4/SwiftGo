@@ -11,7 +11,7 @@ async function fareFor(routeId, fromId, toId) {
 }
 
 async function activeRoutes() {
-  return Route.find({ active: true }).populate({ path: 'stops', select: 'name area active' }).sort({ code: 1 }).lean();
+  return Route.find({ active: true }).populate({ path: 'stops', select: 'name area active lat lng' }).sort({ code: 1 }).lean();
 }
 
 module.exports = { pair, fareFor, activeRoutes };

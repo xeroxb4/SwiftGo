@@ -9,7 +9,7 @@
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=6">
+<link rel="stylesheet" href="/assets/sg.css?v=7">
 <style>
 /* Operator dashboard. Desktop: grouped sidebar menu. Tablet and phone: a top bar with a Menu button
    that slides the same menu in from the left (no scrolling strip). */
@@ -179,7 +179,7 @@ td.r,th.r{text-align:right}
   <main class="content" id="content"></main>
 </div>
 
-<script src="/assets/sg.js?v=6"></script>
+<script src="/assets/sg.js?v=7"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -325,13 +325,21 @@ td.r,th.r{text-align:right}
   }
 
   // ---------- Live trips ----------
+  let liveMap=null,liveMapEl=null;
   async function livePage(c,mode='active'){
+    if(liveMap&&!document.body.contains(liveMapEl)){liveMap.destroy();liveMap=null;liveMapEl=null;}
     const {items}=await adm('GET','/trips?status='+mode);
     const draw=()=>{
       c.innerHTML=head('Live trips','Every bus on a trip right now: where it is, who is on board and where they get off. Updates every 15 seconds.',seg('mode',[['active','Running now'],['ended','Finished']],mode))+
+        (mode==='active'&&items.some(t=>t.pos||t.stops.some(s=>Number.isFinite(s.lat)))?'<div id="liveMapSlot" style="margin-bottom:1rem"></div>':'')+
         (mode==='active'?(items.length?`<div class="trips">${items.map(tripCard).join('')}</div>`:'<div class="panel empty">No buses are on a trip right now.<br><span style="font-size:.9rem">Drivers start a trip in the driver app at <b>/driver</b>.</span></div>')
         :table([{t:'Bus'},{t:'Route'},{t:'Driver'},{t:'Started'},{t:'Ended'},{t:'Stops',r:1},{t:'Boarded',r:1}],items.map(t=>`<tr class="click" data-trip="${t.id}"><td><b>${esc(t.vehicle?t.vehicle.label||t.vehicle.plate:'')}</b></td><td>${rc(t.route)} <span class="muted">to ${esc(t.stops[t.stops.length-1].name)}</span></td><td>${esc(t.driver?t.driver.name||t.driver.phone:'')}</td><td class="muted nowrap">${SG.when(t.startedAt)}</td><td class="muted nowrap">${t.endedAt?SG.time(t.endedAt):'—'}</td><td class="r num">${t.at+1}/${t.stops.length}</td><td class="r num">${t.boarded}</td></tr>`),'No finished trips yet.'));
       onSeg(c,'mode',v=>livePage(c,v));
+      const slot=c.querySelector('#liveMapSlot');
+      if(slot){if(!liveMapEl){liveMapEl=document.createElement('div');liveMapEl.style.height='380px';SG.map(liveMapEl).then(x=>{liveMap=x;paintLive(true);}).catch(()=>{liveMapEl.innerHTML='<p class="muted" style="padding:1rem">The map could not load.</p>';});}
+        slot.appendChild(liveMapEl);if(liveMap){setTimeout(()=>liveMap.map.invalidateSize(),30);paintLive(false);}}
+      function paintLive(first){if(!liveMap)return;const seen=new Map();items.forEach(t=>t.stops.forEach(s=>{if(Number.isFinite(s.lat))seen.set(s.id,{...s,state:''});}));
+        liveMap.stops([...seen.values()]).buses(items.filter(t=>t.pos).map(t=>({pos:t.pos,label:`${t.route.code} · ${t.vehicle?t.vehicle.label||t.vehicle.plate:'Bus'} · ${t.onBoard} on`})));liveMap.fit(first);}
       c.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click',()=>openTrip(b.dataset.trip,()=>livePage(c,mode))));
     };
     draw();
@@ -408,10 +416,18 @@ td.r,th.r{text-align:right}
     const list=items.filter(s=>!q||(s.name+' '+s.area).toLowerCase().includes(q.toLowerCase()));
     c.innerHTML=head('Stops','Every place a SwiftGo bus stops. Add them here, then put them on routes in order.',`<button class="btn primary" id="add">Add stop</button>`)+
       `<div class="toolbar"><input class="input" id="q" placeholder="Search stops" value="${esc(q)}"><span class="sp"></span><span class="muted" style="font-size:.9rem">${items.length} stops</span></div>`+
-      table([{t:'Name'},{t:'Area / landmark'},{t:'On routes'},{t:'Status'},{t:'',r:1}],list.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td class="muted">${esc(s.area)}</td><td>${s.routes.length?s.routes.map(x=>`<span class="pill">${esc(x)}</span>`).join(' '):'<span class="muted">None</span>'}</td><td>${pill(s.active?'active':'off')}</td><td class="r nowrap"><button class="btn ghost sm" data-edit="${s._id}">Edit</button></td></tr>`),q?'No stops match.':'No stops yet. Add your first stop.');
+      table([{t:'Name'},{t:'Area / landmark'},{t:'On routes'},{t:'Status'},{t:'',r:1}],list.map(s=>`<tr><td><b>${esc(s.name)}</b><div style="font-size:.8rem" class="${Number.isFinite(s.lat)?'muted':''}">${Number.isFinite(s.lat)?'📍 On the map':'<span style="color:var(--warn)">No map location yet</span>'}</div></td><td class="muted">${esc(s.area)}</td><td>${s.routes.length?s.routes.map(x=>`<span class="pill">${esc(x)}</span>`).join(' '):'<span class="muted">None</span>'}</td><td>${pill(s.active?'active':'off')}</td><td class="r nowrap"><button class="btn ghost sm" data-edit="${s._id}">Edit</button></td></tr>`),q?'No stops match.':'No stops yet. Add your first stop.');
     const form=(s={})=>`<div class="form"><div class="field full"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(s.name||'')}" placeholder="e.g. Kaneshie Market"></div><div class="field full"><label>Area / landmark</label><input class="input" name="area" maxlength="80" value="${esc(s.area||'')}" placeholder="e.g. Opposite the footbridge"></div>${s._id?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${s.active!==false?'checked':''}> In use (passengers can choose it)</label></div>`:''}${actions(s._id?'Save':'Add stop',s._id?`<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>`:'')}</div>`;
     c.querySelector('#add').addEventListener('click',()=>modal('Add stop',form(),async f=>{await adm('POST','/stops',{name:f.name.value,area:f.area.value});SG.toast('Stop added','ok');stops(c,q);}));
-    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const s=items.find(x=>x._id===b.dataset.edit);const f=modal('Edit stop',form(s),async f=>{await adm('PATCH','/stops/'+s._id,{name:f.name.value,area:f.area.value,active:f.active.checked});SG.toast('Saved','ok');stops(c,q);});
+    c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{const s=items.find(x=>x._id===b.dataset.edit);let pin=Number.isFinite(s.lat)?{lat:s.lat,lng:s.lng}:null;const f=modal('Edit stop',form(s),async f=>{await adm('PATCH','/stops/'+s._id,{name:f.name.value,area:f.area.value,active:f.active.checked,...(pin?{lat:pin.lat,lng:pin.lng}:{})});SG.toast('Saved','ok');stops(c,q);},{wide:true});
+      // map location: click the map, or use this device's location. Stops also learn it when a driver arrives there with GPS.
+      const box=document.createElement('div');box.className='field full';box.innerHTML='<span class="lbl">Location on the map</span><p class="muted" style="font-size:.85rem;margin-bottom:.5rem">Click the map where the bus stops. Or leave it: it is filled in the first time a driver arrives here with GPS on.</p><div data-m style="height:300px"></div><div class="toolbar" style="margin-top:.5rem"><button type="button" class="btn ghost sm" data-here>Use my location</button><span class="muted" data-ll style="font-size:.85rem"></span></div>';
+      f.querySelector('.form').insertBefore(box,f.querySelector('.form .hint')||f.querySelector('.form .actions')||null);
+      const ll=box.querySelector('[data-ll]');const show=()=>{ll.textContent=pin?`${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`:'Not set';};show();
+      SG.map(box.querySelector('[data-m]')).then(mp=>{const put=()=>{mp.stops(pin?[{...pin,name:s.name,state:'dest'}]:[]);if(pin)mp.fit(true);};put();
+        mp.map.on('click',e=>{pin={lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)};show();mp.stops([{...pin,name:s.name,state:'dest'}]);});
+        box.querySelector('[data-here]').onclick=()=>{if(!navigator.geolocation){SG.toast('Location not available on this device.','bad');return;}navigator.geolocation.getCurrentPosition(p=>{pin={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)};show();put();},()=>SG.toast('Could not get your location.','bad'),{enableHighAccuracy:true,timeout:15000});};
+      }).catch(()=>{box.querySelector('[data-m]').innerHTML='<p class="muted">The map could not load.</p>';});
       f.querySelector('#del').addEventListener('click',async()=>{if(!await confirmIt(`Delete ${s.name}?`,'Yes, delete','Only possible if it is on no route.'))return;try{await adm('DELETE','/stops/'+s._id);SG.toast('Stop deleted','ok');f.close();stops(c,q);}catch(e){SG.toast(e.message,'bad');}});}));
     c.querySelector('#q').addEventListener('input',debounce(e=>stops(c,e.target.value).then(()=>{const i=c.querySelector('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length);}),250));
   }

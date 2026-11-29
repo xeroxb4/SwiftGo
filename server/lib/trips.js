@@ -12,6 +12,11 @@ const travelOrder = (route, direction) => {
   return direction === 'down' ? ids.reverse() : ids;
 };
 
+// The bus's GPS position, if the driver's phone sent one recently
+const POS_FRESH_MS = 3 * 60 * 1000;
+const posOut = (p) => (p && Number.isFinite(p.lat) && p.at && Date.now() - new Date(p.at).getTime() < POS_FRESH_MS ? { lat: p.lat, lng: p.lng, heading: Number.isFinite(p.heading) ? p.heading : null, speed: Number.isFinite(p.speed) ? p.speed : null, at: p.at } : null);
+const stopPos = (s) => (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { lat: s.lat, lng: s.lng } : null);
+
 const idx = (trip, stopId) => trip.stops.map(String).indexOf(String(stopId && (stopId._id || stopId)));
 
 // Is this ticket right for this trip? Returns a result code, or null when it's fine.
@@ -51,10 +56,10 @@ async function tripOut(trip, { withManifest = true } = {}) {
     { path: 'route', select: 'code name color' },
     { path: 'vehicle', select: 'label plate capacity' },
     { path: 'driver', select: 'name phone' },
-    { path: 'stops', select: 'name area' },
+    { path: 'stops', select: 'name area lat lng' },
   ]);
   const people = withManifest ? await manifest(trip) : null;
-  const stops = trip.stops.map((s) => ({ id: String(s._id), name: s.name, area: s.area || '' }));
+  const stops = trip.stops.map((s) => ({ id: String(s._id), name: s.name, area: s.area || '', ...(stopPos(s) || {}) }));
   const onBoard = people ? people.filter((p) => !p.alightedAt).length : trip.boarded - trip.alighted;
   const out = {
     id: String(trip._id),
@@ -71,6 +76,7 @@ async function tripOut(trip, { withManifest = true } = {}) {
     boarded: trip.boarded,
     alighted: trip.alighted,
     onBoard,
+    pos: posOut(trip.pos),
   };
   if (people) {
     out.manifest = people;
@@ -107,7 +113,7 @@ async function end(trip, when = new Date()) {
 
 // Buses running on a route now (public: no personal data)
 async function liveForRoute(routeId) {
-  const trips = await Trip.find(activeFilter({ route: routeId })).populate('vehicle', 'label plate capacity').populate('stops', 'name').lean();
+  const trips = await Trip.find(activeFilter({ route: routeId })).populate('vehicle', 'label plate capacity').populate('stops', 'name lat lng').lean();
   return trips.map((t) => ({
     id: String(t._id),
     direction: t.direction,
@@ -117,8 +123,9 @@ async function liveForRoute(routeId) {
     atName: t.stops[t.at] ? t.stops[t.at].name : '',
     next: t.stops[t.at + 1] ? t.stops[t.at + 1].name : '',
     seatsFree: t.vehicle ? Math.max(0, t.vehicle.capacity - (t.boarded - t.alighted)) : null,
+    pos: posOut(t.pos),
     updatedAt: t.updatedAt,
   }));
 }
 
-module.exports = { activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };
+module.exports = { posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };

@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=6">
+<link rel="stylesheet" href="/assets/sg.css?v=7">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -247,7 +247,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=6"></script>
+<script src="/assets/sg.js?v=7"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -369,7 +369,7 @@ button.item:hover{border-color:var(--line2)}
   let view={name:'home'};
   function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',ticket:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
   document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
-  function render(){const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter}[view.name]||home)(v);}
+  function render(){if(view.name!=='ticket'||view.id!==pmapFor)dropPMap();const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter}[view.name]||home)(v);}
 
   const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
   const later=t=>live(t)&&t.validFrom&&new Date(t.validFrom)>new Date(); // booked pass day, not open yet
@@ -719,6 +719,28 @@ button.item:hover{border-color:var(--line2)}
 
   // ---------- Ticket ----------
   const onRide=t=>t.status==='used'&&t.ride&&!t.ride.done;
+  // ---------- Live map on a ticket: the bus moving (from the driver's phone), the stops, and you ----------
+  let pmap=null,pmapEl=null,pmapFor=null,stopMe=null,myPos=null;
+  function dropPMap(){if(stopMe){stopMe();stopMe=null;}myPos=null;if(pmap){pmap.destroy();pmap=null;}pmapEl=null;pmapFor=null;}
+  function placePMap(v,t,buses){
+    const slot=v.querySelector('#pmapSlot');if(!slot)return;
+    const r=t.route&&routeById(t.route.id);
+    let stops,busList;
+    if(t.ride&&!t.ride.done){const i=t.ride.at,to=t.ride.to;stops=t.ride.stops.map((n,k)=>({name:n,...(t.ride.coords&&t.ride.coords[k]||{}),state:k<i?'done':k===i?'cur':k===to?'dest':''}));busList=t.ride.pos?[{pos:t.ride.pos,label:t.ride.bus+' · you',mine:true}]:[];}
+    else{const a=r&&r.stops.findIndex(s=>s.name===t.from),b=r&&r.stops.findIndex(s=>s.name===t.to);stops=r?r.stops.map((s,k)=>({...s,state:k===a?'cur':k===b?'dest':''})):[];busList=(buses||[]).filter(x=>x.pos).map(x=>({pos:x.pos,label:x.bus+(x.away<=0?' · at your stop':' · '+x.away+' stop'+(x.away>1?'s':'')+' away')}));}
+    const has=stops.some(s=>Number.isFinite(s.lat))||busList.length;
+    if(!has){slot.innerHTML='';return;}
+    if(!pmapEl||pmapFor!==t.id){dropPMap();pmapFor=t.id;pmapEl=document.createElement('div');
+      const wrap=document.createElement('div');wrap.style.cssText='display:grid;gap:.5rem';
+      wrap.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl" style="margin:0">'+(busList.length?'Live map':'Route map')+'</span><button type="button" class="btn ghost sm" data-me>Show me</button></div>';
+      wrap.appendChild(pmapEl);wrap.dataset.wrap='1';pmapEl.__wrap=wrap;
+      wrap.querySelector('[data-me]').onclick=e=>{const b=e.currentTarget;if(stopMe){stopMe();stopMe=null;myPos=null;if(pmap)pmap.me(null);b.textContent='Show me';return;}
+        b.textContent='Hide me';stopMe=SG.watchMe(p=>{const first=!myPos;myPos=p;if(pmap){pmap.me(p);if(first)pmap.fit(true);}},err=>{SG.toast(err.message,'bad');b.textContent='Show me';stopMe=null;});};
+      SG.map(pmapEl).then(x=>{pmap=x;paintP(stops,busList,true);}).catch(()=>{wrap.remove();});}
+    slot.appendChild(pmapEl.__wrap);
+    if(pmap){setTimeout(()=>pmap.map.invalidateSize(),30);paintP(stops,busList,false);}
+  }
+  function paintP(stops,busList,first){if(!pmap)return;pmap.stops(stops).buses(busList);if(myPos)pmap.me(myPos);pmap.fit(first);}
   // Where is my bus? Buses on this route heading my way that haven't reached my stop yet
   async function busesFor(t){
     const r=t.route&&routeById(t.route.id);if(!r||!navigator.onLine)return[];
@@ -803,7 +825,7 @@ button.item:hover{border-color:var(--line2)}
     const ok=live(t),color=(t.route&&t.route.color)||'#3D7BFF',riding=onRide(t),wait=later(t);
     const opens=t.validFrom?new Date(t.validFrom).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}):'';
     v.innerHTML=`<button class="back" id="${t.pass?'bkp':'bk'}">‹ ${t.pass?'Pass':'Tickets'}</button>
-      ${riding?rideCard(t):''}
+      ${riding?rideCard(t)+'<div id="pmapSlot"></div>':''}
       ${wait?`<div class="opens"><b>${whenLabel(t.serviceDate)}: be at ${esc(t.from)} by ${esc(t.boardTime)}</b><span>Your seat is booked on the ${esc(t.departureTime)} bus. This ticket opens ${esc(opens)}.</span></div>`:''}
       <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${wait?'Booked':ok?'Valid':riding?'On board':statusText(t)}</span></div>
         <div class="tk-body">
@@ -816,7 +838,7 @@ button.item:hover{border-color:var(--line2)}
       ${t.ride&&t.ride.canRate?feedbackCard(t):''}
       ${ok&&!wait?`<button class="btn ghost block" id="bShare" style="margin-top:.9rem">${t.share?'Send this ticket again':'Send this ticket to someone'}</button>`:''}
       ${ok?`<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>
-        <div id="buses"></div>
+        <div id="pmapSlot"></div><div id="buses"></div>
         <div class="howto"><h2>How to board</h2><ol>
           <li><div><b>Go to ${esc(t.from)}${t.boardTime?' by '+esc(t.boardTime):''}</b><span>${t.pass?'Your seat is held on the '+esc(t.departureTime)+' bus. ':''}Wait at the SwiftGo stop.</span></div></li>
           <li><div><b>Board a ${esc(t.route?t.route.code:'SwiftGo')} bus heading to ${esc(t.to)}</b><span>The route code is on the front of the bus.</span></div></li>
@@ -830,7 +852,8 @@ button.item:hover{border-color:var(--line2)}
     const brp=v.querySelector('#bRep');if(brp)brp.addEventListener('click',()=>report(t,brp));
     // opened from the list: fetch the rating and reports once
     if(t.ride&&t.ride.canRate&&t.ride.rating===undefined&&navigator.onLine)api('GET','/tickets/'+t.id).then(j=>{const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0){S.tickets[i]=j.ticket;store.set('tickets',S.tickets);}if(view.name==='ticket'&&view.id===t.id)render();}).catch(()=>{});
-    if(ok&&!wait)busesFor(t).then(list=>{const box=v.querySelector('#buses');if(!box)return;
+    if(riding)placePMap(v,t,null);
+    if(ok&&!wait)busesFor(t).then(list=>{placePMap(v,t,list);const box=v.querySelector('#buses');if(!box)return;
       box.innerHTML=list.length?list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`is ${b.away} stop${b.away>1?'s':''} away`}</b><span>${b.away<=0?'Get ready to board':'Now at '+esc(b.atName)}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}</span></span></div>`).join(''):'';
     }).catch(()=>{});
   }
@@ -842,9 +865,9 @@ button.item:hover{border-color:var(--line2)}
       const before=JSON.stringify([S.tickets[i].status,S.tickets[i].ride&&S.tickets[i].ride.at,S.tickets[i].ride&&S.tickets[i].ride.atStop,S.tickets[i].ride&&S.tickets[i].ride.done]);S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
       const r=j.ticket.ride;if(r&&r.stopsToGo===1&&lastNext!==j.ticket.id+r.at){lastNext=j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([200,100,200]);SG.toast('Your stop is next. Get ready to get off.','ok');}
       if(r&&r.atStop&&lastNext!=='at'+j.ticket.id+r.at){lastNext='at'+j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([300,120,300]);SG.toast(`You're at ${j.ticket.to}. Staying on? Tap "Stay on".`,'ok');}
-      if(before!==JSON.stringify([j.ticket.status,r&&r.at,r&&r.atStop,r&&r.done])||live(j.ticket))render();
+      if(before!==JSON.stringify([j.ticket.status,r&&r.at,r&&r.atStop,r&&r.done])||live(j.ticket))render();else if(r&&!r.done)placePMap($('main'),j.ticket,null);
     }catch{}
-  },15000);
+  },10000);
 
   // ---------- Tickets ----------
   function tickets(v){

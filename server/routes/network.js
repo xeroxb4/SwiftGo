@@ -24,7 +24,7 @@ router.get(
         minutesPerStop: r.minutesPerStop || 5,
         allStops: (r.stops || []).filter(Boolean).map((s) => String(s._id)), // travel order incl. stops not in use, for timing
         departures: deps.filter((d) => String(d.route) === String(r._id)).map((d) => ({ id: String(d._id), direction: d.direction, time: d.time, days: d.days })),
-        stops: (r.stops || []).filter((s) => s && s.active !== false).map((s) => ({ id: String(s._id), name: s.name, area: s.area })),
+        stops: (r.stops || []).filter((s) => s && s.active !== false).map((s) => ({ id: String(s._id), name: s.name, area: s.area, ...(Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { lat: s.lat, lng: s.lng } : {}) })),
         fares: fares.filter((f) => String(f.route) === String(r._id)).map((f) => [String(f.a), String(f.b), f.price]),
       })),
     });

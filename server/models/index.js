@@ -212,6 +212,7 @@ const TripSchema = new Schema(
   },
   { timestamps: true }
 );
+TripSchema.add({ pos: { lat: Number, lng: Number, acc: Number, heading: Number, speed: Number, at: Date } });
 TripSchema.index({ startedAt: -1 });
 
 // Every scan on a bus, including duplicates and failures (audit trail)
