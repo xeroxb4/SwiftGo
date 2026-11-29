@@ -443,6 +443,14 @@
       return d1 <= d2 ? out : out.reverse();
     };
     const ON_ROAD_M = 120; // a GPS fix this close to the road is put on the road
+    // which way the line goes here, as you see it on screen: look a little ahead and behind along the road
+    // (wider when zoomed out), so a roundabout or a tiny bend doesn't turn the bus sideways
+    const headingAt = (d, back) => {
+      const mpp = 40075016 * Math.cos(m.getCenter().lat * Math.PI / 180) / Math.pow(2, m.getZoom() + 8);
+      const w = Math.max(20, Math.min(4000, mpp * 22));
+      const h = bearing(pointAt(d - w), pointAt(d + w));
+      return back ? (h + 180) % 360 : h;
+    };
     // redraw the bold line from the tracked bus to where you're going (it shrinks as the bus drives)
     const drawTrack = (fromLL, fromD) => {
       if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; return; }
@@ -452,6 +460,7 @@
       if (trackLine) trackLine.setLatLngs(pts);
       else trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
     };
+    m.on('zoomend', () => { if (!roadPts) return; for (const mk of marks.values()) if (mk.d != null) { mk.bearing = headingAt(mk.d, mk.back); const e = mk.m.getElement && mk.m.getElement(), v = e && e.querySelector('.sg-veh'); if (v) v.style.transform = `rotate(${mk.bearing}deg)`; } });
     m.on('dragstart zoomstart', (e) => { if (e && e.hard !== false && !m._flying) touched = Date.now(); });
     const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
     const pts = () => { const a = []; stopLayer.eachLayer((l) => l.getLatLng && a.push(l.getLatLng())); busLayer.eachLayer((l) => a.push(l.getLatLng())); if (meMark) a.push(meMark.getLatLng()); return a; };
@@ -498,7 +507,7 @@
             const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [56, 56], iconAnchor: [28, 28] }) })
               .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -28], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
             mk = { m, at: Date.now(), d: onRoad ? sn.d : null };
-            if (onRoad) mk.bearing = pointAt(sn.d).brg;
+            if (onRoad) { mk.back = !!b.back; mk.bearing = headingAt(sn.d, mk.back); }
             marks.set(k, mk);
             if (k === trackKey) drawTrack(to, mk.d);
           } else {
@@ -512,7 +521,7 @@
               const step = (t) => {
                 const f = Math.min(1, (t - t0) / gap), d = d0 + (d1 - d0) * f, p = pointAt(d);
                 mk.d = d; mk.m.setLatLng([p.lat, p.lng]);
-                mk.bearing = back ? (p.brg + 180) % 360 : p.brg;
+                mk.back = back; mk.bearing = headingAt(d, back);
                 const v = veh(); if (v) v.style.transform = `rotate(${mk.bearing}deg)`;
                 if (k === trackKey) drawTrack(L.latLng(p.lat, p.lng), d);
                 if (f < 1) mk.raf = requestAnimationFrame(step);
