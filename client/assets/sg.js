@@ -362,9 +362,9 @@
 .sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
 .sgmap{background:#E9ECF1}
 .sgmap .leaflet-tile-pane{filter:grayscale(1) brightness(1.06) contrast(.86)}
-.sg-veh{width:30px;height:46px;transition:transform .8s ease;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+.sg-veh{width:30px;height:56px;transition:transform .8s ease;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .sg-veh svg{width:100%;height:100%;display:block}
-.sg-vehw{position:relative;width:46px;height:46px;display:grid;place-items:center}
+.sg-vehw{position:relative;width:56px;height:56px;display:grid;place-items:center}
 .sg-vehw.here::before{content:'';position:absolute;inset:-4px;border-radius:50%;animation:sgpulse2 1.3s ease-out infinite}
 @keyframes sgpulse2{0%{box-shadow:0 0 0 0 rgba(22,199,132,.75)}100%{box-shadow:0 0 0 26px rgba(22,199,132,0)}}
 .sg-bus{width:34px;height:34px;border-radius:50%;background:#3D7BFF;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff}
@@ -381,8 +381,24 @@
 .sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}`;
       document.head.appendChild(st);
     }));
-  // top view of a minibus, pointing up (north); turned to the bus's heading
-  const VEH_SVG = (c) => `<svg viewBox="0 0 30 46"><rect x="3" y="2" width="24" height="42" rx="7" fill="${c}" stroke="#fff" stroke-width="2"/><rect x="6.5" y="6" width="17" height="8" rx="3" fill="#0D1424" opacity=".85"/><rect x="7" y="17" width="16" height="17" rx="2.5" fill="#fff" opacity=".22"/><rect x="6.5" y="36" width="17" height="4.5" rx="2" fill="#0D1424" opacity=".55"/></svg>`;
+  // Top view of a minibus pointing up (north), in the route's colour; turned to the bus's heading.
+  // Mirrors, wheels, windshield, side windows, roof with air-con, SwiftGo stripe, head and tail lights.
+  let vehN = 0;
+  const VEH_SVG = (c) => {
+    const id = 'v' + ++vehN;
+    return `<svg viewBox="0 0 40 74"><defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#16C784"/></linearGradient><linearGradient id="s${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient></defs>
+<rect x="5.6" y="17" width="3" height="8" rx="1.2" fill="#141A28"/><rect x="31.4" y="17" width="3" height="8" rx="1.2" fill="#141A28"/><rect x="5.8" y="53" width="3" height="8" rx="1.2" fill="#141A28"/><rect x="31.2" y="53" width="3" height="8" rx="1.2" fill="#141A28"/>
+<rect x="1.5" y="13" width="5" height="3.2" rx="1.4" fill="#141A28"/><rect x="33.5" y="13" width="5" height="3.2" rx="1.4" fill="#141A28"/>
+<path d="M8 10 Q8 3 20 3 Q32 3 32 10 L32.5 66 Q32.5 71 27.5 71 L12.5 71 Q7.5 71 7.5 66 Z" fill="${c}"/>
+<path d="M8 10 Q8 3 20 3 Q32 3 32 10 L32.5 66 Q32.5 71 27.5 71 L12.5 71 Q7.5 71 7.5 66 Z" fill="url(#s${id})" stroke="#fff" stroke-width="1.6"/>
+<path d="M10.5 9.5 Q20 5.5 29.5 9.5 L28 18.5 Q20 16.8 12 18.5 Z" fill="#0F1626"/><path d="M13 10 Q20 7.8 27 10 L26.4 12.2 Q20 10.6 13.6 12.2 Z" fill="#fff" opacity=".3"/>
+<rect x="9.2" y="21" width="2.4" height="40" rx="1.2" fill="#0F1626" opacity=".85"/><rect x="28.4" y="21" width="2.4" height="40" rx="1.2" fill="#0F1626" opacity=".85"/>
+<rect x="12.6" y="20.5" width="14.8" height="42" rx="3.5" fill="#fff" opacity=".22"/><rect x="18.6" y="20.5" width="2.8" height="42" fill="url(#g${id})"/>
+<rect x="14.8" y="35" width="10.4" height="9" rx="2" fill="#fff" opacity=".6"/><rect x="16.4" y="37" width="7.2" height="1.4" rx=".7" fill="${c}" opacity=".6"/><rect x="16.4" y="40.2" width="7.2" height="1.4" rx=".7" fill="${c}" opacity=".6"/>
+<rect x="11.5" y="64.5" width="17" height="4" rx="1.6" fill="#0F1626" opacity=".75"/>
+<rect x="9.6" y="3.8" width="5" height="2.4" rx="1.2" fill="#FFF2B3"/><rect x="25.4" y="3.8" width="5" height="2.4" rx="1.2" fill="#FFF2B3"/>
+<rect x="8.6" y="68.6" width="4.2" height="2" rx="1" fill="#FF4D5E"/><rect x="27.2" y="68.6" width="4.2" height="2" rx="1" fill="#FF4D5E"/></svg>`;
+  };
   const BUS_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.3"/><circle cx="15.5" cy="19.5" r="1.3"/></svg>';
   // SG.map(el) → { stops(list), bus(pos, {label, mine}), buses(list), me(pos), fit(), destroy() }
   //   stops: [{ lat, lng, name, state: 'done'|'cur'|'dest'|'' }] (stops without a location are skipped)
@@ -437,8 +453,8 @@
           const k = String(b.id || b.label || i), to = L.latLng(b.pos.lat, b.pos.lng);
           let mk = marks.get(k);
           if (!mk) {
-            const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) })
-              .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -24], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
+            const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [56, 56], iconAnchor: [28, 28] }) })
+              .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -28], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
             mk = { m, at: Date.now() };
             marks.set(k, mk);
           } else {
