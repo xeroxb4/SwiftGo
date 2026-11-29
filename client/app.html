@@ -371,7 +371,7 @@ button.item:hover{border-color:var(--line2)}
   const dayLabel=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   const whenLabel=d=>{const t=new Date().toISOString().slice(0,10),tm=new Date(Date.now()+864e5).toISOString().slice(0,10);return d===t?'Today':d===tm?'Tomorrow':dayLabel(d);};
   const routeById=id=>S.routes.find(r=>r.id===id);
-  const ticketItem=t=>`<button class="item" data-ticket="${t.id}"><span class="ic" style="background:${esc((t.route&&t.route.color)||'#3D7BFF')}22;color:${esc((t.route&&t.route.color)||'#3D7BFF')}">${esc(t.route?t.route.code:'')}</span><span class="t"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${later(t)?whenLabel(t.serviceDate)+' · bus at '+esc(t.from)+' about '+esc(t.boardTime):live(t)?'Valid until '+SG.time(t.expiresAt):onRide(t)?'On board · '+(t.ride.stopsToGo<=1?'your stop is next':t.ride.stopsToGo+' stops to go'):statusText(t)}</span></span><span class="r">${money(t.fare)}</span></button>`;
+  const ticketItem=t=>`<button class="item" data-ticket="${t.id}"><span class="ic" style="background:${esc((t.route&&t.route.color)||'#3D7BFF')}22;color:${esc((t.route&&t.route.color)||'#3D7BFF')}">${esc(t.route?t.route.code:'')}</span><span class="t"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${later(t)?whenLabel(t.serviceDate)+' · bus at '+esc(t.from)+' about '+esc(t.boardTime):live(t)?'Valid until '+SG.time(t.expiresAt):onRide(t)?'On board · '+(t.ride.atStop?'at your stop':t.ride.stopsToGo<=1?'your stop is next':t.ride.stopsToGo+' stops to go'):statusText(t)}</span></span><span class="r">${money(t.fare)}</span></button>`;
   const statusText=t=>({used:'Used '+(t.usedAt?SG.when(t.usedAt):''),expired:'Expired',refunded:'Refunded',issued:new Date(t.expiresAt)<new Date()?'Expired':later(t)?'Booked':'Valid'}[t.status]);
   function bindTickets(v){v.querySelectorAll('[data-ticket]').forEach(b=>b.addEventListener('click',()=>go('ticket',{id:b.dataset.ticket})));}
 
@@ -380,7 +380,7 @@ button.item:hover{border-color:var(--line2)}
     const first=(S.user.name||'').split(' ')[0];
     const active=S.tickets.filter(ready),riding=S.tickets.filter(onRide),booked=S.tickets.filter(later).sort((a,b)=>a.validFrom.localeCompare(b.validFrom));
     v.innerHTML=`<div><p class="sub">${greet()}${first?', '+esc(first):''}</p><h1 class="h1">${riding.length?'Enjoy the ride':'Where are you going?'}</h1></div>
-      ${riding.map(t=>`<button class="item" data-ticket="${t.id}" style="border-color:rgba(22,199,132,.45);background:linear-gradient(140deg,rgba(22,199,132,.14),transparent 70%),var(--s1)"><span class="ic" style="background:rgba(22,199,132,.18);color:var(--go-2)">${esc(t.route?t.route.code:'')}</span><span class="t"><b>On board to ${esc(t.to)}</b><span>${t.ride.stopsToGo<=1?'Your stop is next':t.ride.stopsToGo+' stops to go'} · ${esc(t.ride.bus)}</span></span><span class="r" style="color:var(--go-2)">›</span></button>`).join('')}
+      ${riding.map(t=>`<button class="item" data-ticket="${t.id}" style="border-color:rgba(22,199,132,.45);background:linear-gradient(140deg,rgba(22,199,132,.14),transparent 70%),var(--s1)"><span class="ic" style="background:rgba(22,199,132,.18);color:var(--go-2)">${esc(t.route?t.route.code:'')}</span><span class="t"><b>On board to ${esc(t.to)}</b><span>${t.ride.atStop?'You are at your stop · staying on? Tap here':t.ride.stopsToGo<=1?'Your stop is next':t.ride.stopsToGo+' stops to go'} · ${esc(t.ride.bus)}</span></span><span class="r" style="color:var(--go-2)">›</span></button>`).join('')}
       <div class="wcard"><small>Wallet balance</small><div class="amt num">${money(S.user.balance)}</div>
         <div class="row"><button class="btn solid" id="hBuy">Buy a ticket</button><button class="btn" id="hTop">Top up</button></div></div>
       ${S.settings&&S.settings.paymentsMode==='demo'?'<p class="demo-note">● Pilot test mode: top-ups use demo money, not real cedis.</p>':''}
@@ -611,10 +611,34 @@ button.item:hover{border-color:var(--line2)}
   function rideCard(t){
     const r=t.ride,i=r.at,to=r.to;
     const show=r.stops.map((n,k)=>({n,k})).filter(x=>x.k>=Math.max(0,i-1)&&x.k<=to);
+    if(r.atStop)return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">You're at ${esc(t.to)}</div></div><span class="pill ok">Your stop</span></div>
+      <p class="hint" style="margin:.2rem 0 .9rem">Getting off? Have a good day. Changed your mind? Stay on and pay only from here to your new stop.</p>
+      <button class="btn primary block" id="bStay">Stay on to a later stop</button></div>`;
     return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">${r.stopsToGo<=0?'You\'re here':r.stopsToGo===1?'Next stop is yours':r.stopsToGo+' stops to go'}</div></div><span class="pill ok">Riding</span></div>
       ${r.stopsToGo===1?`<div class="alert"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v13M6 11l6 6 6-6"/></svg>Get ready: you get off at ${esc(t.to)}</div>`:''}
       <div class="prog">${show.map(x=>`<div class="p ${x.k<i?'done':x.k===i?'cur':''} ${x.k===to?'dest':''}"><i></i><span>${esc(x.n)}${x.k===i?' · bus is here':''}${x.k===to?' · your stop':''}</span></div>`).join('')}</div>
-      <p class="hint">The driver has your stop and will drop you there.</p></div>`;
+      <p class="hint">The driver has your stop and will drop you there.${r.changed?' Your stop was changed on this trip.':''}</p>
+      ${r.to<r.stops.length-1?'<button class="btn ghost block" id="bStay" style="margin-top:.7rem">Going further? Change your stop</button>':''}</div>`;
+  }
+  // Stay on past your stop: choose a later stop, pay only the extra part
+  async function stayOn(t,btn){
+    let key=SG.key();
+    try{
+      SG.busy(btn,true,'Loading');
+      const j=await api('GET','/tickets/'+t.id);const r=j.ticket.ride;SG.busy(btn,false);
+      if(!r||r.done){SG.toast('This trip has ended.','bad');await loadTickets();render();return;}
+      if(!r.later||!r.later.length){SG.toast('There are no later stops with a fare on this bus.','bad');return;}
+      const to=await SG.choose({title:'Where are you going now?',options:r.later.map(s=>({value:s.id,label:s.name,sub:'+ '+money(s.fare)+' from '+t.to}))});
+      if(!to)return;
+      const s=r.later.find(x=>x.id===to);
+      const ok=await SG.choose({title:`Stay on to ${s.name}?`,options:[{value:'y',label:`Pay ${money(s.fare)} and stay on`,sub:`From ${t.to} to ${s.name}, from your wallet (${money(S.user.balance)})`},{value:'n',label:'Cancel'}]});
+      if(ok!=='y')return;
+      SG.busy(btn,true,'Paying');
+      const k=await api('POST',`/tickets/${t.id}/extend`,{to,key});
+      S.user.balance=k.balance;paintBal();
+      const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=k.ticket;store.set('tickets',S.tickets);
+      SG.toast(`You're going to ${s.name} now. The driver has been told.`,'ok');render();
+    }catch(e){SG.busy(btn,false);SG.toast(e.message,'bad');if(e.code==='insufficient_funds')loadMe().then(paintBal);if(!e.offline)key=SG.key();}
   }
   function ticket(v){
     const t=S.tickets.find(x=>x.id===view.id);
@@ -640,6 +664,7 @@ button.item:hover{border-color:var(--line2)}
           <li><div><b>Ride and relax</b><span>The driver is told your stop and this screen shows how many stops are left.</span></div></li>
         </ol></div>`:''}`;
     const bkb=v.querySelector('#bk,#bkp');bkb.addEventListener('click',()=>t.pass?go('pass',{id:t.pass}):go('tickets'));
+    const bst=v.querySelector('#bStay');if(bst)bst.addEventListener('click',()=>stayOn(t,bst));
     if(ok&&!wait)busesFor(t).then(list=>{const box=v.querySelector('#buses');if(!box)return;
       box.innerHTML=list.length?list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`is ${b.away} stop${b.away>1?'s':''} away`}</b><span>${b.away<=0?'Get ready to board':'Now at '+esc(b.atName)}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}</span></span></div>`).join(''):'';
     }).catch(()=>{});
@@ -649,9 +674,10 @@ button.item:hover{border-color:var(--line2)}
   setInterval(async()=>{
     if(view.name!=='ticket'||!navigator.onLine||document.hidden||document.querySelector('.sheet'))return;
     try{const j=await api('GET','/tickets/'+view.id);const i=S.tickets.findIndex(x=>x.id===j.ticket.id);if(i<0)return;
-      const before=JSON.stringify([S.tickets[i].status,S.tickets[i].ride&&S.tickets[i].ride.at]);S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
+      const before=JSON.stringify([S.tickets[i].status,S.tickets[i].ride&&S.tickets[i].ride.at,S.tickets[i].ride&&S.tickets[i].ride.atStop,S.tickets[i].ride&&S.tickets[i].ride.done]);S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
       const r=j.ticket.ride;if(r&&r.stopsToGo===1&&lastNext!==j.ticket.id+r.at){lastNext=j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([200,100,200]);SG.toast('Your stop is next. Get ready to get off.','ok');}
-      if(before!==JSON.stringify([j.ticket.status,r&&r.at])||live(j.ticket))render();
+      if(r&&r.atStop&&lastNext!=='at'+j.ticket.id+r.at){lastNext='at'+j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([300,120,300]);SG.toast(`You're at ${j.ticket.to}. Staying on? Tap "Stay on".`,'ok');}
+      if(before!==JSON.stringify([j.ticket.status,r&&r.at,r&&r.atStop,r&&r.done])||live(j.ticket))render();
     }catch{}
   },15000);
 

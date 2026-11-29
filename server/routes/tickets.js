@@ -9,9 +9,13 @@ const { fareFor } = require('../lib/network');
 const { signTicket } = require('../lib/ticketsign');
 const config = require('../config');
 const { asyncRoute, httpError, isId } = require('../lib/util');
+const trips = require('../lib/trips');
 const { requireUser } = require('../middleware/auth');
 
 const router = express.Router();
+
+// A passenger can stay on past their stop while the bus is still there (or any time before it gets there)
+const STAY_WINDOW_MIN = 10;
 
 // Short human code, e.g. "K7Q-4M2" (no 0/O/1/I to avoid mix-ups)
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -60,6 +64,10 @@ async function present(t, withQr) {
     const trip = await Trip.findById(t.trip).populate('vehicle', 'label plate').populate('stops', 'name').lean();
     if (trip) {
       const to = trip.stops.findIndex((s) => String(s._id) === String(t.to._id || t.to));
+      const live = trip.status === 'active' && trip.startedAt >= new Date(Date.now() - trips.STALE_HOURS * 3600e3);
+      // Just dropped at their stop and the bus hasn't moved on: they can still choose to stay on
+      const atStop = !!t.alightedAt && trip.at === to && Date.now() - t.alightedAt.getTime() < STAY_WINDOW_MIN * 60e3;
+      const canStay = live && (!t.alightedAt || atStop) && to < trip.stops.length - 1;
       out.ride = {
         status: trip.status,
         bus: trip.vehicle ? trip.vehicle.label || trip.vehicle.plate : 'Bus',
@@ -70,8 +78,18 @@ async function present(t, withQr) {
         stops: trip.stops.map((s) => s.name),
         at: trip.at,
         to,
-        done: !!t.alightedAt || trip.status !== 'active',
+        atStop,
+        done: !canStay,
       };
+      // Stops further on they can stay on to, with the extra fare from their current stop
+      if (canStay && withQr) {
+        out.ride.later = [];
+        for (let k = Math.max(to, trip.at) + 1; k < trip.stops.length; k++) {
+          const extra = await fareFor(t.route._id || t.route, t.to._id || t.to, trip.stops[k]._id);
+          if (extra != null) out.ride.later.push({ id: String(trip.stops[k]._id), name: trip.stops[k].name, fare: extra });
+        }
+      }
+      if (t.changes && t.changes.length) out.ride.changed = t.changes.length;
     }
   }
   return out;
@@ -128,6 +146,55 @@ router.post(
     }
     const balance = (await User.findById(req.user._id)).balance;
     res.status(201).json({ ticket: await present(ticket, true), balance });
+  })
+);
+
+// Stay on the bus past your stop: pay the fare from your current stop to the new one.
+// Allowed before the bus reaches your stop, or at your stop while the bus is still there.
+router.post(
+  '/:id/extend',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    const { to: newTo, key } = req.body || {};
+    if (!isId(req.params.id) || !isId(newTo)) throw httpError(400, 'Choose the stop you are going to now.');
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(key || ''))) throw httpError(400, 'Something went wrong. Please refresh and try again.');
+    const t = await Ticket.findOne({ _id: req.params.id, user: req.user._id });
+    if (!t) throw httpError(404, 'Ticket not found.');
+    const reference = `ext_${t._id}_${key}`;
+    const done = await Transaction.findOne({ reference }).lean();
+    if (done) {
+      if (done.status !== 'success') throw httpError(409, 'This change did not go through. Please try again.');
+      return res.json({ ticket: await present(await Ticket.findById(t._id), true), balance: (await User.findById(req.user._id)).balance, replay: true });
+    }
+    if (t.status !== 'used' || !t.trip) throw httpError(409, 'You can change your stop once you are on the bus.');
+    const trip = await Trip.findOne(trips.activeFilter({ _id: t.trip })).lean();
+    if (!trip) throw httpError(409, 'This trip has ended.');
+    const from = trips.idx(trip, t.to);
+    const k = trips.idx(trip, newTo);
+    if (k < 0) throw httpError(400, 'That stop is not on this bus’s way.');
+    if (k <= from) throw httpError(400, 'Choose a stop after your current one.');
+    if (k <= trip.at) throw httpError(400, 'The bus has already passed that stop.');
+    const wasDropped = !!t.alightedAt;
+    if (wasDropped && !(trip.at === from && Date.now() - t.alightedAt.getTime() < STAY_WINDOW_MIN * 60e3))
+      throw httpError(409, 'You have already got off. Buy a new ticket for the rest of your journey.');
+    const extra = await fareFor(t.route, t.to, newTo);
+    if (extra == null) throw httpError(404, 'There is no fare to that stop yet.');
+
+    const route = await Route.findById(t.route).select('code').lean();
+    const { txn } = await wallet.debit({ user: req.user._id, amount: extra, reference, note: `${route ? route.code : ''} stayed on (${t.code})` });
+    // Only change the ticket if nobody else changed it meanwhile; otherwise give the money back
+    const updated = await Ticket.findOneAndUpdate(
+      { _id: t._id, to: t.to, alightedAt: wasDropped ? t.alightedAt : null, status: 'used' },
+      { $set: { to: newTo, alightedAt: null }, $inc: { fare: extra }, $push: { changes: { from: t.to, to: newTo, fare: extra, at: new Date() } } },
+      { returnDocument: 'after' }
+    );
+    if (!updated) {
+      await wallet.refund({ user: req.user._id, amount: extra, reference: `rf_${reference}`, ticket: t._id, note: 'Stop change did not go through' });
+      throw httpError(409, 'Your trip changed while we were saving. Please check it and try again.');
+    }
+    await Transaction.updateOne({ _id: txn._id }, { ticket: t._id });
+    if (wasDropped) await Trip.updateOne({ _id: trip._id, alighted: { $gt: 0 } }, { $inc: { alighted: -1 } });
+    res.json({ ticket: await present(updated, true), balance: (await User.findById(req.user._id)).balance, extra });
   })
 );
 

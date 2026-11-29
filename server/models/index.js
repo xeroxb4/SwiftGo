@@ -121,6 +121,8 @@ const TicketSchema = new Schema(
     driver: { type: ObjectId, ref: 'User' },
     trip: { type: ObjectId, ref: 'Trip', index: true }, // the bus run they boarded
     alightedAt: { type: Date }, // when the driver dropped them at their stop
+    // Stayed on past their stop: each change of destination and the extra fare paid for it
+    changes: [{ _id: false, from: { type: ObjectId, ref: 'Stop' }, to: { type: ObjectId, ref: 'Stop' }, fare: Number, at: Date }],
     // Booked seats (from a pass): one ticket per day, valid around its departure time
     pass: { type: ObjectId, ref: 'Pass', index: true },
     departure: { type: ObjectId, ref: 'Departure' },

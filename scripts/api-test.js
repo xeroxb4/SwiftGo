@@ -172,6 +172,18 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('POST', '/api/driver/validate', { token: TC.token, trip: TRIP.id, clientId: key() }, DR); ok('stop already passed rejected', j.result === 'stop_passed', j);
     [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('passenger sees stops to go', j.ticket.ride && j.ticket.ride.stopsToGo === 1 && j.ticket.ride.atName === 'Bravo', j.ticket.ride);
     [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 2 }, DR); ok('arrive at Charlie: driver told to drop Ama', j.dropped.length === 1 && j.dropped[0].code === TA.code && j.dropped[0].name === 'Ama' && j.trip.onBoard === 0, j);
+    // Ama changes her mind at Charlie and stays on to Delta, paying only Charlie → Delta
+    await call('PUT', `/api/admin/routes/${R}/fares`, { items: [{ a: st[2], b: st[3], price: 2 }] }, OP);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('at her stop she can still stay on', j.ticket.ride.atStop === true && j.ticket.ride.done === false && j.ticket.ride.later.length === 1 && j.ticket.ride.later[0].fare === 200, j.ticket.ride);
+    [s, j] = await call('POST', `/api/tickets/${TC.id}/extend`, { to: st[3], key: key() }, P); ok('not on the bus yet: cannot change stop', s === 409, j);
+    [s, j] = await call('POST', `/api/tickets/${TA.id}/extend`, { to: st[1], key: key() }, P); ok('cannot go back to an earlier stop', s === 400, j);
+    const balBefore = (await call('GET', '/api/wallet', null, P))[1].balance, ek = key();
+    [s, j] = await call('POST', `/api/tickets/${TA.id}/extend`, { to: st[3], key: ek }, P);
+    ok('stays on to Delta, pays only the extra part', s === 200 && j.ticket.to === 'Delta' && j.ticket.fare === 700 && j.extra === 200 && j.balance === balBefore - 200 && j.ticket.ride.atStop === false && j.ticket.ride.stopsToGo === 1, j);
+    [s, j] = await call('POST', `/api/tickets/${TA.id}/extend`, { to: st[3], key: ek }, P); ok('retried change: no double charge', s === 200 && j.replay === true && j.balance === balBefore - 200, j);
+    [s, j] = await call('GET', '/api/driver/trips/current', null, DR); ok('driver sees her back on board for Delta', j.trip.onBoard === 1 && j.trip.drops[3] === 1 && j.trip.manifest.find((p) => p.code === TA.code).to === st[3], j.trip);
+    [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3 }, DR); ok('dropped at Delta', j.dropped.length === 1 && j.dropped[0].code === TA.code, j);
+    [s, j] = await call('POST', `/api/tickets/${TA.id}/extend`, { to: st[3], key: key() }, P); ok('last stop: nowhere further to go', s === 400 || s === 409, j);
     [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride finished for passenger', j.ticket.ride.done === true);
     [s, j] = await call('POST', '/api/driver/lookup', { code: TC.code.replace('-', '').toLowerCase() }, DR); ok('typed code finds ticket', s === 200 && j.token === TC.token);
     // a second trip, worked offline, synced later

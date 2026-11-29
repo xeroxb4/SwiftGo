@@ -282,6 +282,15 @@ body{min-height:100dvh}
     // keep passengers scanned offline that the server hasn't seen yet
     const pending=queue().filter(x=>(x.kind||'scan')==='scan').length;
     if(pending&&trip){const ids=new Set(t.manifest.map(p=>p.id));trip.manifest.filter(p=>!ids.has(p.id)).forEach(p=>t.manifest.push(p));}
+    // A passenger chose to stay on past their stop (and paid for it): tell the driver
+    if(trip&&trip.id===t.id){const old=new Map(trip.manifest.map(p=>[p.id,p.to]));
+      const moved=t.manifest.filter(p=>old.has(p.id)&&old.get(p.id)!==p.to&&!p.alightedAt);
+      if(moved.length){const nm=id=>(t.stops.find(s=>s.id===id)||{}).name||'a later stop';
+        moved.forEach(p=>SG.toast(`${p.name||'A passenger'} (${p.code}) is staying on to ${nm(p.to)}. Paid.`,'ok'));
+        if(navigator.vibrate)navigator.vibrate([150,80,150]);
+        // still showing the DROP OFF list: take them off it
+        const names=showing&&$('res').classList.contains('drop')&&$('res').querySelector('.names');
+        if(names)moved.forEach(p=>[...names.children].forEach(r=>{if(r.textContent.includes(p.code))r.remove();}));}}
     trip=t;saveTrip();if(!showing&&$('camWrap').hidden)render();
   }
 
@@ -313,7 +322,7 @@ body{min-height:100dvh}
     }catch{}
     syncing=false;paintSync();
   }
-  addEventListener('online',sync);addEventListener('offline',paintSync);setInterval(sync,25000);$('bSync').addEventListener('click',sync);
+  addEventListener('online',sync);addEventListener('offline',paintSync);setInterval(sync,15000);$('bSync').addEventListener('click',sync);
 
   // ---------- checking a ticket ----------
   const used=()=>store.get('used',{}); // ticketId -> expiry (seconds)
