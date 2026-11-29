@@ -421,7 +421,7 @@
     const L = await loadLeaflet();
     el.classList.add('sgmap');
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([5.6, -0.1], 11); // Greater Accra until we know more
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(m);
     let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false, touched = 0;
     const marks = new Map(); // bus id → { m: marker, at, raf, bearing }
     let pathLine = null, trackLine = null, roadPts = null, cum = null, trackTo = null, trackKey = null, trackBack = false;

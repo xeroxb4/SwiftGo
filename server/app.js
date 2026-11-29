@@ -10,7 +10,8 @@ const { HttpError } = require('./lib/util');
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+// strict-origin-when-cross-origin (same as Vercel): map tile servers need to see which site the map is on
+app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false, referrerPolicy: { policy: 'strict-origin-when-cross-origin' } }));
 
 // Webhooks need the raw body, so they come before the JSON parser
 app.use('/api/webhooks', async (req, res, next) => {
