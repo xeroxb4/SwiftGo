@@ -378,7 +378,17 @@
 .sg-me{width:16px;height:16px;border-radius:50%;background:#3D9BFF;border:3px solid #fff;box-shadow:0 0 0 6px rgba(61,155,255,.25)}
 .sg-stop{width:12px;height:12px;border-radius:50%;background:#0D1424;border:3px solid #8E98AD}
 .sg-stop.done{border-color:#5E6880;opacity:.7}.sg-stop.cur{border-color:#3D7BFF}.sg-stop.dest{border-color:#16C784;width:16px;height:16px;background:#16C784}
-.sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}`;
+.sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}
+.sg-pick{position:relative;width:26px;height:26px}
+.sg-pick::before{content:'';position:absolute;inset:-7px;border-radius:50%;background:rgba(61,123,255,.22);animation:sgpick 1.8s ease-out infinite}
+.sg-pick i{position:absolute;inset:0;border-radius:50%;background:#0A0F1C;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.sg-pick i::after{content:'';position:absolute;inset:5px;border-radius:50%;background:#fff}
+.sg-drop{width:20px;height:20px;background:#0A0F1C;border:4px solid #fff;border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,.45);box-sizing:content-box;margin:-4px}
+.sg-drop::after{content:'';display:block;width:6px;height:6px;margin:7px;background:#fff;border-radius:1px}
+@keyframes sgpick{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.sgmap .leaflet-tooltip.sg-tip{background:#0A0F1C;color:#fff;border:0;border-radius:8px;padding:4px 8px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.sgmap .leaflet-tooltip.sg-tip::before{border-top-color:#0A0F1C}
+.sgmap .leaflet-tooltip.sg-tip small{display:block;font-weight:500;opacity:.75;font-size:10px}`;
       document.head.appendChild(st);
     }));
   // Top view of a minibus pointing up (north), in the route's colour; turned to the bus's heading.
@@ -409,7 +419,7 @@
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false, touched = 0;
     const marks = new Map(); // bus id → { m: marker, at, raf, bearing }
-    let pathLine = null, trackLine = null, roadPts = null, cum = null, trackTo = null, trackKey = null;
+    let pathLine = null, trackLine = null, roadPts = null, cum = null, trackTo = null, trackKey = null, trackBack = false;
     // ---- distances along the road (metres), so the bus can drive on the line ----
     const segLen = (a, b) => { const x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180) * 111320, y = (b[0] - a[0]) * 110540; return Math.hypot(x, y); };
     const prep = () => { cum = [0]; for (let i = 1; i < roadPts.length; i++) cum[i] = cum[i - 1] + segLen(roadPts[i - 1], roadPts[i]); };
@@ -443,6 +453,33 @@
       return d1 <= d2 ? out : out.reverse();
     };
     const ON_ROAD_M = 120; // a GPS fix this close to the road is put on the road
+    // every place the road passes within maxOff metres of (lat,lng): [{ d, off }] (one per pass)
+    const passesNear = (lat, lng, maxOff) => {
+      const kx = Math.cos(lat * Math.PI / 180) * 111320, ky = 110540, hits = [];
+      for (let i = 1; i < roadPts.length; i++) {
+        const a = roadPts[i - 1], b = roadPts[i];
+        const ax = (a[1] - lng) * kx, ay = (a[0] - lat) * ky, bx = (b[1] - lng) * kx, by = (b[0] - lat) * ky;
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+        const off = Math.hypot(ax + t * dx, ay + t * dy);
+        if (off <= maxOff) {
+          const d = cum[i - 1] + t * (cum[i] - cum[i - 1]), last = hits[hits.length - 1];
+          if (last && d - last.d < 150) { if (off < last.off) { last.d = d; last.off = off; } } // same pass
+          else hits.push({ d, off });
+        }
+      }
+      return hits;
+    };
+    // where on the road the bus will reach this stop: the first pass ahead of it (or the nearest if none is ahead)
+    const stopOnRoad = (stop, fromD, back) => {
+      const near = passesNear(stop.lat, stop.lng, 150);
+      if (!near.length) { const z = snapTo(stop.lat, stop.lng); return z.off <= 250 ? z : null; }
+      if (fromD == null) return near.reduce((x, y) => (y.off < x.off ? y : x));
+      const ahead = near.filter((h) => (back ? h.d <= fromD + 30 : h.d >= fromD - 30));
+      const pool = ahead.length ? ahead : near;
+      return pool.reduce((x, y) => (Math.abs(y.d - fromD) < Math.abs(x.d - fromD) ? y : x));
+    };
+    let walkLine = null;
     // which way the line goes here, as you see it on screen: look a little ahead and behind along the road
     // (wider when zoomed out), so a roundabout or a tiny bend doesn't turn the bus sideways
     const headingAt = (d, back) => {
@@ -453,10 +490,16 @@
     };
     // redraw the bold line from the tracked bus to where you're going (it shrinks as the bus drives)
     const drawTrack = (fromLL, fromD) => {
-      if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; return; }
-      let pts;
-      if (roadPts && fromD != null) { const z = snapTo(trackTo.lat, trackTo.lng); pts = z.off < ON_ROAD_M * 2 ? [...sliceRoad(fromD, z.d), [trackTo.lat, trackTo.lng]] : [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]]; }
-      else pts = [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]];
+      if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; walkLine && walkLine.remove(); walkLine = null; return; }
+      let pts, walk = null;
+      const z = roadPts && fromD != null ? stopOnRoad(trackTo, fromD, trackBack) : null;
+      if (z) {
+        pts = sliceRoad(fromD, z.d);
+        const end = pointAt(z.d);
+        if (z.off > 12) walk = [[end.lat, end.lng], [trackTo.lat, trackTo.lng]];
+      } else pts = [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]];
+      if (walk) { if (walkLine) walkLine.setLatLngs(walk); else walkLine = L.polyline(walk, { color: '#0A0F1C', weight: 3, opacity: 0.8, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(m); }
+      else if (walkLine) { walkLine.remove(); walkLine = null; }
       if (trackLine) trackLine.setLatLngs(pts);
       else trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
     };
@@ -489,7 +532,15 @@
         stopLayer.clearLayers();
         const ok = (list || []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lng));
         if (ok.length > 1 && !roadPts) L.polyline(ok.map((s) => [s.lat, s.lng]), { color: '#3D7BFF', weight: 4, opacity: 0.55 }).addTo(stopLayer);
-        ok.forEach((s) => L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="sg-stop ${s.state || ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip(esc(s.name || ''), { direction: 'top', offset: [0, -8], permanent: s.state === 'dest' || s.state === 'cur' }).addTo(stopLayer));
+        ok.forEach((s) => {
+          if (s.state === 'pick' || s.state === 'drop') {
+            const pick = s.state === 'pick';
+            L.marker([s.lat, s.lng], { zIndexOffset: 800, icon: L.divIcon({ className: '', html: pick ? '<div class="sg-pick"><i></i></div>' : '<div class="sg-drop"></div>', iconSize: pick ? [26, 26] : [20, 20], iconAnchor: pick ? [13, 13] : [10, 10] }) })
+              .bindTooltip(`<small>${pick ? 'Pick-up' : 'Drop-off'}</small>${esc(s.name || '')}`, { direction: 'top', offset: [0, pick ? -15 : -12], permanent: true, className: 'sg-tip' }).addTo(stopLayer);
+            return;
+          }
+          L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="sg-stop ${s.state || ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip(esc(s.name || ''), { direction: 'top', offset: [0, -8], permanent: s.state === 'dest' || s.state === 'cur' }).addTo(stopLayer);
+        });
         return api;
       },
       // buses: [{ id, pos, label, mine, here }] — each bus glides to its new position and turns to face where it's going
@@ -499,10 +550,23 @@
         for (const [k, mk] of marks) if (!keep.has(k)) { busLayer.removeLayer(mk.m); marks.delete(k); }
         want.forEach((b, i) => {
           const k = String(b.id || b.label || i);
-          const sn = roadPts ? snapTo(b.pos.lat, b.pos.lng) : null, onRoad = sn && sn.off <= ON_ROAD_M;
+          const prev = marks.get(k);
+          let sn = null;
+          if (roadPts) {
+            const near = passesNear(b.pos.lat, b.pos.lng, ON_ROAD_M);
+            if (!near.length) sn = snapTo(b.pos.lat, b.pos.lng);
+            else if (prev && prev.d != null) {
+              // how plausible is each place on the road, given where the bus was: a little ahead is best,
+              // going backwards or jumping far is unlikely (a dual carriageway or a loop is right next to it)
+              const dir = (prev.back != null ? prev.back : !!b.back) ? -1 : 1;
+              const score = (h) => { const step = (h.d - prev.d) * dir; return h.off + (step < -40 ? 2000 + Math.abs(step) : step > 3000 ? step : Math.abs(step) * 0.05); };
+              sn = near.reduce((x, y) => (score(y) < score(x) ? y : x));
+            } else sn = near.reduce((x, y) => (y.off < x.off ? y : x));
+          }
+          const onRoad = sn && sn.off <= ON_ROAD_M;
           const to = onRoad ? (() => { const p = pointAt(sn.d); return L.latLng(p.lat, p.lng); })() : L.latLng(b.pos.lat, b.pos.lng);
-          if (b.track) trackKey = k;
-          let mk = marks.get(k);
+          if (b.track) { trackKey = k; trackBack = !!b.back; }
+          let mk = prev;
           if (!mk) {
             const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [56, 56], iconAnchor: [28, 28] }) })
               .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -28], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
@@ -516,7 +580,7 @@
             const veh = () => { const e = mk.m.getElement && mk.m.getElement(); return e && e.querySelector('.sg-veh'); };
             if (onRoad && mk.d != null && Math.abs(sn.d - mk.d) > 1 && Math.abs(sn.d - mk.d) < 30000) {
               // drive along the road from where it is to the new spot, turning with each bend
-              const d0 = mk.d, d1 = sn.d, back = d1 < d0, t0 = performance.now();
+              const d0 = mk.d, d1 = sn.d, back = mk.back != null && Math.abs(d1 - d0) < 40 ? mk.back : b.back != null ? !!b.back : d1 < d0, t0 = performance.now();
               cancelAnimationFrame(mk.raf);
               const step = (t) => {
                 const f = Math.min(1, (t - t0) / gap), d = d0 + (d1 - d0) * f, p = pointAt(d);
@@ -553,6 +617,12 @@
       follow(points, o = {}) {
         const a = (points || []).filter((p) => p && Number.isFinite(p.lat)).map((p) => L.latLng(p.lat, p.lng));
         if (!a.length || Date.now() - touched < 20000) return api;
+        // already comfortably in view (and not tiny): leave the map still, so nothing jumps
+        const size = m.getSize(), inner = L.bounds(L.point(60, 70 + (o.top || 0)), L.point(size.x - 60, size.y - 40 - (o.bottom || 0)));
+        const px = a.map((p) => m.latLngToContainerPoint(p));
+        const allIn = px.every((p) => inner.contains(p));
+        const spread = px.length > 1 ? Math.max(...px.map((p) => p.x)) - Math.min(...px.map((p) => p.x)) + Math.max(...px.map((p) => p.y)) - Math.min(...px.map((p) => p.y)) : 999;
+        if (allIn && (spread > 120 || m.getZoom() >= 16)) return api;
         m._flying = true; setTimeout(() => { m._flying = false; }, 1200);
         if (a.length === 1) { const sz = m.getSize(); m.panTo(m.unproject(m.project(a[0]).add([0, (o.bottom || 0) / 2 - (o.top || 0) / 2])), { animate: true }); void sz; } else m.flyToBounds(L.latLngBounds(a), { paddingTopLeft: [70, 70 + (o.top || 0)], paddingBottomRight: [70, 40 + (o.bottom || 0)], maxZoom: 16, duration: 0.8 });
         return api;

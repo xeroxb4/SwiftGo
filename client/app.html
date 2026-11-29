@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=12">
+<link rel="stylesheet" href="/assets/sg.css?v=13">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -266,7 +266,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=12"></script>
+<script src="/assets/sg.js?v=13"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -802,12 +802,12 @@ button.item:hover{border-color:var(--line2)}
     if(!trk||trk!==k)return;
     if(t.ride&&!t.ride.done){mode='ride';const rd=t.ride;eta=rd.stopsToGo>0?etaMin(r,null,rd.at,rd.to,rd.pos,rd.perStop,rd.coords):0;
       bus={pos:rd.pos,plate:rd.plate,bus:rd.bus,driver:rd.card,away:rd.stopsToGo,direction:rd.direction};target=rd.coords&&rd.coords[rd.to];
-      stops=rd.stops.map((n,i)=>({name:n,...(rd.coords&&rd.coords[i]||{}),state:i===rd.to?'dest':i===rd.at?'cur':''})).filter(s=>s.state);}
+      stops=rd.stops.map((n,i)=>({name:n,...(rd.coords&&rd.coords[i]||{}),state:i===rd.to?'drop':''})).filter(s=>s.state);}
     else if(t.status==='used'){paintSheet(k,t,'done');return;}
     else if(!live(t)){paintSheet(k,t,'closed');return;}
     else{const list=await busesFor(t).catch(()=>[]);if(!trk||trk!==k)return;bus=list[0]||null;eta=bus?bus.eta:null;
       const a=r&&r.stops.find(s=>s.name===t.from),b=r&&r.stops.find(s=>s.name===t.to);
-      target=a&&Number.isFinite(a.lat)?a:null;stops=[a&&{...a,state:'cur'},b&&{...b,state:'dest'}].filter(Boolean);}
+      target=a&&Number.isFinite(a.lat)?a:null;stops=[a&&{...a,state:'pick'},b&&{...b,state:'drop'}].filter(Boolean);}
     k.target=target;
     if(k.map){k.map.stops(stops);
       k.map.buses(bus&&bus.pos?[{id:'trk',track:true,back:bus.direction==='down',pos:bus.pos,mine:mode==='ride',here:mode==='wait'&&bus.away<=0,color:(t.route&&t.route.color)||'#3D7BFF',label:mode==='ride'?'Your bus':bus.away<=0?'Here':`${eta} min`,showLabel:true}]:[]);
