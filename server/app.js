@@ -36,7 +36,8 @@ app.get('/api/health', async (req, res) => {
     db = 'unavailable';
   }
   const problems = config.problems();
-  res.json({ ok: true, db, ready: db === 'connected' && problems.length === 0, payments: config.paymentsMode, ...(config.isProduction ? {} : { problems }) });
+  const tickets = require('./lib/ticketsign').keysWork() ? 'ok' : 'keys_not_working';
+  res.json({ ok: true, db, tickets, ready: db === 'connected' && problems.length === 0 && tickets === 'ok', payments: config.paymentsMode, ...(config.isProduction ? {} : { problems }) });
 });
 
 app.use('/api', async (req, res, next) => {

@@ -163,7 +163,11 @@ body{min-height:100dvh}
     try{boot=await api('GET','/driver/bootstrap');store.set('boot',boot);
       // the server knows best, unless we have offline work still to send for our trip
       if(!queue().length){trip=boot.trip;saveTrip();}
-    }catch(e){if(!boot){SG.toast(e.message,'bad');return;}}
+    }catch(e){if(!boot){
+      // nothing saved on this phone yet: say so plainly instead of leaving a blank screen
+      $('vMain').innerHTML=`<div class="card2" style="text-align:center;padding:1.6rem 1.2rem"><h2 style="font-size:1.2rem;margin-bottom:.5rem">Couldn't load your bus list</h2><p class="muted" style="margin-bottom:1.1rem">${esc(e.offline?'You are offline. Connect to the internet once to set up this phone.':e.message)}</p><button class="btn primary block" id="bRetry">Try again</button></div>`;
+      $('bRetry').addEventListener('click',e2=>{SG.busy(e2.currentTarget,true,'Loading');start();});
+      return;}}
     key=await crypto.subtle.importKey('jwk',{...boot.publicKey,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
     if(!vehicle||!boot.vehicles.some(v=>v.id===vehicle))vehicle=trip?trip.vehicle.id:null;
     render();paintSync();sync();refreshToday();

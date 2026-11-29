@@ -1,6 +1,17 @@
 // All settings in one place, read from environment variables.
 const env = process.env;
 
+// Ticket keys pasted into a dashboard often lose their "-----BEGIN … KEY-----" lines or newlines.
+// Rebuild a proper PEM from whatever is there: the base64 body is what matters.
+function pem(raw, label) {
+  const s = String(raw || '').replace(/\\n/g, '\n').trim();
+  if (!s) return '';
+  const body = s.replace(/-----(BEGIN|END)[^-]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!body) return '';
+  if (label === 'PRIVATE KEY' && body.startsWith('MHc')) label = 'EC PRIVATE KEY'; // older "SEC1" form
+  return `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
+}
+
 const config = {
   isProduction: env.NODE_ENV === 'production' || !!env.VERCEL || !!env.RENDER,
   mongoUri: env.MONGODB_URI || '',
@@ -8,8 +19,8 @@ const config = {
   sessionSecret: env.SESSION_SECRET || '',
   sessionDays: 30,
   googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(), // "Continue with Google" (OAuth web client id)
-  ticketPrivateKey: (env.TICKET_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
-  ticketPublicKey: (env.TICKET_PUBLIC_KEY || '').replace(/\\n/g, '\n'),
+  ticketPrivateKey: pem(env.TICKET_PRIVATE_KEY, 'PRIVATE KEY'),
+  ticketPublicKey: pem(env.TICKET_PUBLIC_KEY, 'PUBLIC KEY'),
   ticketValidMinutes: Math.max(10, Number(env.TICKET_VALID_MINUTES) || 120),
   otpProvider: env.OTP_PROVIDER || 'console',
   otpDevEcho: env.OTP_DEV_ECHO === 'true',

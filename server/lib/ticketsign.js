@@ -56,4 +56,14 @@ function publicJwk() {
   return keys().publicKey.export({ format: 'jwk' });
 }
 
-module.exports = { signTicket, verifyTicket, publicJwk };
+// Can tickets be signed and checked? (the two keys load and belong together). Used by /api/health.
+function keysWork() {
+  try {
+    const t = signTicket({ _id: 'x', route: 'r', from: 'a', to: 'b', fare: 1, expiresAt: Date.now() + 60000 });
+    return !!verifyTicket(t);
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { signTicket, verifyTicket, publicJwk, keysWork };

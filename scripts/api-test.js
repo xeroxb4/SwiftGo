@@ -50,6 +50,14 @@ const srv = app.listen(0, async () => {
     await mongoose.connection.db.dropDatabase();
     for (const m of Object.values(require(root + '/server/models'))) await m.syncIndexes(); // rebuild unique rules after the wipe
     const [, h] = await call('GET', '/api/health'); ok('health ready', h.ready, h);
+    ok('ticket keys work', h.tickets === 'ok', h);
+    {
+      // keys pasted without their BEGIN/END lines (as they often arrive from a dashboard) still work
+      const bare = (k) => k.replace(/-----[^-]+-----/g, '').trim().replace(/\n/g, '\n');
+      const env = { ...process.env, TICKET_PRIVATE_KEY: bare(process.env.TICKET_PRIVATE_KEY), TICKET_PUBLIC_KEY: bare(process.env.TICKET_PUBLIC_KEY) };
+      const outp = require('child_process').execFileSync(process.execPath, ['-e', `console.log(require(${JSON.stringify(root + '/server/lib/ticketsign')}).keysWork())`], { env }).toString().trim();
+      ok('ticket keys without BEGIN/END lines still work', outp === 'true', outp);
+    }
 
     await User.create({ phone: '+233200000001', name: 'Op', role: 'admin', pinHash: hashPin('1234') });
     await User.create({ phone: '+233200000002', name: 'Kofi', role: 'driver', pinHash: hashPin('5678') });
