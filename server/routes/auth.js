@@ -9,15 +9,16 @@ const otp = require('../lib/otp');
 const mail = require('../lib/mail');
 const sessions = require('../lib/sessions');
 const { checkPin } = require('../lib/pins');
+const google = require('../lib/google');
 const config = require('../config');
 const { asyncRoute, httpError, normalizePhone } = require('../lib/util');
 const { requireUser } = require('../middleware/auth');
 
 const router = express.Router();
 const limit = (n, minutes, message) =>
-  rateLimit({ windowMs: minutes * 60 * 1000, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: message } });
+  rateLimit({ windowMs: minutes * 60 * 1000, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: message }, skip: () => process.env.NODE_ENV === 'test' }); // off only for the automated tests
 
-const publicUser = (u) => ({ id: String(u._id), phone: u.phone || '', email: u.email || '', name: u.name, role: u.role, balance: u.balance });
+const publicUser = (u) => ({ id: String(u._id), phone: u.phone || '', email: u.email || '', name: u.name, role: u.role, balance: u.balance, hasPin: u.role === 'passenger' ? !!u.pinHash : undefined, google: !!u.googleSub });
 const normalizeEmail = (v) => {
   const e = String(v || '').trim().toLowerCase();
   return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) ? e : null;
@@ -43,11 +44,11 @@ async function checkCode(to, code) {
   }
   await Otp.deleteMany({ to });
 }
-async function signedIn(res, user) {
+async function signedIn(res, user, extra = {}) {
   if (user.status !== 'active') throw httpError(403, 'This account is suspended. Please contact SwiftGo support.');
   user.lastSeenAt = new Date();
   await user.save();
-  res.json({ token: sessions.issue(user), user: publicUser(user), isNew: !user.name || !user.phone });
+  res.json({ token: sessions.issue(user), user: publicUser(user), isNew: !user.name || !user.phone, ...extra });
 }
 
 const requestLimit = limit(8, 15, 'Too many code requests. Please wait a few minutes and try again.');
@@ -88,6 +89,70 @@ router.post(
         user = await User.findOne({ email }); // created at the same moment by a double tap
       }
     }
+    user.codeLoginAt = new Date();
+    user.pinFails = 0;
+    user.pinLockedUntil = undefined;
+    await signedIn(res, user);
+  })
+);
+
+// Does this email have an account, and can it sign in with a PIN? (decides which screen comes next)
+router.post(
+  '/email/check',
+  limit(30, 15, 'Too many attempts. Please wait a few minutes and try again.'),
+  asyncRoute(async (req, res) => {
+    const email = normalizeEmail(req.body && req.body.email);
+    if (!email) throw httpError(400, 'Enter a valid email address, e.g. ama@gmail.com.');
+    const u = await User.findOne({ email, role: 'passenger' }).select('pinHash').lean();
+    res.json({ email, exists: !!u, hasPin: !!(u && u.pinHash), google: !!config.googleClientId });
+  })
+);
+
+// Email + PIN: quick sign-in for passengers who set a PIN. 5 wrong tries lock PIN sign-in for 15 minutes.
+router.post(
+  '/email/pin',
+  verifyLimit,
+  asyncRoute(async (req, res) => {
+    const email = normalizeEmail(req.body && req.body.email);
+    const pin = String((req.body && req.body.pin) || '');
+    const user = email && (await User.findOne({ email, role: 'passenger' }));
+    if (!user || !user.pinHash) throw httpError(400, 'Sign in with an email code first, then set a PIN.');
+    if (user.pinLockedUntil && user.pinLockedUntil > new Date()) throw httpError(429, 'Too many wrong PINs. Use "Email me a code" instead, or wait 15 minutes.');
+    if (!checkPin(pin, user.pinHash)) {
+      user.pinFails = (user.pinFails || 0) + 1;
+      if (user.pinFails >= 5) {
+        user.pinFails = 0;
+        user.pinLockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+      }
+      await user.save();
+      throw httpError(401, user.pinLockedUntil && user.pinLockedUntil > new Date() ? 'Too many wrong PINs. Use "Email me a code" instead, or wait 15 minutes.' : 'That PIN is not right.');
+    }
+    user.pinFails = 0;
+    user.pinLockedUntil = undefined;
+    await signedIn(res, user);
+  })
+);
+
+// ---------- Continue with Google ----------
+router.post(
+  '/google',
+  verifyLimit,
+  asyncRoute(async (req, res) => {
+    if (!config.googleClientId) throw httpError(400, 'Google sign-in is not switched on.');
+    const g = await google.verify(req.body && req.body.credential);
+    if (!g) throw httpError(401, 'Google sign-in did not work. Please try again, or use your email.');
+    let user = (await User.findOne({ googleSub: g.sub })) || (await User.findOne({ email: g.email }));
+    if (user && user.role !== 'passenger') throw httpError(403, 'This email belongs to a SwiftGo staff account. Please use staff sign-in.');
+    if (!user) {
+      try {
+        user = await User.create({ email: g.email, name: g.name, googleSub: g.sub, role: 'passenger' });
+      } catch (err) {
+        if (err.code !== 11000) throw err;
+        user = await User.findOne({ email: g.email });
+      }
+    }
+    if (!user.googleSub) user.googleSub = g.sub;
+    if (!user.name && g.name) user.name = g.name;
     await signedIn(res, user);
   })
 );

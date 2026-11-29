@@ -7,6 +7,7 @@ const config = {
   mongoDb: env.MONGODB_DB || 'swiftgo',
   sessionSecret: env.SESSION_SECRET || '',
   sessionDays: 30,
+  googleClientId: (env.GOOGLE_CLIENT_ID || '').trim(), // "Continue with Google" (OAuth web client id)
   ticketPrivateKey: (env.TICKET_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
   ticketPublicKey: (env.TICKET_PUBLIC_KEY || '').replace(/\\n/g, '\n'),
   ticketValidMinutes: Math.max(10, Number(env.TICKET_VALID_MINUTES) || 120),

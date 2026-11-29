@@ -31,6 +31,9 @@ router.get(
   })
 );
 
+// Public app settings (before sign-in)
+router.get('/config', (req, res) => res.json({ googleClientId: require('../config').googleClientId || null }));
+
 // Buses running on a route right now, and the stop each one is at
 router.get(
   '/routes/:id/live',

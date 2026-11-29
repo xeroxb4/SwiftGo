@@ -16,7 +16,18 @@ Object.assign(process.env, {
   TICKET_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }),
   TICKET_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
   OTP_PROVIDER: 'console', OTP_DEV_ECHO: 'true', PAYMENTS_MODE: 'demo', NODE_ENV: 'test',
+  GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
 });
+const realFetch = global.fetch;
+global.fetch = async (url, opts) => {
+  if (String(url).startsWith('https://oauth2.googleapis.com/tokeninfo')) {
+    const tok = decodeURIComponent(String(url).split('id_token=')[1]);
+    const base = { aud: 'test-client.apps.googleusercontent.com', iss: 'https://accounts.google.com', email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 600) };
+    const t = { good: { ...base, sub: 'g-1', email: 'Esi.Owusu@gmail.com', name: 'Esi Owusu' }, kofi: { ...base, sub: 'g-2', email: 'kofi.mensah@gmail.com', name: 'Kofi M' }, wrongaud: { ...base, aud: 'someone-else', sub: 'g-3', email: 'x@gmail.com' }, unverified: { ...base, email_verified: 'false', sub: 'g-4', email: 'y@gmail.com' } }[tok];
+    return { ok: !!t, status: t ? 200 : 400, json: async () => t || { error: 'invalid_token' } };
+  }
+  return realFetch(url, opts);
+};
 const origLog = console.log;
 console.log = (...a) => { if (!String(a[0]).startsWith('[otp]')) origLog(...a); };
 const mongoose = require('mongoose');
@@ -81,6 +92,41 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: j.devCode }); ok('signs back into the same account', j.user.name === 'Kofi' && j.isNew === false);
     [s, j] = await call('GET', '/api/admin/passengers?q=mensah@gm', null, OP); ok('operator finds passenger by email', j.items.length === 1 && j.items[0].email === 'kofi.mensah@gmail.com', j.items);
     [s, j] = await call('GET', '/api/admin/passengers?q=' + encodeURIComponent('a(b'), null, OP); ok('odd search text is safe', s === 200);
+
+    // ---- PIN sign-in ----
+    [s, j] = await call('POST', '/api/auth/email/check', { email: 'nobody@gmail.com' }); ok('unknown email: no account', s === 200 && j.exists === false && j.hasPin === false);
+    [s, j] = await call('POST', '/api/auth/email/check', { email: 'kofi.mensah@gmail.com' }); ok('known email without PIN', j.exists === true && j.hasPin === false);
+    const K = (await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: (await call('POST', '/api/auth/email/request', { email: 'kofi.mensah@gmail.com' }))[1].devCode }))[1].token;
+    [s, j] = await call('PATCH', '/api/me', { pin: '12' }, K); ok('short PIN refused', s === 400);
+    [s, j] = await call('PATCH', '/api/me', { pin: '2468' }, K); ok('PIN set right after an email code', s === 200 && j.user.hasPin === true, j);
+    [s, j] = await call('POST', '/api/auth/email/check', { email: 'kofi.mensah@gmail.com' }); ok('known email with PIN', j.hasPin === true);
+    [s, j] = await call('POST', '/api/auth/email/pin', { email: 'kofi.mensah@gmail.com', pin: '1111' }); ok('wrong PIN refused', s === 401);
+    [s, j] = await call('POST', '/api/auth/email/pin', { email: 'kofi.mensah@gmail.com', pin: '2468' }); ok('email + PIN signs in, no email needed', s === 200 && j.user.email === 'kofi.mensah@gmail.com', j); const KP = j.token;
+    await User.updateOne({ email: 'kofi.mensah@gmail.com' }, { codeLoginAt: new Date(Date.now() - 3600e3) });
+    [s, j] = await call('PATCH', '/api/me', { pin: '1357' }, KP); ok('changing PIN later needs the current one', s === 400);
+    [s, j] = await call('PATCH', '/api/me', { pin: '1357', currentPin: '2468' }, KP); ok('PIN changed with the current one', s === 200);
+    for (let i = 0; i < 5; i++) await call('POST', '/api/auth/email/pin', { email: 'kofi.mensah@gmail.com', pin: '0000' });
+    [s, j] = await call('POST', '/api/auth/email/pin', { email: 'kofi.mensah@gmail.com', pin: '1357' }); ok('5 wrong PINs lock PIN sign-in', s === 429, j);
+    const kc = (await call('POST', '/api/auth/email/request', { email: 'kofi.mensah@gmail.com' }))[1].devCode;
+    [s, j] = await call('POST', '/api/auth/email/verify', { email: 'kofi.mensah@gmail.com', code: kc }); const KF = j.token;
+    [s, j] = await call('PATCH', '/api/me', { pin: '8642' }, KF); ok('forgot PIN: email code then a new PIN, no old PIN needed', s === 200);
+    [s, j] = await call('POST', '/api/auth/email/pin', { email: 'kofi.mensah@gmail.com', pin: '8642' }); ok('email code unlocks PIN sign-in', s === 200);
+
+    // ---- Stay signed in ----
+    [s, j] = await call('GET', '/api/me', null, KF); ok('fresh session is not renewed', s === 200 && !j.token);
+    const realNow = Date.now; Date.now = () => realNow() - 2 * 864e5;
+    const oldTok = require(root + '/server/lib/sessions').issue(await User.findOne({ email: 'kofi.mensah@gmail.com' }));
+    Date.now = realNow;
+    [s, j] = await call('GET', '/api/me', null, oldTok); ok('session renewed while the app is used', s === 200 && typeof j.token === 'string' && j.token !== oldTok);
+    [s, j] = await call('GET', '/api/me', null, j.token); ok('renewed session works', s === 200);
+
+    // ---- Continue with Google ----
+    [s, j] = await call('GET', '/api/config'); ok('app learns Google is switched on', j.googleClientId === 'test-client.apps.googleusercontent.com');
+    [s, j] = await call('POST', '/api/auth/google', { credential: 'wrongaud' }); ok('Google token for another app refused', s === 401);
+    [s, j] = await call('POST', '/api/auth/google', { credential: 'unverified' }); ok('unverified Google email refused', s === 401);
+    [s, j] = await call('POST', '/api/auth/google', { credential: 'good' }); ok('Google sign-up creates a passenger with name and email', s === 200 && j.user.email === 'esi.owusu@gmail.com' && j.user.name === 'Esi Owusu' && j.user.google === true && j.isNew === true, j); const G1 = j.user.id;
+    [s, j] = await call('POST', '/api/auth/google', { credential: 'good' }); ok('Google sign-in again: same account', j.user.id === G1);
+    [s, j] = await call('POST', '/api/auth/google', { credential: 'kofi' }); ok('Google links to an existing email account', j.user.email === 'kofi.mensah@gmail.com' && j.user.name === 'Kofi' && j.user.hasPin === true, j);
     [s, j] = await call('GET', '/api/admin/overview', null, P); ok('passenger blocked from operator API', s === 403);
 
     [s, j] = await call('POST', '/api/tickets', { route: R, from: st[0], to: st[1], key: key() }, P); ok('buy with empty wallet blocked', s === 402);
@@ -203,7 +249,7 @@ const srv = app.listen(0, async () => {
     const pid = (await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id;
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: -100, note: 'test', key: key() }, OP); ok('debit larger than wallet refused', s === 400);
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: 1, note: 'goodwill', key: key() }, OP); ok('operator credit adjustment', s === 200 && j.balance === after + 100, j);
-    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 3, j.today);
+    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 4, j.today);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '12' }, OP); ok('short PIN rejected', s === 400);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '4321' }, OP); ok('driver added', s === 201);
     [s, j] = await call('PATCH', `/api/admin/staff/${j.id}`, { status: 'suspended' }, OP);

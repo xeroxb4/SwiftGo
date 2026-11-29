@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=4">
+<link rel="stylesheet" href="/assets/sg.css?v=5">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -29,6 +29,9 @@ body{min-height:100dvh}
 .auth h1{font-size:2.1rem;letter-spacing:-.04em}
 .phone-row{display:flex;gap:.6rem}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
+.ordiv{display:flex;align-items:center;gap:.8rem;color:var(--dim);font-size:.85rem;margin:.4rem 0 .9rem}
+.ordiv::before,.ordiv::after{content:"";flex:1;height:1px;background:var(--line2)}
+.gbtn{display:flex;justify-content:center;min-height:44px}
 .mailhint{font-size:.88rem;color:var(--muted);margin:-.3rem 0 0}
 .mailhint b{color:var(--text)}
 .devcode{font-size:.9rem;padding:.7rem .9rem;border-radius:12px;background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.3);color:#FFC768}
@@ -179,12 +182,28 @@ button.item:hover{border-color:var(--line2)}
 
   <!-- Sign in -->
   <section class="auth" id="vAuth" hidden>
-    <div><div class="hero-ic" id="authMark"></div><h1>Ride without cash.</h1><p class="sub" style="margin-top:.6rem">Sign in or create your account with your email. We'll email you a 6-digit code.</p></div>
+    <div><div class="hero-ic" id="authMark"></div><h1>Ride without cash.</h1><p class="sub" style="margin-top:.6rem">Sign in or create your account with your email.</p></div>
     <form id="fEmail" class="view" novalidate>
       <div class="field"><label for="email">Email address</label><input class="input" id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="you@gmail.com" required></div>
       <p class="err" id="eEmail" role="alert"></p>
       <button class="btn primary block" id="bEmail">Continue</button>
       <p class="hint" style="text-align:center">New to SwiftGo? The same step creates your account.</p>
+      <div id="gWrap" hidden><div class="ordiv"><span>or</span></div><div id="gBtn" class="gbtn"></div><p class="err" id="eGoogle" role="alert"></p></div>
+    </form>
+    <form id="fPin" class="view" novalidate hidden>
+      <div><h2 style="font-size:1.4rem">Welcome back</h2><p class="sub" style="margin-top:.3rem" id="pinFor"></p></div>
+      <div class="field"><label for="spin">Your PIN</label><input class="input code-input" id="spin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••"></div>
+      <p class="err" id="ePin" role="alert"></p>
+      <button class="btn primary block" id="bPin">Sign in</button>
+      <button type="button" class="btn ghost block" id="bForgot">Forgot PIN? Email me a code</button>
+      <button type="button" class="back" id="bPinChange" style="justify-self:center">Use a different email</button>
+    </form>
+    <form id="fSetPin" class="view" novalidate hidden>
+      <div><h2 style="font-size:1.4rem" id="setPinTitle">Create a PIN</h2><p class="sub" style="margin-top:.3rem">Next time, sign in with your email and this PIN. No waiting for an email.</p></div>
+      <div class="field"><label for="npin">New PIN (4 to 6 digits)</label><input class="input code-input" id="npin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"></div>
+      <p class="err" id="eSetPin" role="alert"></p>
+      <button class="btn primary block" id="bSetPin">Save PIN</button>
+      <button type="button" class="btn ghost block" id="bSkipPin">Not now</button>
     </form>
     <form id="fCode" class="view" novalidate hidden>
       <div class="field"><label for="code">Code sent to <span id="sentTo" style="text-transform:none;letter-spacing:0"></span></label><input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div>
@@ -196,9 +215,10 @@ button.item:hover{border-color:var(--line2)}
       <button type="button" class="back" id="bChange" style="justify-self:center">Use a different email</button>
     </form>
     <form id="fName" class="view" novalidate hidden>
-      <div><h2 style="font-size:1.4rem">Welcome to SwiftGo</h2><p class="sub" style="margin-top:.3rem">Two quick details and you're ready to ride.</p></div>
+      <div><h2 style="font-size:1.4rem">Welcome to SwiftGo</h2><p class="sub" style="margin-top:.3rem">A few quick details and you're ready to ride.</p></div>
       <div class="field"><label for="name">Your name</label><input class="input" id="name" autocomplete="name" maxlength="80" placeholder="e.g. Ama Mensah"></div>
       <div class="field"><label for="pphone">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="pphone" inputmode="tel" autocomplete="tel" placeholder="24 123 4567"></div><p class="hint">Used to top up your wallet. You can add it later.</p></div>
+      <div class="field" id="pinField"><label for="wpin">Create a PIN (4 to 6 digits)</label><input class="input code-input" id="wpin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••"><p class="hint">Next time you sign in with your email and this PIN, without waiting for an email.</p></div>
       <p class="err" id="eName" role="alert"></p>
       <button class="btn primary block" id="bName">Get started</button>
     </form>
@@ -220,7 +240,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=4"></script>
+<script src="/assets/sg.js?v=5"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -234,8 +254,10 @@ button.item:hover{border-color:var(--line2)}
   const net=()=>{$('offline').hidden=navigator.onLine;};addEventListener('online',()=>{net();refresh();});addEventListener('offline',net);net();
 
   // ---------- Sign in ----------
-  let emailN='';
-  function showAuth(){$('vAuth').hidden=false;$('shell').hidden=true;$('tabs').hidden=true;$('fEmail').hidden=false;$('fCode').hidden=true;$('fName').hidden=true;setTimeout(()=>$('email').focus(),50);}
+  let emailN='',forgot=false;
+  const AUTH_FORMS=['fEmail','fCode','fName','fPin','fSetPin'];
+  const showForm=id=>AUTH_FORMS.forEach(f=>{$(f).hidden=f!==id;});
+  function showAuth(){$('vAuth').hidden=false;$('shell').hidden=true;$('tabs').hidden=true;showForm('fEmail');setTimeout(()=>$('email').focus(),50);initGoogle();}
   function signedOut(){sess.set('');S.user=null;showAuth();}
   async function sendCode(btn,errEl){
     errEl.textContent='';SG.busy(btn,true,'Sending code');
@@ -243,11 +265,61 @@ button.item:hover{border-color:var(--line2)}
       const j=await SG.api('POST','/auth/email/request',{email:$('email').value.trim()});
       emailN=j.email;$('sentTo').textContent=emailN;
       $('devcode').hidden=!j.devCode;$('devcode').textContent=j.devCode?`Test mode: your code is ${j.devCode}`:'';
-      $('fEmail').hidden=true;$('fCode').hidden=false;$('code').value='';setTimeout(()=>$('code').focus(),50);
+      showForm('fCode');$('code').value='';setTimeout(()=>$('code').focus(),50);
       return true;
     }catch(err){errEl.textContent=err.message;return false;}finally{SG.busy(btn,false);}
   }
-  $('fEmail').addEventListener('submit',e=>{e.preventDefault();sendCode($('bEmail'),$('eEmail'));});
+  $('fEmail').addEventListener('submit',async e=>{
+    e.preventDefault();$('eEmail').textContent='';forgot=false;
+    SG.busy($('bEmail'),true);
+    let chk=null;try{chk=await SG.api('POST','/auth/email/check',{email:$('email').value.trim()});}catch(err){$('eEmail').textContent=err.message;SG.busy($('bEmail'),false);return;}
+    SG.busy($('bEmail'),false);
+    if(chk.exists&&chk.hasPin){emailN=chk.email;$('pinFor').textContent=emailN;showForm('fPin');$('spin').value='';$('ePin').textContent='';setTimeout(()=>$('spin').focus(),50);return;}
+    sendCode($('bEmail'),$('eEmail'));
+  });
+  $('fPin').addEventListener('submit',async e=>{
+    e.preventDefault();$('ePin').textContent='';SG.busy($('bPin'),true,'Signing in');
+    try{const j=await SG.api('POST','/auth/email/pin',{email:emailN,pin:$('spin').value});sess.set(j.token);S.user=j.user;start();}
+    catch(err){$('ePin').textContent=err.message;$('spin').select();}finally{SG.busy($('bPin'),false);}
+  });
+  $('bForgot').addEventListener('click',async()=>{forgot=true;$('email').value=emailN;await sendCode($('bForgot'),$('ePin'));});
+  $('bPinChange').addEventListener('click',()=>{showForm('fEmail');$('email').focus();});
+  // After an email code: new passengers fill in their details; others without a PIN (or who forgot it) set one
+  function afterCode(j){
+    if(!j.user.name){showForm('fName');$('pphone').value=(j.user.phone||'').replace('+233','');$('pinField').hidden=false;setTimeout(()=>$('name').focus(),50);return;}
+    if(!j.user.hasPin||forgot){$('setPinTitle').textContent=forgot?'Set a new PIN':'Create a PIN';$('bSkipPin').hidden=forgot;showForm('fSetPin');$('npin').value='';setTimeout(()=>$('npin').focus(),50);return;}
+    start();
+  }
+  $('fSetPin').addEventListener('submit',async e=>{
+    e.preventDefault();$('eSetPin').textContent='';
+    if(!/^\d{4,6}$/.test($('npin').value)){$('eSetPin').textContent='Your PIN must be 4 to 6 digits.';return;}
+    SG.busy($('bSetPin'),true);
+    try{const j=await api('PATCH','/me',{pin:$('npin').value});S.user=j.user;SG.toast('PIN saved. Use it next time you sign in.','ok');start();}catch(err){$('eSetPin').textContent=err.message;}finally{SG.busy($('bSetPin'),false);}
+  });
+  $('bSkipPin').addEventListener('click',()=>start());
+
+  // ---------- Continue with Google (shown only when the operator has switched it on) ----------
+  let gReady=false;
+  async function initGoogle(){
+    if(gReady||!navigator.onLine)return;
+    let cfg;try{cfg=await SG.api('GET','/config');}catch{return;}
+    if(!cfg.googleClientId)return;
+    try{
+      if(!window.google||!google.accounts)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+      google.accounts.id.initialize({client_id:cfg.googleClientId,callback:onGoogle,ux_mode:'popup'});
+      $('gWrap').hidden=false;
+      google.accounts.id.renderButton($('gBtn'),{theme:'filled_black',size:'large',shape:'pill',text:'continue_with',width:Math.min(380,$('fEmail').clientWidth||320)});
+      gReady=true;
+    }catch{$('gWrap').hidden=true;}
+  }
+  async function onGoogle(resp){
+    $('eGoogle').textContent='';
+    try{const j=await SG.api('POST','/auth/google',{credential:resp.credential});sess.set(j.token);S.user=j.user;
+      if(!j.user.phone&&!j.user.name){showForm('fName');$('name').value=j.user.name||'';$('pinField').hidden=true;setTimeout(()=>$('name').focus(),50);return;}
+      if(!j.user.phone){showForm('fName');$('name').value=j.user.name||'';$('pinField').hidden=true;setTimeout(()=>$('pphone').focus(),50);return;}
+      start();
+    }catch(err){$('eGoogle').textContent=err.message;}
+  }
   $('bResend').addEventListener('click',async()=>{if(await sendCode($('bResend'),$('eCode')))SG.toast('New code sent. Use the newest email.','ok');});
   $('code').addEventListener('input',()=>{ $('code').value=$('code').value.replace(/\D/g,'').slice(0,6); if($('code').value.length===6)$('fCode').requestSubmit(); });
   $('fCode').addEventListener('submit',async e=>{
@@ -255,20 +327,21 @@ button.item:hover{border-color:var(--line2)}
     try{
       const j=await SG.api('POST','/auth/email/verify',{email:emailN,code:$('code').value});
       sess.set(j.token);S.user=j.user;
-      if(!j.user.name){$('fCode').hidden=true;$('fName').hidden=false;$('pphone').value=(j.user.phone||'').replace('+233','');setTimeout(()=>$('name').focus(),50);}else start();
+      afterCode(j);
     }catch(err){$('eCode').textContent=err.message;$('code').select();}finally{SG.busy($('bCode'),false);}
   });
-  $('bChange').addEventListener('click',()=>{$('fCode').hidden=true;$('fEmail').hidden=false;$('email').focus();});
+  $('bChange').addEventListener('click',()=>{showForm('fEmail');$('email').focus();});
   $('fName').addEventListener('submit',async e=>{
     e.preventDefault();$('eName').textContent='';
     if(!$('name').value.trim()){$('eName').textContent='Please enter your name.';return;}
     SG.busy($('bName'),true);
-    const ph=$('pphone').value.replace(/\D/g,'');
-    try{const j=await api('PATCH','/me',{name:$('name').value,...(ph?{phone:'0'+ph.replace(/^0/,'')}:{})});S.user=j.user;start();}catch(err){$('eName').textContent=err.message;}finally{SG.busy($('bName'),false);}
+    const ph=$('pphone').value.replace(/\D/g,''),pin=$('pinField').hidden?'':$('wpin').value;
+    if(!$('pinField').hidden&&!/^\d{4,6}$/.test(pin)){$('eName').textContent='Please create a PIN of 4 to 6 digits.';SG.busy($('bName'),false);return;}
+    try{const j=await api('PATCH','/me',{name:$('name').value,...(ph?{phone:'0'+ph.replace(/^0/,'')}:{}),...(pin?{pin}:{})});S.user=j.user;start();}catch(err){$('eName').textContent=err.message;}finally{SG.busy($('bName'),false);}
   });
 
   // ---------- Data ----------
-  async function loadMe(){const j=await api('GET','/me');S.user=j.user;S.settings=j.settings;store.set('me',j);}
+  async function loadMe(){const j=await api('GET','/me');if(j.token)sess.set(j.token);S.user=j.user;S.settings=j.settings;store.set('me',{user:j.user,settings:j.settings});}
   async function loadRoutes(){const j=await SG.api('GET','/routes');S.routes=j.routes;store.set('routes',j.routes);}
   async function loadTickets(){const j=await api('GET','/tickets');S.tickets=j.tickets;store.set('tickets',j.tickets);}
   async function loadWallet(){const j=await api('GET','/wallet');S.wallet=j;S.user.balance=j.balance;}
@@ -667,10 +740,21 @@ button.item:hover{border-color:var(--line2)}
         <div class="field"><label for="aPhone">Mobile money number</label><div class="phone-row"><span class="cc">+233</span><input class="input" id="aPhone" inputmode="tel" placeholder="24 123 4567" value="${esc((S.user.phone||"").replace("+233",""))}"></div></div>
         <button class="btn blue" id="aSave">Save</button>
       </div>
+      ${S.user.email?`<div class="card" style="padding:1.2rem;display:grid;gap:.8rem">
+        <div><b>Sign-in PIN</b><p class="hint" style="margin-top:.2rem">${S.user.hasPin?'You sign in with your email and PIN.':'Set a PIN to sign in without waiting for an email.'}</p></div>
+        <button class="btn ghost" id="aPin">${S.user.hasPin?'Change PIN':'Set a PIN'}</button>
+      </div>`:''}
       <button class="btn ghost block" id="aOut">Sign out</button>
       <button class="btn danger block" id="aAll">Sign out on all devices</button>
       <p class="hint" style="text-align:center">SwiftGo · a Lymexa company</p>`;
     v.querySelector('#aSave').addEventListener('click',async e=>{SG.busy(e.currentTarget,true);try{const ph=v.querySelector('#aPhone').value.replace(/\D/g,'');const j=await api('PATCH','/me',{name:v.querySelector('#aName').value,phone:ph?'0'+ph.replace(/^0/,''):''});S.user=j.user;SG.toast('Saved','ok');}catch(err){SG.toast(err.message,'bad');}finally{SG.busy(v.querySelector('#aSave'),false);}});
+    const ap=v.querySelector('#aPin');if(ap)ap.addEventListener('click',async()=>{
+      let cur='';
+      if(S.user.hasPin){cur=await SG.ask({title:'Change your PIN',label:'Current PIN',inputmode:'numeric',type:'password',button:'Next',hint:'Forgot it? Sign out, then choose "Forgot PIN? Email me a code".'});if(cur==null)return;}
+      const pin=await SG.ask({title:S.user.hasPin?'New PIN':'Set a PIN',label:'4 to 6 digits',inputmode:'numeric',type:'password',button:'Save PIN'});if(pin==null)return;
+      if(!/^\d{4,6}$/.test(pin)){SG.toast('Your PIN must be 4 to 6 digits.','bad');return;}
+      try{const j=await api('PATCH','/me',{pin,currentPin:cur});S.user=j.user;SG.toast('PIN saved.','ok');render();}catch(err){SG.toast(err.message,'bad');}
+    });
     v.querySelector('#aOut').addEventListener('click',()=>{store.set('tickets',[]);store.set('me',null);signedOut();});
     v.querySelector('#aAll').addEventListener('click',async()=>{try{await api('POST','/auth/signout-all');}catch{}store.set('tickets',[]);store.set('me',null);signedOut();SG.toast('Signed out everywhere.');});
   }

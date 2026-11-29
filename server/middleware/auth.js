@@ -14,6 +14,7 @@ function requireUser(...roles) {
       if (user.status !== 'active') throw httpError(403, 'This account is suspended. Please contact SwiftGo support.');
       if (roles.length && !roles.includes(user.role)) throw httpError(403, 'You do not have access to this.');
       req.user = user;
+      req.session = p;
       next();
     } catch (err) {
       next(err);

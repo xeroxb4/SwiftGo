@@ -8,6 +8,7 @@ const config = require('../config');
 const { asyncRoute, httpError, toPesewas, normalizePhone } = require('../lib/util');
 const { requireUser } = require('../middleware/auth');
 const { publicUser } = require('./auth');
+const { hashPin, checkPin, validPin } = require('../lib/pins');
 
 const router = express.Router();
 
@@ -15,7 +16,11 @@ router.get(
   '/me',
   requireUser(),
   asyncRoute(async (req, res) => {
+    // Stay signed in while the app is used: a fresh 30-day token at most once a day
+    const iat = req.session && req.session.iat;
+    const renew = !iat || Date.now() / 1000 - iat > 86400;
     res.json({
+      ...(renew ? { token: require('../lib/sessions').issue(req.user) } : {}),
       user: publicUser(req.user),
       settings: {
         currency: config.currency,
@@ -54,7 +59,16 @@ router.patch(
         req.user.phone = phone;
       }
     }
-    if (b.name == null && b.phone == null) throw httpError(400, 'Nothing to save.');
+    // PIN for quick sign-in. Changing an existing PIN needs the current one, unless they just signed in with an emailed code.
+    if (b.pin != null && req.user.role === 'passenger') {
+      if (!validPin(b.pin) || String(b.pin).length > 6) throw httpError(400, 'Your PIN must be 4 to 6 digits.');
+      const fresh = req.user.codeLoginAt && Date.now() - req.user.codeLoginAt.getTime() < 15 * 60 * 1000;
+      if (req.user.pinHash && !fresh && !checkPin(String(b.currentPin || ''), req.user.pinHash)) throw httpError(400, 'Your current PIN is not right.');
+      req.user.pinHash = hashPin(b.pin);
+      req.user.pinFails = 0;
+      req.user.pinLockedUntil = undefined;
+    }
+    if (b.name == null && b.phone == null && b.pin == null) throw httpError(400, 'Nothing to save.');
     await req.user.save();
     res.json({ user: publicUser(req.user) });
   })

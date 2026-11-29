@@ -10,6 +10,7 @@ function issue(user) {
     sub: String(user._id),
     role: user.role,
     v: user.tokenVersion || 0,
+    iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + config.sessionDays * 86400,
   };
   const body = b64(JSON.stringify(payload));

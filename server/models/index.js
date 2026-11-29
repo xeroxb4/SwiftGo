@@ -16,6 +16,10 @@ const UserSchema = new Schema(
     status: { type: String, enum: ['active', 'suspended'], default: 'active' },
     tokenVersion: { type: Number, default: 0 },
     lastSeenAt: { type: Date },
+    pinFails: { type: Number, default: 0 }, // passenger PIN: wrong tries in a row
+    pinLockedUntil: { type: Date },
+    codeLoginAt: { type: Date }, // last sign-in with an emailed code (lets a forgotten PIN be replaced)
+    googleSub: { type: String }, // Google account id, for "Continue with Google"
   },
   { timestamps: true }
 );
