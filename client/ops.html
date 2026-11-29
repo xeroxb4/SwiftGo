@@ -243,7 +243,7 @@ td.r,th.r{text-align:right}
 
   // ---------- Shared bits ----------
   const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
-  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',too_early:'warn',booked:'blue',ended:'',paused:'warn',off:''};
+  const PILL={success:'ok',ok:'ok',used:'ok',active:'ok',issued:'blue',pending:'warn',expired:'warn',failed:'bad',refunded:'warn',suspended:'bad',removed:'bad',already_used:'bad',invalid:'bad',wrong_route:'bad',wrong_direction:'bad',stop_passed:'warn',too_early:'warn',booked:'blue',ended:'',paused:'warn',off:''};
   const LABEL={ok:'accepted',issued:'valid',already_used:'already used',wrong_route:'wrong route',wrong_direction:'wrong direction',stop_passed:'stop passed',too_early:'too early'};
   const pill=s=>`<span class="pill ${PILL[s]||''}">${esc(LABEL[s]||String(s).replace(/_/g,' '))}</span>`;
   const rc=r=>r?`<span class="rc" style="background:${esc(r.color||'#3D7BFF')}22;color:${esc(r.color||'#3D7BFF')}">${esc(r.code)}</span>`:'';
@@ -498,17 +498,35 @@ td.r,th.r{text-align:right}
   }
 
   // ---------- Staff ----------
+  const REASON={skill:'Skill',misconduct:'Misconduct',other:'Other'};
+  const whyLine=u=>u.status==='active'?'':`<div class="muted" style="font-size:.8rem;margin-top:.25rem">${esc(REASON[u.reason]||'')}${u.note?': '+esc(u.note):''}${u.statusAt?' · '+SG.when(u.statusAt):''}</div>`;
+  // Suspend or remove a staff member: always with a reason
+  async function setStatus(u,status,done){
+    const verb=status==='removed'?'Remove':'Suspend';
+    const reason=await SG.choose({title:`${verb} ${u.name||u.phone}: why?`,options:[{value:'skill',label:'Skill',sub:'Driving or work not up to standard'},{value:'misconduct',label:'Misconduct',sub:'Behaviour, cash, safety or rules'},{value:'other',label:'Other reason',sub:'You will be asked to say why'}]});
+    if(!reason)return;
+    const note=await SG.ask({title:reason==='other'?'Why?':'Add a note (optional)',label:'Note',hint:'Kept on their record. Not shown to the driver.',button:'Next'});
+    if(note==null)return;
+    if(reason==='other'&&!note.trim()){SG.toast('Say briefly why.','bad');return;}
+    const sub=status==='removed'?'They are signed out, can no longer sign in, and move to "Removed". Their trips and scans stay in your records. You can restore them later.':'They are signed out and cannot sign in until you restore them. A trip they are driving now is ended.';
+    if(!await confirmIt(`${verb} ${u.name||u.phone}?`,`Yes, ${verb.toLowerCase()}`,sub))return;
+    try{await adm('PATCH','/staff/'+u.id,{status,reason,note});SG.toast(status==='removed'?'Removed':'Suspended','ok');done();}catch(e){SG.toast(e.message,'bad');}
+  }
   async function staff(c,role='all'){
     const {items}=await adm('GET','/staff');
-    const list=items.filter(u=>role==='all'||u.role===role);
+    const list=items.filter(u=>role==='removed'?u.status==='removed':u.status!=='removed'&&(role==='all'||u.role===role));
     c.innerHTML=head('Staff','Drivers sign in to the driver app at /driver; operators to this dashboard. Both use phone number and PIN.',`<button class="btn primary" id="add">Add staff</button>`)+
-      `<div class="toolbar">${seg('role',[['all','Everyone'],['driver','Drivers'],['admin','Operators']],role)}</div>`+
-      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'Last seen'},{t:'',r:1}],list.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${u.onTrip?`<span class="dot-live">${esc(u.onTrip)}</span>`:'<span class="muted">—</span>'}</td><td class="r num nowrap">${u.today.boarded} scanned<div class="muted" style="font-size:.8rem">${u.today.trips} trips · ${u.today.rejected} rejected</div></td><td>${pill(u.status)}</td><td class="muted nowrap">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),'No staff here yet.');
+      `<div class="toolbar">${seg('role',[['all','Everyone'],['driver','Drivers'],['admin','Operators'],['removed','Removed']],role)}</div>`+
+      table([{t:'Name'},{t:'Phone'},{t:'Role'},{t:'Now'},{t:'Today',r:1},{t:'Status'},{t:'Last seen'},{t:'',r:1}],list.map(u=>`<tr><td><b>${esc(u.name||'—')}</b></td><td class="num nowrap">${esc(u.phone)}</td><td>${u.role==='admin'?'<span class="pill blue">Operator</span>':'<span class="pill">Driver</span>'}</td><td>${u.onTrip?`<span class="dot-live">${esc(u.onTrip)}</span>`:'<span class="muted">—</span>'}</td><td class="r num nowrap">${u.today.boarded} scanned<div class="muted" style="font-size:.8rem">${u.today.trips} trips · ${u.today.rejected} rejected</div></td><td>${pill(u.status)}${whyLine(u)}</td><td class="muted nowrap">${u.lastSeenAt?SG.when(u.lastSeenAt):'Never'}</td><td class="r"><button class="btn ghost sm" data-edit="${u.id}">Edit</button></td></tr>`),role==='removed'?'No one has been removed.':'No staff here yet.');
     onSeg(c,'role',v=>staff(c,v));
-    const form=(u)=>{let rl=u?u.role:'driver';const f=modal(u?'Edit staff':'Add staff',`<div class="form"><div class="field"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(u?u.name:'')}"></div><div class="field"><label>Phone</label><input class="input" name="phone" inputmode="tel" value="${esc(u?u.phone:'')}" ${u?'disabled':''} placeholder="e.g. 024 123 4567"></div><div class="field"><span class="lbl">Role</span><div class="seg" id="rl"><button type="button" data-r="driver">Driver</button><button type="button" data-r="admin">Operator</button></div></div><div class="field"><label>${u?'New PIN (optional)':'PIN (4–8 digits)'}</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>${u?`<div class="field full"><label class="chk"><input type="checkbox" name="active" ${u.status==='active'?'checked':''}> Active (untick to block sign-in)</label></div>`:''}<p class="hint full">Give the PIN to the person in private. A new PIN signs them out of every phone.</p>${actions()}</div>`,async f=>{
-        if(u){const b={name:f.name.value,role:rl,status:f.active.checked?'active':'suspended'};if(f.pin.value)b.pin=f.pin.value;await adm('PATCH','/staff/'+u.id,b);}
+    const form=(u)=>{let rl=u?u.role:'driver';const f=modal(u?'Edit staff':'Add staff',`<div class="form"><div class="field"><label>Name</label><input class="input" name="name" maxlength="80" value="${esc(u?u.name:'')}"></div><div class="field"><label>Phone</label><input class="input" name="phone" inputmode="tel" value="${esc(u?u.phone:'')}" ${u?'disabled':''} placeholder="e.g. 024 123 4567"></div><div class="field"><span class="lbl">Role</span><div class="seg" id="rl"><button type="button" data-r="driver">Driver</button><button type="button" data-r="admin">Operator</button></div></div><div class="field"><label>${u?'New PIN (optional)':'PIN (4–8 digits)'}</label><input class="input" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>${u?`<div class="field full"><span class="lbl">Status</span><div>${pill(u.status)}${whyLine(u)}</div><div class="toolbar" style="margin-top:.6rem">${u.status==='active'?'<button type="button" class="btn ghost sm" id="sSus">Suspend</button><button type="button" class="btn danger sm" id="sRem">Remove</button>':u.status==='suspended'?'<button type="button" class="btn blue sm" id="sAct">Restore</button><button type="button" class="btn danger sm" id="sRem">Remove</button>':'<button type="button" class="btn blue sm" id="sAct">Restore</button>'}</div>${u.history&&u.history.length?`<div class="muted" style="font-size:.8rem;margin-top:.6rem">${u.history.map(h=>`${esc(SG.when(h.at))}: ${esc(h.status==='active'?'Restored':h.status==='removed'?'Removed':'Suspended')}${h.reason?' · '+esc(REASON[h.reason]||h.reason):''}${h.note?' · '+esc(h.note):''}`).join('<br>')}</div>`:''}</div>`:''}<p class="hint full">Give the PIN to the person in private. A new PIN signs them out of every phone.</p>${actions()}</div>`,async f=>{
+        if(u){const b={name:f.name.value,role:rl};if(f.pin.value)b.pin=f.pin.value;await adm('PATCH','/staff/'+u.id,b);}
         else await adm('POST','/staff',{name:f.name.value,phone:f.phone.value,role:rl,pin:f.pin.value});
         SG.toast('Saved','ok');staff(c,role);});
+      const again=()=>{f.close();staff(c,role);};
+      const sSus=f.querySelector('#sSus');if(sSus)sSus.addEventListener('click',()=>setStatus(u,'suspended',again));
+      const sRem=f.querySelector('#sRem');if(sRem)sRem.addEventListener('click',()=>setStatus(u,'removed',again));
+      const sAct=f.querySelector('#sAct');if(sAct)sAct.addEventListener('click',async()=>{if(!await confirmIt(`Restore ${u.name||u.phone}?`,'Yes, restore','They can sign in again with their PIN.'))return;try{await adm('PATCH','/staff/'+u.id,{status:'active'});SG.toast('Restored','ok');again();}catch(e){SG.toast(e.message,'bad');}});
       const sg=f.querySelector('#rl');const paint=()=>sg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.r===rl)));sg.addEventListener('click',e=>{const b=e.target.closest('button');if(b){rl=b.dataset.r;paint();}});paint();};
     c.querySelector('#add').addEventListener('click',()=>form(null));
     c.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>form(items.find(x=>x.id===b.dataset.edit))));

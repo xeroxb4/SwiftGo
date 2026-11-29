@@ -224,7 +224,12 @@ router.patch(
 );
 
 // ---------- Staff (drivers and operators) ----------
-const staffOut = (u) => ({ id: String(u._id), phone: u.phone, name: u.name, role: u.role, status: u.status, lastSeenAt: u.lastSeenAt });
+const REASONS = ['skill', 'misconduct', 'other'];
+const staffOut = (u) => ({
+  id: String(u._id), phone: u.phone, name: u.name, role: u.role, status: u.status, lastSeenAt: u.lastSeenAt,
+  reason: u.status === 'active' ? null : u.statusReason || null, note: u.status === 'active' ? '' : u.statusNote || '', statusAt: u.statusAt || null,
+  history: (u.statusLog || []).slice(-10).reverse().map((h) => ({ status: h.status, reason: h.reason || null, note: h.note || '', at: h.at })),
+});
 router.get(
   '/staff',
   asyncRoute(async (req, res) => {
@@ -271,9 +276,23 @@ router.patch(
     if (String(u._id) === String(req.user._id) && (b.status === 'suspended' || (b.role && b.role !== 'admin'))) throw httpError(400, 'You cannot suspend or demote your own account.');
     if (b.name != null) u.name = String(b.name).trim().slice(0, 80);
     if (['driver', 'admin'].includes(b.role)) u.role = b.role;
-    if (['active', 'suspended'].includes(b.status)) {
+    if (String(u._id) === String(req.user._id) && b.status === 'removed') throw httpError(400, 'You cannot remove your own account.');
+    if (['active', 'suspended', 'removed'].includes(b.status) && b.status !== u.status) {
+      const note = String(b.note || '').trim().slice(0, 300);
+      if (b.status !== 'active') {
+        // Suspending or removing needs a reason; "other" needs a short note
+        if (!REASONS.includes(b.reason)) throw httpError(400, 'Choose a reason: skill, misconduct or other.');
+        if (b.reason === 'other' && !note) throw httpError(400, 'Say briefly why.');
+        u.tokenVersion += 1; // signs them out everywhere
+        // A driver taken off mid-trip: the trip ends so the bus doesn't stay "live"
+        const running = await Trip.find(trips.activeFilter({ driver: u._id }));
+        for (const t of running) await trips.end(t);
+      }
       u.status = b.status;
-      if (b.status === 'suspended') u.tokenVersion += 1; // signs them out everywhere
+      u.statusReason = b.status === 'active' ? null : b.reason;
+      u.statusNote = b.status === 'active' ? '' : note;
+      u.statusAt = new Date();
+      u.statusLog.push({ status: b.status, reason: b.status === 'active' ? '' : b.reason, note, at: u.statusAt, by: req.user._id });
     }
     if (b.pin != null) {
       if (!validPin(b.pin)) throw httpError(400, 'The PIN must be 4 to 8 digits.');

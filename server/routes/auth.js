@@ -195,7 +195,7 @@ router.post(
     const pin = String((req.body && req.body.pin) || '');
     const user = phone && (await User.findOne({ phone, role: { $in: ['driver', 'admin'] } }));
     if (!user || !checkPin(pin, user.pinHash)) throw httpError(401, 'Phone number or PIN is not correct.');
-    if (user.status !== 'active') throw httpError(403, 'This account is suspended.');
+    if (user.status !== 'active') throw httpError(403, user.status === 'removed' ? 'This account has been closed.' : 'This account is suspended. Please speak to your operator.');
     user.lastSeenAt = new Date();
     await user.save();
     res.json({ token: sessions.issue(user), user: publicUser(user) });

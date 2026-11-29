@@ -13,7 +13,12 @@ const UserSchema = new Schema(
     role: { type: String, enum: ['passenger', 'driver', 'admin'], default: 'passenger', index: true },
     pinHash: { type: String, default: '' }, // drivers and admins only (scrypt)
     balance: { type: Number, default: 0, min: 0 }, // wallet, pesewas
-    status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+    status: { type: String, enum: ['active', 'suspended', 'removed'], default: 'active' },
+    // Staff: why they were suspended or removed, and every change of status (kept when removed)
+    statusReason: { type: String, enum: ['skill', 'misconduct', 'other', null], default: null },
+    statusNote: { type: String, maxlength: 300, default: '' },
+    statusAt: { type: Date },
+    statusLog: [{ _id: false, status: String, reason: String, note: String, at: Date, by: { type: ObjectId, ref: 'User' } }],
     tokenVersion: { type: Number, default: 0 },
     lastSeenAt: { type: Date },
     pinFails: { type: Number, default: 0 }, // passenger PIN: wrong tries in a row
