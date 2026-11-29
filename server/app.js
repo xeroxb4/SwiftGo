@@ -55,6 +55,7 @@ app.use('/api', require('./routes/network'));
 app.use('/api/tickets', require('./routes/tickets'));
 app.use('/api/passes', require('./routes/passes'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/charters', require('./routes/charters'));
 app.use('/api/driver', require('./routes/driver'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -70,6 +71,12 @@ app.use(
     },
   })
 );
+
+// A ticket someone was sent: /t/<private id> shows the ticket page
+app.get('/t/:id', (req, res) => {
+  res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(clientDir, 't.html'));
+});
 
 // Errors: friendly message for known problems, generic for the rest
 // eslint-disable-next-line no-unused-vars

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your SwiftGo ticket</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#070B14">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/sg.css?v=6">
+<style>
+body{background:var(--ink);color:var(--text);font-family:var(--ui);min-height:100dvh}
+.w{max-width:440px;margin:0 auto;padding:1.2rem 1.1rem calc(2rem + env(safe-area-inset-bottom,0px));display:grid;gap:1rem}
+.top{display:flex;justify-content:space-between;align-items:center}
+.tk{border-radius:22px;overflow:hidden;background:#fff;color:#0A0F1C;box-shadow:var(--shadow)}
+.tk .h{padding:1rem 1.2rem;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:.8rem;font-weight:700}
+.tk .h .pill{background:rgba(255,255,255,.22);color:#fff}
+.tk .b{padding:1.2rem;display:grid;gap:.8rem;justify-items:center;text-align:center}
+.qr{width:min(78vw,280px)}.qr svg{width:100%;height:auto;display:block}
+.who{font-size:.95rem;color:#4A5468}.who b{color:#0A0F1C}
+.stops{font:700 1.15rem var(--display)}.stops span{color:#16A06A;margin:0 .35rem}
+.code{font:700 1.5rem var(--display);letter-spacing:.18em}
+.meta{display:flex;justify-content:space-around;width:100%;border-top:1px dashed #D5DAE3;padding-top:.8rem;font-size:.85rem;color:#4A5468}.meta b{display:block;color:#0A0F1C;font-size:.98rem;margin-top:.15rem}
+.stamp{font:800 2rem var(--display);letter-spacing:.08em;border:4px solid currentColor;border-radius:14px;padding:.35rem 1rem;transform:rotate(-6deg);margin:1rem 0}
+.note{color:var(--muted);font-size:.92rem;line-height:1.6;text-align:center}
+.steps{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:1rem 1.1rem;display:grid;gap:.55rem;font-size:.92rem;color:#C9D1E0}
+.steps b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="top"><span id="mark"></span><a class="btn ghost sm" href="/app">Get the app</a></div>
+  <div id="box"><p class="note" style="padding:3rem 0">Loading your ticket…</p></div>
+</div>
+<script src="/assets/sg.js?v=6"></script>
+<script>
+(function(){
+  const esc=SG.esc,money=SG.money,$=id=>document.getElementById(id);
+  $('mark').innerHTML=SG.wordmark('');
+  const id=location.pathname.split('/').filter(Boolean).pop();
+  const box=$('box');
+  async function load(){
+    let j;
+    try{j=await SG.api('GET','/share/'+encodeURIComponent(id));}
+    catch(e){if(!box.dataset.ok)box.innerHTML=`<p class="note" style="padding:3rem 0">${esc(e.offline?'You are offline. Connect to the internet and open the link again.':e.message)}</p>`;return;}
+    box.dataset.ok='1';
+    const t=j.ticket,ok=t.status==='issued'&&new Date(t.expiresAt)>new Date(),color=(t.route&&t.route.color)||'#3D7BFF';
+    const st={used:['BOARDED','#16A06A'],expired:['EXPIRED','#C2364A'],refunded:['REFUNDED','#C2364A']}[t.status]||[ok?'':'EXPIRED','#C2364A'];
+    box.innerHTML=`<div class="tk"><div class="h" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><span>${esc(t.route?t.route.code+' · '+t.route.name:'SwiftGo')}</span><span class="pill">${ok?'Valid':esc(st[0].charAt(0)+st[0].slice(1).toLowerCase())}</span></div>
+      <div class="b">${t.holder?`<div class="who">Ticket for <b>${esc(t.holder)}</b></div>`:''}
+        ${ok&&t.qr?`<div class="qr" role="img" aria-label="Ticket QR code">${t.qr}</div>`:`<div class="stamp" style="color:${st[1]}">${esc(st[0])}</div>`}
+        <div class="stops">${esc(t.from)}<span>→</span>${esc(t.to)}</div>
+        <div class="code">${esc(t.code)}</div>
+        <div class="meta"><span>Fare<b>${money(t.fare)}</b></span><span>${ok?'Valid until':'Status'}<b>${ok?SG.time(t.expiresAt):esc(st[0].toLowerCase())}</b></span></div></div></div>
+      ${ok?`<p class="note">Turn your screen brightness up and show this QR code to the driver of a <b>${esc(t.route?t.route.code:'SwiftGo')}</b> bus. If the camera can’t read it, tell the driver the code above.</p>
+      <div class="steps"><div><b>1. Go to ${esc(t.from)}</b> and wait at the SwiftGo stop.</div><div><b>2. Board a ${esc(t.route?t.route.code:'')} bus</b> heading to ${esc(t.to)}.</div><div><b>3. Show this screen</b> to the driver. They know where you get off.</div></div>`:t.status==='used'?`<p class="note">${t.ride&&!t.ride.done?`On board${t.ride.bus?' · '+esc(t.ride.bus):''}. ${t.ride.stopsToGo<=1?'Your stop is next.':t.ride.stopsToGo+' stops to go.'}`:'This ticket has been used. Have a good day!'}</p>`:''}`;
+  }
+  load();setInterval(()=>{if(!document.hidden)load();},20000);
+})();
+</script>
+</body>
+</html>

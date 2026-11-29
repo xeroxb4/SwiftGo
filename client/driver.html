@@ -110,7 +110,7 @@ body{min-height:100dvh}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><span id="mark"></span><button class="btn ghost sm" id="bOut" hidden>Sign out</button></div>
+  <div class="top"><span id="mark"></span><span style="display:flex;gap:.5rem"><button class="btn ghost sm" id="bProf" hidden style="white-space:nowrap">Profile</button><button class="btn ghost sm" id="bOut" hidden style="white-space:nowrap">Sign out</button></span></div>
 
   <section class="auth" id="vAuth" hidden>
     <div><h1>Driver sign in</h1><p class="muted" style="margin-top:.5rem">Use the phone number and PIN your operator gave you.</p></div>
@@ -156,10 +156,11 @@ body{min-height:100dvh}
       sess.set(j.token);await start();
     }catch(err){$('eIn').textContent=err.message;}finally{SG.busy($('bIn'),false);}
   });
+  $('bProf').addEventListener('click',()=>{if($('vMain').hidden)return;screen='profile';profileView($('vMain'));scrollTo(0,0);});
   $('bOut').addEventListener('click',()=>{if(queue().length){SG.toast('Send your saved scans before signing out.','bad');return;}if(trip&&trip.status==='active'){SG.toast('End your trip before signing out.','bad');return;}sess.set('');store.set('boot',null);store.set('trip',null);location.reload();});
 
   async function start(){
-    $('vAuth').hidden=true;$('vMain').hidden=false;$('bOut').hidden=false;$('sync').hidden=false;
+    $('vAuth').hidden=true;$('vMain').hidden=false;$('bOut').hidden=false;$('bProf').hidden=false;$('sync').hidden=false;
     try{boot=await api('GET','/driver/bootstrap');store.set('boot',boot);
       // the server knows best, unless we have offline work still to send for our trip
       if(!queue().length){trip=boot.trip;saveTrip();}
@@ -184,9 +185,64 @@ body{min-height:100dvh}
   const bump=k=>{const s=stats();s[k]=(s[k]||0)+1;store.set('stats',s);};
   async function refreshToday(){if(!navigator.onLine)return;try{const j=await api('GET','/driver/today');const s=stats();store.set('stats',{...s,ok:Math.max(s.ok,j.boarded),bad:Math.max(s.bad,j.rejected),trips:Math.max(s.trips||0,j.trips)});if(!trip)render();}catch{}}
 
+  // ---------- Profile: my ratings, my week, my papers (Ghana Card, licence), my trips, my PIN ----------
+  let screen='main';
+  const DOCS=[['ghana_card_front','Ghana Card · front'],['ghana_card_back','Ghana Card · back'],['licence_front','Driving licence · front'],['licence_back','Driving licence · back']];
+  const DOCST={missing:['Not sent',''],pending:['Waiting for check','warn'],approved:['Approved','ok'],rejected:['Rejected','bad']};
+  const docUrls={};
+  async function docImg(kind){
+    if(docUrls[kind])return docUrls[kind];
+    const r=await fetch('/api/driver/profile/docs/'+kind,{headers:{Authorization:'Bearer '+sess.get()}});if(!r.ok)return null;
+    return docUrls[kind]=URL.createObjectURL(await r.blob());
+  }
+  // Shrink a phone photo so it uploads quickly (long side 1600px, JPEG)
+  function shrink(file){return new Promise((ok,no)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?ok(b):no(new Error('Could not read the photo.')),'image/jpeg',.82);};im.onerror=()=>{URL.revokeObjectURL(url);no(new Error('That file is not a photo.'));};im.src=url;});}
+  async function profileView(m){
+    m.innerHTML='<p class="muted" style="text-align:center;padding:2rem">Loading your profile…</p>';
+    let p;try{p=await api('GET','/driver/profile');}catch(e){m.innerHTML=`<button class="btn ghost sm" id="pBack" style="justify-self:start">‹ Back</button><p class="card2 muted">${esc(e.message)}</p>`;m.querySelector('#pBack').onclick=()=>{screen='main';render();};return;}
+    if(screen!=='profile')return;
+    const u=p.user,r=p.rating,pa=p.papers,missing=p.docs.filter(d=>d.status==='missing'||d.status==='rejected').length;
+    const star='<svg width="18" height="18" viewBox="0 0 24 24" fill="#F5B83D" style="vertical-align:-3px"><path d="M12 2.8l2.83 5.73 6.32.92-4.57 4.46 1.08 6.3L12 17.24l-5.66 2.97 1.08-6.3L2.85 9.45l6.32-.92z"/></svg>';
+    m.innerHTML=`<button class="btn ghost sm" id="pBack" style="justify-self:start">‹ Back</button>
+      <div class="card2" style="display:flex;gap:1rem;align-items:center"><span style="width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--grad);font:700 1.3rem var(--display);flex:none">${esc((u.name||'D').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase())}</span><div><b style="font-size:1.15rem">${esc(u.name||'Driver')}</b><div class="muted">${esc(u.phone||'')}</div><div class="muted" style="font-size:.85rem">SwiftGo driver${p.user.since?' since '+new Date(p.user.since).toLocaleDateString('en-GB',{month:'short',year:'numeric'}):''}</div></div></div>
+      ${missing?`<div class="card2" style="border-color:rgba(245,165,36,.5);background:rgba(245,165,36,.08)"><b>Send your papers</b><p class="muted" style="margin-top:.25rem">${missing} of 4 document photos still needed. Your operator checks them before your account is fully approved.</p></div>`:''}
+      <div class="stats"><div class="stat"><small>Rating</small><b class="num">${r?star+' '+r.avg.toFixed(1):'—'}</b></div><div class="stat"><small>Trips · 7 days</small><b class="num">${p.week.trips}</b></div><div class="stat"><small>Boarded · 7 days</small><b class="num">${p.week.boarded}</b></div></div>
+      <div class="card2"><h2 style="font-size:1.05rem;margin-bottom:.6rem">What passengers say</h2>${r?`<p class="muted" style="margin-bottom:.6rem">${r.n} rating${r.n>1?'s':''}. Names are hidden.</p><div style="display:grid;gap:.3rem;margin-bottom:.7rem">${[5,4,3,2,1].map(s=>`<div style="display:flex;align-items:center;gap:.5rem;font-size:.85rem"><span style="width:2rem">${s} ★</span><span style="flex:1;height:7px;border-radius:9px;background:var(--s3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(r.counts[s-1]/r.n*100)}%;background:#F5B83D"></i></span><span class="muted num" style="width:1.6rem;text-align:right">${r.counts[s-1]}</span></div>`).join('')}</div>${p.comments.map(c=>`<p style="font-size:.9rem;margin-top:.4rem"><span style="color:#F5B83D">${'★'.repeat(c.stars)}</span> “${esc(c.comment)}”</p>`).join('')}`:'<p class="muted">No ratings yet. Passengers can rate you after each ride.</p>'}</div>
+      <div class="card2"><h2 style="font-size:1.05rem;margin-bottom:.7rem">My papers</h2>
+        <form id="fPap" novalidate style="display:grid;gap:.7rem">
+          <div class="field"><label for="gc">Ghana Card number</label><input class="input" id="gc" placeholder="GHA-123456789-0" value="${esc(pa.ghanaCard)}" autocomplete="off" autocapitalize="characters"></div>
+          <div class="field"><label for="ln">Driving licence number</label><input class="input" id="ln" value="${esc(pa.licenceNo)}" autocomplete="off" autocapitalize="characters"></div>
+          <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:.7rem"><div class="field"><label for="lc">Class</label><input class="input" id="lc" placeholder="e.g. C" value="${esc(pa.licenceClass)}" maxlength="10" autocapitalize="characters"></div><div class="field"><label for="le">Licence expires</label><input class="input" id="le" type="date" value="${esc(pa.licenceExpiry)}"></div></div>
+          ${pa.licenceExpiry&&pa.licenceExpiry<new Date().toISOString().slice(0,10)?'<p class="err">Your licence has expired. Renew it and send new photos.</p>':''}
+          <p class="err" id="ePap" role="alert"></p><button class="btn blue block" id="bPap">Save numbers</button></form></div>
+      <div class="card2"><h2 style="font-size:1.05rem;margin-bottom:.3rem">Document photos</h2><p class="muted" style="margin-bottom:.8rem;font-size:.9rem">Take clear photos in good light, the whole card in the frame. Only your operator sees them.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">${DOCS.map(([k,l])=>{const d=p.docs.find(x=>x.kind===k)||{status:'missing'},st=DOCST[d.status]||DOCST.missing;return `<div class="docbox" style="border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--s2);display:grid"><div data-img="${k}" style="aspect-ratio:1.58;background:var(--s3);display:grid;place-items:center;color:var(--dim);font-size:.8rem">${d.status==='missing'?'No photo':'Loading…'}</div><div style="padding:.6rem .65rem;display:grid;gap:.35rem"><b style="font-size:.85rem">${l}</b><span class="pill ${st[1]}" style="justify-self:start">${st[0]}</span>${d.note?`<span class="muted" style="font-size:.78rem">${esc(d.note)}</span>`:''}<button type="button" class="btn ghost sm" data-up="${k}">${d.status==='missing'?'Add photo':d.status==='approved'?'Replace':'Send again'}</button></div></div>`;}).join('')}</div></div>
+      <div class="card2"><h2 style="font-size:1.05rem;margin-bottom:.6rem">My recent trips</h2><div id="hist" class="muted">Loading…</div></div>
+      <button class="btn ghost block" id="bPin">Change my PIN</button>`;
+    m.querySelector('#pBack').onclick=()=>{screen='main';render();};
+    p.docs.filter(d=>d.status!=='missing').forEach(d=>docImg(d.kind).then(url=>{const el=m.querySelector(`[data-img="${d.kind}"]`);if(el&&url)el.innerHTML=`<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover">`;}).catch(()=>{}));
+    m.querySelector('#fPap').addEventListener('submit',async e=>{e.preventDefault();const b=m.querySelector('#bPap');m.querySelector('#ePap').textContent='';SG.busy(b,true,'Saving');
+      try{await api('PUT','/driver/profile/papers',{ghanaCard:m.querySelector('#gc').value,licenceNo:m.querySelector('#ln').value,licenceClass:m.querySelector('#lc').value,licenceExpiry:m.querySelector('#le').value});SG.toast('Saved','ok');SG.busy(b,false);}catch(err){m.querySelector('#ePap').textContent=err.message;SG.busy(b,false);}});
+    m.querySelectorAll('[data-up]').forEach(btn=>btn.addEventListener('click',()=>{const k=btn.dataset.up,inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');
+      inp.onchange=async()=>{const f=inp.files[0];if(!f)return;SG.busy(btn,true,'Sending');
+        try{const blob=await shrink(f);const res=await fetch('/api/driver/profile/docs/'+k,{method:'PUT',headers:{'Content-Type':'image/jpeg',Authorization:'Bearer '+sess.get()},body:blob});const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error(j.error||'The photo could not be sent.');
+          if(docUrls[k]){URL.revokeObjectURL(docUrls[k]);delete docUrls[k];}SG.toast('Photo sent. Your operator will check it.','ok');profileView(m);}
+        catch(err){SG.busy(btn,false);SG.toast(err.message.includes('fetch')?'You need a signal to send photos.':err.message,'bad');}};
+      inp.click();}));
+    api('GET','/driver/history').then(h=>{const el=m.querySelector('#hist');if(!el)return;el.classList.remove('muted');
+      el.innerHTML=h.trips.length?h.trips.slice(0,10).map(t=>`<div style="display:flex;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px solid var(--line)"><span><b style="font-size:.92rem">${esc(t.route?t.route.code:'')} · ${esc(t.from)} → ${esc(t.to)}</b><span class="muted" style="display:block;font-size:.8rem">${new Date(t.startedAt).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${esc(t.bus)}${t.status==='active'?' · driving now':''}</span></span><span class="num" style="white-space:nowrap">${t.boarded} on</span></div>`).join(''):'<p class="muted">No trips yet.</p>';}).catch(()=>{});
+    m.querySelector('#bPin').addEventListener('click',async()=>{
+      const cur=await SG.ask({title:'Change your PIN',label:'Current PIN',inputmode:'numeric',type:'password',button:'Next'});if(cur==null)return;
+      const pin=await SG.ask({title:'Choose a new PIN',label:'New PIN (4–8 digits)',inputmode:'numeric',type:'password',button:'Next'});if(pin==null)return;
+      const again=await SG.ask({title:'Type the new PIN again',label:'New PIN',inputmode:'numeric',type:'password',button:'Change PIN'});if(again==null)return;
+      if(pin!==again){SG.toast('The two new PINs are different. Try again.','bad');return;}
+      try{const j=await api('POST','/driver/profile/pin',{current:cur,pin});sess.set(j.token);SG.toast('PIN changed. Other phones are signed out.','ok');}catch(e){SG.toast(e.message,'bad');}});
+  }
+
   // ---------- screens ----------
   function render(){
     const m=$('vMain');
+    if(screen==='profile')return; // the profile screen refreshes itself
     if(trip&&trip.status==='active')return tripView(m);
     homeView(m);
   }

@@ -47,6 +47,8 @@ async function present(t, withQr) {
     usedAt: t.usedAt,
   };
   out.alightedAt = t.alightedAt || null;
+  out.holder = t.holder || '';
+  out.share = t.shareId ? `/t/${t.shareId}` : null;
   // Booked seat from a pass: which day and bus, and when the ticket opens
   if (t.pass) {
     out.pass = String(t.pass);
@@ -158,6 +160,90 @@ router.post(
   })
 );
 
+// Book for several people at once (yourself, friends, workmates): each has their own stops, one payment.
+// Each ticket gets a private link to send to its traveller.
+const GROUP_MAX = 10;
+const newShareId = () => crypto.randomBytes(12).toString('base64url');
+router.post(
+  '/group',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    const { items, key } = req.body || {};
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(String(key || ''))) throw httpError(400, 'Something went wrong. Please refresh and try again.');
+    if (!Array.isArray(items) || !items.length) throw httpError(400, 'Add at least one traveller.');
+    if (items.length > GROUP_MAX) throw httpError(400, `You can book for up to ${GROUP_MAX} people at a time.`);
+    const reference = `group_${req.user._id}_${key}`;
+    const prev = await Transaction.findOne({ reference }).lean();
+    if (prev) {
+      if (prev.status !== 'success') throw httpError(409, 'This booking did not go through. Please try again.');
+      const list = await Ticket.find({ group: prev._id }).sort({ createdAt: 1 });
+      const tickets = [];
+      for (const t of list) tickets.push(await present(t, true));
+      return res.json({ tickets, balance: (await User.findById(req.user._id)).balance, replay: true });
+    }
+    // check every traveller first, so nothing is charged for a booking that can't be made
+    const plan = [];
+    for (const [i, it] of items.entries()) {
+      const who = `Traveller ${i + 1}`;
+      const holder = String((it && it.name) || '').trim().slice(0, 60);
+      if (!holder) throw httpError(400, `${who}: add their name.`);
+      if (![it.route, it.from, it.to].every(isId)) throw httpError(400, `${holder}: choose where they get on and off.`);
+      if (it.from === it.to) throw httpError(400, `${holder}: start and end stops must be different.`);
+      const route = await Route.findOne({ _id: it.route, active: true }).lean();
+      if (!route || !route.stops.map(String).includes(it.from) || !route.stops.map(String).includes(it.to)) throw httpError(400, `${holder}: those stops are not on this route.`);
+      const fare = await fareFor(it.route, it.from, it.to);
+      if (fare == null) throw httpError(404, `${holder}: there is no fare between those stops yet.`);
+      plan.push({ holder, route: it.route, from: it.from, to: it.to, fare, code: route.code });
+    }
+    const total = plan.reduce((s, p) => s + p.fare, 0);
+    const { txn } = await wallet.debit({ user: req.user._id, amount: total, reference, note: `${plan.length} tickets (group)` });
+    const made = [];
+    try {
+      for (const p of plan) {
+        const _id = new Ticket()._id;
+        const expiresAt = new Date(Date.now() + config.ticketValidMinutes * 60 * 1000);
+        const base = { _id, user: req.user._id, route: p.route, from: p.from, to: p.to, fare: p.fare, expiresAt };
+        let ticket;
+        for (let i = 0; i < 4 && !ticket; i++) {
+          try {
+            const code = shortCode();
+            ticket = await Ticket.create({ ...base, code, token: signTicket({ ...base, code }), holder: p.holder, group: txn._id, shareId: newShareId() });
+          } catch (err) {
+            if (err.code !== 11000) throw err;
+          }
+        }
+        if (!ticket) throw new Error('Could not create ticket code');
+        made.push(ticket);
+      }
+    } catch (err) {
+      // never keep money for tickets that weren't made
+      const unpaid = plan.slice(made.length).reduce((s, p) => s + p.fare, 0);
+      if (unpaid) await wallet.refund({ user: req.user._id, amount: unpaid, reference: `rf_auto_${txn._id}`, note: 'Some tickets could not be created' });
+      throw err;
+    }
+    const tickets = [];
+    for (const t of made) tickets.push(await present(t, true));
+    res.status(201).json({ tickets, total, balance: (await User.findById(req.user._id)).balance });
+  })
+);
+
+// A private link to one ticket, to send to the person travelling (WhatsApp, SMS…)
+router.post(
+  '/:id/share',
+  requireUser('passenger'),
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Ticket not found.');
+    const t = await Ticket.findOne({ _id: req.params.id, user: req.user._id });
+    if (!t) throw httpError(404, 'Ticket not found.');
+    if (t.status !== 'issued') throw httpError(400, 'Only a ticket that has not been used can be sent.');
+    const name = String((req.body || {}).name || '').trim().slice(0, 60);
+    if (name) t.holder = name;
+    if (!t.shareId) t.shareId = newShareId();
+    await t.save();
+    res.json({ path: `/t/${t.shareId}`, ticket: await present(t, true) });
+  })
+);
+
 // Stay on the bus past your stop: pay the fare from your current stop to the new one.
 // Allowed before the bus reaches your stop, or at your stop while the bus is still there.
 router.post(
@@ -251,3 +337,4 @@ router.get(
 );
 
 module.exports = router;
+module.exports.present = present;

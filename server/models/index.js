@@ -18,6 +18,8 @@ const UserSchema = new Schema(
     statusReason: { type: String, enum: ['skill', 'misconduct', 'other', null], default: null },
     statusNote: { type: String, maxlength: 300, default: '' },
     statusAt: { type: Date },
+    // Drivers: their ID numbers (the photos are DriverDoc)
+    papers: { ghanaCard: { type: String, trim: true, maxlength: 20, default: '' }, licenceNo: { type: String, trim: true, maxlength: 30, default: '' }, licenceClass: { type: String, trim: true, maxlength: 10, default: '' }, licenceExpiry: { type: String, default: '' } },
     statusLog: [{ _id: false, status: String, reason: String, note: String, at: Date, by: { type: ObjectId, ref: 'User' } }],
     tokenVersion: { type: Number, default: 0 },
     lastSeenAt: { type: Date },
@@ -126,6 +128,10 @@ const TicketSchema = new Schema(
     driver: { type: ObjectId, ref: 'User' },
     trip: { type: ObjectId, ref: 'Trip', index: true }, // the bus run they boarded
     alightedAt: { type: Date }, // when the driver dropped them at their stop
+    // Bought for someone else: their name, and a private link to send them the ticket
+    holder: { type: String, trim: true, maxlength: 60, default: '' },
+    shareId: { type: String, index: { unique: true, sparse: true } },
+    group: { type: ObjectId, ref: 'Transaction', index: true }, // bought together in one payment
     // Stayed on past their stop: each change of destination and the extra fare paid for it
     changes: [{ _id: false, from: { type: ObjectId, ref: 'Stop' }, to: { type: ObjectId, ref: 'Stop' }, fare: Number, at: Date }],
     // Booked seats (from a pass): one ticket per day, valid around its departure time
@@ -276,7 +282,53 @@ const ReportChunkSchema = new Schema({
 });
 ReportChunkSchema.index({ report: 1, n: 1 }, { unique: true });
 
+// A driver's identity papers: Ghana Card and driving licence, front and back (photos, checked by the operator)
+const DOC_KINDS = ['ghana_card_front', 'ghana_card_back', 'licence_front', 'licence_back'];
+const DriverDocSchema = new Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true },
+    kind: { type: String, enum: DOC_KINDS, required: true },
+    type: { type: String, required: true },
+    size: { type: Number, required: true },
+    data: { type: Buffer, required: true },
+    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+    note: { type: String, trim: true, maxlength: 300, default: '' }, // why it was rejected
+    reviewedBy: { type: ObjectId, ref: 'User' },
+    reviewedAt: { type: Date },
+  },
+  { timestamps: true }
+);
+DriverDocSchema.index({ user: 1, kind: 1 }, { unique: true });
+
+// Hiring a whole bus for one trip: paid up front, confirmed (or declined and refunded) by the operator
+const CharterSchema = new Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true, index: true },
+    route: { type: ObjectId, ref: 'Route', required: true },
+    direction: { type: String, enum: ['up', 'down'], default: 'up' },
+    date: { type: String, required: true }, // YYYY-MM-DD (Ghana time = UTC)
+    time: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
+    seats: { type: Number, required: true },
+    price: { type: Number, required: true }, // pesewas
+    pickup: { type: String, trim: true, maxlength: 120, default: '' }, // where to meet, if not the first stop
+    contact: { type: String, trim: true, maxlength: 40, default: '' },
+    note: { type: String, trim: true, maxlength: 300, default: '' },
+    status: { type: String, enum: ['requested', 'confirmed', 'declined', 'cancelled', 'done'], default: 'requested', index: true },
+    vehicle: { type: ObjectId, ref: 'Vehicle' },
+    driver: { type: ObjectId, ref: 'User' },
+    opNote: { type: String, trim: true, maxlength: 300, default: '' },
+    decidedBy: { type: ObjectId, ref: 'User' },
+    decidedAt: { type: Date },
+    key: { type: String, required: true },
+  },
+  { timestamps: true }
+);
+CharterSchema.index({ user: 1, key: 1 }, { unique: true });
+CharterSchema.index({ date: 1, time: 1 });
+
 module.exports = {
+  DriverDoc: define('DriverDoc', DriverDocSchema),
+  Charter: define('Charter', CharterSchema),
   Rating: define('Rating', RatingSchema),
   Report: define('Report', ReportSchema),
   ReportChunk: define('ReportChunk', ReportChunkSchema),

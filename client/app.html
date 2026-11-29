@@ -19,7 +19,7 @@ body{min-height:100dvh}
 .app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + .9rem) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 96px) max(18px,env(safe-area-inset-left,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:48px;margin-bottom:1rem}
 .top .bal{font-family:var(--display);font-weight:600;font-size:.95rem;padding:.45rem .8rem;border-radius:99px;background:var(--s2);border:1px solid var(--line);cursor:pointer;color:var(--text)}
-.view{display:grid;gap:1.1rem;align-content:start;animation:fade .3s ease}
+.view{display:grid;grid-template-columns:minmax(0,1fr);gap:1.1rem;align-content:start;animation:fade .3s ease}
 .h1{font-size:1.7rem;letter-spacing:-.03em}
 .sub{color:var(--muted)}
 .back{display:inline-flex;align-items:center;gap:.4rem;background:none;border:0;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;padding:.4rem 0;justify-self:start}
@@ -54,7 +54,7 @@ body{min-height:100dvh}
 .sec-t{display:flex;justify-content:space-between;align-items:baseline;margin-top:.6rem}
 .sec-t h2{font-size:1.1rem}
 .sec-t button{background:none;border:0;color:var(--swift-2);font:inherit;font-weight:600;cursor:pointer}
-.list{display:grid;gap:.6rem}
+.list{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem}
 .item{display:flex;align-items:center;gap:.9rem;padding:.9rem 1rem;border-radius:16px;background:var(--s1);border:1px solid var(--line);text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
 button.item:hover{border-color:var(--line2)}
 .item .ic{min-width:42px;height:42px;padding:0 .45rem;border-radius:12px;display:grid;place-items:center;flex:none;font-family:var(--display);font-weight:700;font-size:.75rem;letter-spacing:-.01em}
@@ -367,9 +367,9 @@ button.item:hover{border-color:var(--line2)}
 
   // ---------- Navigation ----------
   let view={name:'home'};
-  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',ticket:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
+  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',ticket:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
   document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
-  function render(){const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView}[view.name]||home)(v);}
+  function render(){const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter}[view.name]||home)(v);}
 
   const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
   const later=t=>live(t)&&t.validFrom&&new Date(t.validFrom)>new Date(); // booked pass day, not open yet
@@ -384,6 +384,9 @@ button.item:hover{border-color:var(--line2)}
   // ---------- Home ----------
   function home(v){
     const first=(S.user.name||'').split(' ')[0];
+    // Ride again: your last few different journeys (not pass days, not tickets bought for others)
+    const again=[],seenJ=new Set();
+    for(const t of S.tickets){if(again.length>=3)break;if(t.pass||!t.route||(t.holder&&t.holder.trim().toLowerCase()!==(S.user.name||'').trim().toLowerCase()))continue;const r=routeById(t.route.id);if(!r)continue;const a=(r.stops.find(s=>s.name===t.from)||{}).id,b=(r.stops.find(s=>s.name===t.to)||{}).id;if(!a||!b)continue;const k=r.id+a+b;if(seenJ.has(k))continue;seenJ.add(k);again.push({route:r.id,from:a,to:b,code:r.code,color:r.color,fromN:t.from,toN:t.to,fare:fareOn(r,a,b)});}
     const active=S.tickets.filter(ready),riding=S.tickets.filter(onRide),booked=S.tickets.filter(later).sort((a,b)=>a.validFrom.localeCompare(b.validFrom));
     v.innerHTML=`<div><p class="sub">${greet()}${first?', '+esc(first):''}</p><h1 class="h1">${riding.length?'Enjoy the ride':'Where are you going?'}</h1></div>
       ${riding.map(t=>`<button class="item" data-ticket="${t.id}" style="border-color:rgba(22,199,132,.45);background:linear-gradient(140deg,rgba(22,199,132,.14),transparent 70%),var(--s1)"><span class="ic" style="background:rgba(22,199,132,.18);color:var(--go-2)">${esc(t.route?t.route.code:'')}</span><span class="t"><b>On board to ${esc(t.to)}</b><span>${t.ride.atStop?'You are at your stop · staying on? Tap here':t.ride.stopsToGo<=1?'Your stop is next':t.ride.stopsToGo+' stops to go'} · ${esc(t.ride.bus)}</span></span><span class="r" style="color:var(--go-2)">›</span></button>`).join('')}
@@ -393,6 +396,9 @@ button.item:hover{border-color:var(--line2)}
       ${active.length?`<div class="sec-t"><h2>Your active tickets</h2></div><div class="list">${active.map(ticketItem).join('')}</div>`:''}
       ${booked.length?`<div class="sec-t"><h2>Next booked trip</h2><button id="hPasses">All passes</button></div><div class="list">${ticketItem(booked[0])}</div>`:''}
       <button class="item passpromo" id="hPass"><span class="ic" style="background:rgba(22,199,132,.14);color:var(--go-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="t"><b>Ride every day? Get a pass</b><span>Book your bus for the week and pay once${S.settings&&S.settings.passDiscountPercent?' · save '+S.settings.passDiscountPercent+'%':''}</span></span><span class="r" style="color:var(--go-2)">›</span></button>
+      <button class="item passpromo" id="hGroup"><span class="ic" style="background:rgba(61,123,255,.14);color:var(--swift-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/></svg></span><span class="t"><b>Travelling together? Book for others</b><span>Friends, family or workmates, each with their own stops. Pay once.</span></span><span class="r" style="color:var(--swift-2)">›</span></button>
+      <button class="item passpromo" id="hHire"><span class="ic" style="background:rgba(245,165,36,.14);color:#F5B83D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span><span class="t"><b>Hire a whole bus</b><span>For weddings, funerals, church, school or office trips.</span></span><span class="r" style="color:#F5B83D">›</span></button>
+      ${again.length?`<div class="sec-t"><h2>Ride again</h2></div><div class="list">${again.map((a,i)=>`<button class="item" data-again="${i}"><span class="ic" style="background:${esc(a.color)}22;color:${esc(a.color)}">${esc(a.code)}</span><span class="t"><b>${esc(a.fromN)} → ${esc(a.toN)}</b><span>${a.fare!=null?money(a.fare)+' · ':''}tap to buy again</span></span><span class="r">›</span></button>`).join('')}</div>`:''}
       ${!S.tickets.length?`<div class="howto"><h2>How SwiftGo works</h2><ol>
         <li><div><b>Top up your wallet</b><span>With MTN MoMo, Telecel Cash or AirtelTigo Money.</span></div></li>
         <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
@@ -403,6 +409,9 @@ button.item:hover{border-color:var(--line2)}
     v.querySelector('#hBuy').addEventListener('click',()=>go('buy'));
     v.querySelector('#hTop').addEventListener('click',()=>go('topup'));
     v.querySelector('#hPass').addEventListener('click',()=>go('buy',{mode:'pass'}));
+    v.querySelector('#hGroup').addEventListener('click',()=>go('group'));
+    v.querySelector('#hHire').addEventListener('click',()=>go('charter'));
+    v.querySelectorAll('[data-again]').forEach(b=>b.addEventListener('click',()=>{const a=again[+b.dataset.again];go('buy',{route:a.route,from:a.from,to:a.to});}));
     const hp=v.querySelector('#hPasses');if(hp)hp.addEventListener('click',()=>go('tickets'));
     v.querySelectorAll('[data-route]').forEach(b=>b.addEventListener('click',()=>go('buy',{route:b.dataset.route})));
     bindTickets(v);
@@ -441,10 +450,113 @@ button.item:hover{border-color:var(--line2)}
     if(!pass)list.forEach(r=>nearBuses(r.id,st.from,st.to).then(bs=>{const el=box.querySelector(`[data-live="${r.id}"]`);if(el&&bs.length){const n=bs[0];el.innerHTML=`<span class="livedot"></span>${esc(n.bus)} ${n.away<=0?'is at your stop':`is ${n.away} stop${n.away>1?'s':''} away`}`;}}).catch(()=>{}));
   }
 
+  // ---------- Send a ticket to the person travelling ----------
+  async function shareTicket(t,btn){
+    const name=await SG.ask({title:'Who is this ticket for?',label:'Their name',value:t.holder||'',placeholder:'e.g. Kwame',button:'Next',hint:'They get a link with the QR code. They don’t need the app. Whoever shows it first can board.'});
+    if(name==null)return;
+    try{
+      if(btn)SG.busy(btn,true,'Preparing');
+      const j=await api('POST',`/tickets/${t.id}/share`,{name:name.trim()});
+      const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
+      const url=location.origin+j.path,who=name.trim()||'Hi';
+      const text=`${who}, here is your SwiftGo ticket: ${t.from} → ${t.to} (${t.route?t.route.code:''}). Open the link and show the QR code to the driver.`;
+      if(btn)SG.busy(btn,false);
+      if(navigator.share){try{await navigator.share({title:'SwiftGo ticket',text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+      const how=await SG.choose({title:'Send the ticket',options:[{value:'wa',label:'Send on WhatsApp'},{value:'sms',label:'Send by text message'},{value:'copy',label:'Copy the link'}]});
+      if(how==='wa')location.href='https://wa.me/?text='+encodeURIComponent(text+' '+url);
+      if(how==='sms')location.href='sms:?&body='+encodeURIComponent(text+' '+url);
+      if(how==='copy'){try{await navigator.clipboard.writeText(url);SG.toast('Link copied. Paste it in a message.','ok');}catch{await SG.ask({title:'Copy this link',value:url,button:'Done'});}}
+    }catch(e){if(btn)SG.busy(btn,false);SG.toast(e.message,'bad');}
+  }
+
+  // ---------- Book for several people (yourself, friends, workmates): one payment ----------
+  function group(v){
+    const rows=view.rows||[{name:S.user.name||'Me',from:null,to:null,route:null}];view.rows=rows;
+    const fareRow=r=>r.from&&r.to&&r.route?fareOn(routeById(r.route),r.from,r.to):null;
+    let key=view.key||(view.key=SG.key());
+    const paint=()=>{
+      const total=rows.reduce((s,r)=>s+(fareRow(r)||0),0),ok=rows.every(r=>r.name.trim()&&fareRow(r)!=null),short=S.user.balance<total;
+      v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Book for others</h1><p class="sub">Friends, family or workmates: everyone gets their own ticket and stops. You pay once, from your wallet.</p>
+        ${rows.map((r,i)=>{const f=fareRow(r),rt=r.route&&routeById(r.route);return `<div class="fb" data-row="${i}" style="display:grid;gap:.7rem">
+          <div style="display:flex;gap:.6rem;align-items:center"><input class="input" data-name="${i}" value="${esc(r.name)}" placeholder="Name" maxlength="60" style="flex:1" aria-label="Traveller ${i+1} name">${rows.length>1?`<button type="button" class="btn ghost sm" data-del="${i}" aria-label="Remove">✕</button>`:''}</div>
+          <div class="journey" style="margin:0"><span class="line"></span>
+            <button class="stopbtn" data-pick="from" data-i="${i}"><i></i><span class="t"><small>Pick-up stop</small><b class="${r.from?'':'ph'}">${r.from?esc(stopName(r.from)):'Choose stop'}</b></span></button>
+            <button class="stopbtn to" data-pick="to" data-i="${i}"><i></i><span class="t"><small>Drop-off stop</small><b class="${r.to?'':'ph'}">${r.to?esc(stopName(r.to)):'Choose stop'}</b></span></button></div>
+          ${r.from&&r.to?(f!=null?`<div class="row" style="display:flex;justify-content:space-between;font-size:.92rem"><span class="muted">${esc(rt.code)} · ${esc(rt.name)}</span><b class="num">${money(f)}</b></div>`:'<p class="err">No route between these stops.</p>'):''}</div>`;}).join('')}
+        ${rows.length<10?'<button class="btn ghost block" id="gAdd">+ Add a traveller</button>':''}
+        <div class="summary"><div class="row"><span>Travellers</span><b>${rows.length}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Total</span><b class="num">${money(total)}</b></div></div>
+        <p class="err" id="eG" role="alert"></p>
+        <button class="btn primary block" id="gPay" ${ok?'':'disabled'}>${!ok?'Add names and stops for everyone':short?`Top up to pay (${money(total-S.user.balance)} more)`:`Pay ${money(total)} for ${rows.length} ticket${rows.length>1?'s':''}`}</button>`;
+      v.querySelector('#bk').onclick=()=>{view.rows=null;view.key=null;go('home');};
+      v.querySelectorAll('[data-name]').forEach(inp=>inp.addEventListener('input',()=>{rows[+inp.dataset.name].name=inp.value;}));
+      v.querySelectorAll('[data-name]').forEach(inp=>inp.addEventListener('change',paint));
+      v.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.del,1);paint();});
+      v.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const r=rows[+b.dataset.i],which=b.dataset.pick;const val=await chooseStop(which,r);if(!val)return;r[which]=val;if(which==='from'&&r.to&&!routesFor(r.from,r.to).length)r.to=null;r.route=r.from&&r.to?((routesFor(r.from,r.to)[0]||{}).id||null):null;paint();});
+      const add=v.querySelector('#gAdd');if(add)add.onclick=()=>{const last=rows[rows.length-1];rows.push({name:'',from:last.from,to:last.to,route:last.route});paint();const ins=v.querySelectorAll('[data-name]');ins[ins.length-1].focus();};
+      v.querySelector('#gPay').onclick=async()=>{const btn=v.querySelector('#gPay');
+        if(short){go('topup',{need:total-S.user.balance});return;}
+        SG.busy(btn,true,'Paying');
+        try{const j=await api('POST','/tickets/group',{items:rows.map(r=>({name:r.name.trim(),route:r.route,from:r.from,to:r.to})),key});
+          S.user.balance=j.balance;paintBal();S.tickets=[...j.tickets,...S.tickets.filter(t=>!j.tickets.some(n=>n.id===t.id))];store.set('tickets',S.tickets);
+          view.rows=null;view.key=null;groupDone(v,j.tickets);}
+        catch(err){v.querySelector('#eG').textContent=err.message;if(!err.offline){key=view.key=SG.key();}if(err.code==='insufficient_funds')loadMe().then(()=>{paintBal();paint();});SG.busy(btn,false);}};
+    };
+    paint();
+  }
+  function groupDone(v,list){
+    const me=(S.user.name||'').trim().toLowerCase();
+    v.innerHTML=`<h1 class="h1">${list.length} ticket${list.length>1?'s':''} ready</h1><p class="sub">Send each person their ticket. They open the link and show the QR code to the driver. No app needed.</p>
+      <div class="list">${list.map(t=>`<div class="item" style="cursor:default"><span class="ic" style="background:${esc(t.route.color)}22;color:${esc(t.route.color)}">${esc(t.route.code)}</span><span class="t"><b>${esc(t.holder||'Traveller')}</b><span>${esc(t.from)} → ${esc(t.to)} · ${money(t.fare)}</span></span>${t.holder&&t.holder.trim().toLowerCase()===me?`<button class="btn ghost sm" data-open="${t.id}">Open</button>`:`<button class="btn blue sm" data-send="${t.id}">Send</button>`}</div>`).join('')}</div>
+      <button class="btn primary block" id="gHome">Done</button>`;
+    v.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{const t=S.tickets.find(x=>x.id===b.dataset.send);if(t)shareTicket(t,b);});
+    v.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>go('ticket',{id:b.dataset.open}));
+    v.querySelector('#gHome').onclick=()=>go('tickets');
+  }
+
+  // ---------- Hire a whole bus ----------
+  async function charter(v){
+    const st=view.st||(view.st={route:null,direction:'up',date:null,time:null,pickup:'',contact:S.user.phone||'',note:''});
+    let key=view.key||(view.key=SG.key()),q=null,mine=[];
+    const DAYSN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const dateLabel=d=>{const x=new Date(d+'T12:00:00Z');return `${DAYSN[x.getUTCDay()]} ${x.getUTCDate()} ${x.toLocaleString('en-GB',{month:'short',timeZone:'UTC'})}`;};
+    const STC={requested:['Waiting for the operator','warn'],confirmed:['Confirmed','ok'],declined:['Declined · refunded','bad'],cancelled:['Cancelled · refunded',''],done:['Done','']};
+    const paint=()=>{
+      const r=st.route&&routeById(st.route),first=r&&r.stops[0],last=r&&r.stops[r.stops.length-1],ready=r&&q&&st.date&&st.time,short=q&&S.user.balance<q.price;
+      v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Hire a whole bus</h1><p class="sub">For a wedding, funeral, church, school or office trip: the bus is yours for one run of a route.</p>
+        <button class="stopbtn" id="cRoute" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Route</small><b class="${r?'':'ph'}">${r?esc(r.code+' · '+r.name):'Choose a route'}</b></span></button>
+        ${r?`<div class="modes" role="tablist" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button data-dir="up" aria-pressed="${st.direction==='up'}">${esc(first.name)} → ${esc(last.name)}</button><button data-dir="down" aria-pressed="${st.direction==='down'}">${esc(last.name)} → ${esc(first.name)}</button></div>`:''}
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.7rem"><button class="stopbtn" id="cDate" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Date</small><b class="${st.date?'':'ph'}">${st.date?dateLabel(st.date):'Choose'}</b></span></button><button class="stopbtn" id="cTime" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Leaves at</small><b class="${st.time?'':'ph'}">${st.time||'Choose'}</b></span></button></div>
+        <div class="field"><label for="cPick">Pick-up point (if not the first stop)</label><input class="input" id="cPick" maxlength="120" value="${esc(st.pickup)}" placeholder="e.g. Community 9 church gate"></div>
+        <div class="field"><label for="cPhone">Phone the operator can call</label><input class="input" id="cPhone" inputmode="tel" maxlength="40" value="${esc(st.contact)}"></div>
+        <div class="field"><label for="cNote">Anything else? (optional)</label><input class="input" id="cNote" maxlength="300" value="${esc(st.note)}" placeholder="e.g. 18 guests, return trip at 4pm"></div>
+        ${q?`<div class="summary"><div class="row"><span>${q.seats} seats × ${money(q.perSeat)} (${esc(q.from)} → ${esc(q.to)})</span><b class="num">${money(q.base)}</b></div><div class="row"><span>Bus hire ${q.extraPercent}%</span><b class="num">${money(q.extra)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Total</span><b class="num">${money(q.price)}</b></div></div><p class="hint">Paid now. If the operator can’t do it, you get it all back. You can cancel for a full refund until they confirm.</p>`:''}
+        <p class="err" id="eC" role="alert"></p>
+        <button class="btn primary block" id="cPay" ${ready?'':'disabled'}>${!r?'Choose a route':!st.date||!st.time?'Choose the date and time':!q?'Getting the price…':short?`Top up to book (${money(q.price-S.user.balance)} more)`:`Book the bus · ${money(q.price)}`}</button>
+        ${mine.length?`<div class="sec-t"><h2>Your bus hire bookings</h2></div><div class="list">${mine.map(c=>{const s=STC[c.status]||['',''];return `<div class="item" style="cursor:default;align-items:flex-start"><span class="ic" style="background:${esc(c.route.color||'#3D7BFF')}22;color:${esc(c.route.color||'#3D7BFF')}">${esc(c.route.code)}</span><span class="t"><b>${dateLabel(c.date)} · ${esc(c.time)}</b><span>${esc(c.route.name)}${c.direction==='down'?' (return way)':''} · ${money(c.price)}</span><span class="pill ${s[1]}" style="margin-top:.35rem;justify-self:start;width:max-content">${s[0]}</span>${c.bus?`<span>Bus: ${esc(c.bus.label||c.bus.plate)} · ${esc(c.bus.plate)}${c.driver?' · driver '+esc(c.driver.name)+(c.driver.phone?' '+esc(c.driver.phone):''):''}</span>`:''}${c.opNote?`<span>${esc(c.opNote)}</span>`:''}</span>${c.status==='requested'?`<button class="btn ghost sm" data-cx="${c.id}">Cancel</button>`:''}</div>`;}).join('')}</div>`:''}`;
+      v.querySelector('#bk').onclick=()=>{view.st=null;view.key=null;go('home');};
+      const keep=()=>{st.pickup=v.querySelector('#cPick').value;st.contact=v.querySelector('#cPhone').value;st.note=v.querySelector('#cNote').value;};
+      ['#cPick','#cPhone','#cNote'].forEach(id=>v.querySelector(id).addEventListener('input',keep));
+      v.querySelector('#cRoute').onclick=async()=>{keep();const val=await SG.choose({title:'Which route?',value:st.route,options:S.routes.map(x=>({value:x.id,label:x.code+' · '+x.name,sub:`${x.stops.length} stops`}))});if(val){st.route=val;loadQuote();}};
+      v.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{keep();st.direction=b.dataset.dir;loadQuote();});
+      v.querySelector('#cDate').onclick=async()=>{keep();const opts=[];for(let i=1;i<=60;i++){const d=new Date(Date.now()+i*864e5).toISOString().slice(0,10);opts.push({value:d,label:dateLabel(d)+(i===1?' (tomorrow)':'')});}const val=await SG.choose({title:'Which day?',value:st.date,options:opts});if(val){st.date=val;paint();}};
+      v.querySelector('#cTime').onclick=async()=>{keep();const opts=[];for(let h=5;h<=21;h++)for(const mm of ['00','30'])opts.push({value:`${String(h).padStart(2,'0')}:${mm}`,label:`${String(h).padStart(2,'0')}:${mm}`});const val=await SG.choose({title:'When should the bus leave?',value:st.time,options:opts});if(val){st.time=val;paint();}};
+      v.querySelectorAll('[data-cx]').forEach(b=>b.onclick=async()=>{const yes=await SG.choose({title:'Cancel this bus hire?',options:[{value:'y',label:'Yes, cancel',sub:'The full amount goes back to your wallet'},{value:'n',label:'Keep it'}]});if(yes!=='y')return;SG.busy(b,true);try{const j=await api('POST',`/charters/${b.dataset.cx}/cancel`);S.user.balance=j.balance;paintBal();SG.toast('Cancelled. Money is back in your wallet.','ok');loadMine();}catch(e){SG.toast(e.message,'bad');SG.busy(b,false);}});
+      v.querySelector('#cPay').onclick=async()=>{keep();const btn=v.querySelector('#cPay');
+        if(short){go('topup',{need:q.price-S.user.balance});return;}
+        SG.busy(btn,true,'Booking');
+        try{const j=await api('POST','/charters',{route:st.route,direction:st.direction,date:st.date,time:st.time,pickup:st.pickup,contact:st.contact,note:st.note,price:q.price,key});
+          S.user.balance=j.balance;paintBal();SG.toast('Bus hire booked. The operator will confirm it and call you.','ok');view.st=null;key=view.key=SG.key();Object.assign(st,{date:null,time:null,note:''});loadMine();}
+        catch(err){v.querySelector('#eC').textContent=err.message;if(!err.offline)key=view.key=SG.key();if(err.code==='price_changed')loadQuote();if(err.code==='insufficient_funds')loadMe().then(()=>{paintBal();paint();});SG.busy(btn,false);}};
+    };
+    async function loadQuote(){q=null;paint();if(!st.route)return;try{q=await api('GET',`/charters/quote?route=${st.route}&direction=${st.direction}`);}catch(e){SG.toast(e.message,'bad');}if(view.name==='charter')paint();}
+    async function loadMine(){try{mine=(await api('GET','/charters')).charters;}catch{}if(view.name==='charter')paint();}
+    paint();if(st.route)loadQuote();loadMine();
+  }
+
   // ---------- Buy ----------
   function buy(v){
     if(view.mode==='pass')return passBuy(v);
-    const st={route:view.route||null,from:null,to:null};
+    const st={route:view.route||null,from:view.from||null,to:view.to||null};
     v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Buy a ticket</h1>${modeSeg('single')}
       <div class="journey"><span class="line"></span>
         <button class="stopbtn" id="pFrom"><i></i><span class="t"><small>Getting on at</small><b class="ph">Choose stop</b></span></button>
@@ -696,11 +808,13 @@ button.item:hover{border-color:var(--line2)}
       <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${wait?'Booked':ok?'Valid':riding?'On board':statusText(t)}</span></div>
         <div class="tk-body">
           ${ok&&t.qr?`<div class="qr" role="img" aria-label="Ticket QR code">${t.qr}</div>`:`<div class="stamp" style="color:${t.status==='used'?'#16A06A':'#C2364A'}">${esc(riding?'BOARDED':(statusText(t)||'').split(' ')[0].toUpperCase())}</div>`}
+          ${t.holder?`<div class="muted" style="text-align:center;font-size:.9rem;margin-bottom:.2rem">For <b style="color:#0A0F1C">${esc(t.holder)}</b></div>`:''}
           <div class="stops">${esc(t.from)} <span>→</span> ${esc(t.to)}</div>
           <div class="code" aria-label="Ticket code">${esc(t.code)}</div>
           <div class="meta"><span>Fare<b class="num">${money(t.fare)}</b></span><span>${t.pass?'Day':'Bought'}<b>${t.pass?esc(whenLabel(t.serviceDate)):SG.when(t.createdAt)}</b></span><span>${t.pass&&t.boardTime?'Bus at stop':ok?'Valid until':'Status'}<b>${t.pass&&t.boardTime?esc(t.boardTime):ok?SG.time(t.expiresAt):esc(riding?'On board':statusText(t))}</b></span></div>
         </div></div>
       ${t.ride&&t.ride.canRate?feedbackCard(t):''}
+      ${ok&&!wait?`<button class="btn ghost block" id="bShare" style="margin-top:.9rem">${t.share?'Send this ticket again':'Send this ticket to someone'}</button>`:''}
       ${ok?`<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>
         <div id="buses"></div>
         <div class="howto"><h2>How to board</h2><ol>
@@ -711,6 +825,7 @@ button.item:hover{border-color:var(--line2)}
         </ol></div>`:''}`;
     const bkb=v.querySelector('#bk,#bkp');bkb.addEventListener('click',()=>t.pass?go('pass',{id:t.pass}):go('tickets'));
     const bst=v.querySelector('#bStay');if(bst)bst.addEventListener('click',()=>stayOn(t,bst));
+    const bsh=v.querySelector('#bShare');if(bsh)bsh.addEventListener('click',()=>shareTicket(t,bsh));
     const sts=v.querySelector('.stars');if(sts)sts.addEventListener('click',e=>{const b=e.target.closest('button');if(b)rate(t,+b.dataset.s);});
     const brp=v.querySelector('#bRep');if(brp)brp.addEventListener('click',()=>report(t,brp));
     // opened from the list: fetch the rating and reports once

@@ -63,7 +63,7 @@ const srv = app.listen(0, async () => {
     await User.create({ phone: '+233200000002', name: 'Kofi', role: 'driver', pinHash: hashPin('5678') });
     let [s, j] = await call('POST', '/api/auth/staff', { phone: '020 000 0001', pin: '9999' }); ok('wrong PIN rejected', s === 401);
     [s, j] = await call('POST', '/api/auth/staff', { phone: '020 000 0001', pin: '1234' }); ok('operator sign-in', s === 200 && j.user.role === 'admin'); const OP = j.token;
-    [s, j] = await call('POST', '/api/auth/staff', { phone: '0200000002', pin: '5678' }); const DR = j.token; ok('driver sign-in', s === 200);
+    [s, j] = await call('POST', '/api/auth/staff', { phone: '0200000002', pin: '5678' }); let DR = j.token; ok('driver sign-in', s === 200);
 
     const mk = async (name) => (await call('POST', '/api/admin/stops', { name }, OP))[1]._id;
     const st = [await mk('Alpha'), await mk('Bravo'), await mk('Charlie'), await mk('Delta')];
@@ -225,6 +225,78 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('GET', '/api/admin/staff', null, OP); const kofi = j.items.find((x) => x.name === 'Kofi');
     ok('driver rating shown to operator', kofi.rating && kofi.rating.avg === 4 && kofi.rating.n === 1 && kofi.openReports === 0, kofi);
     [s, j] = await call('GET', `/api/admin/staff/${kofi.id}/feedback`, null, OP); ok('rating breakdown', j.stars[3] === 1 && j.ratings.length === 1);
+    // ---- Book for others, and send them their ticket (a second passenger, so the wallet checks below are untouched) ----
+    const o2 = (await call('POST', '/api/auth/otp/request', { phone: '0245550199' }))[1];
+    const P2 = (await call('POST', '/api/auth/otp/verify', { phone: '+233245550199', code: o2.devCode }))[1].token;
+    await call('PATCH', '/api/me', { name: 'Esi' }, P2);
+    await call('POST', '/api/wallet/topups', { amount: 300, network: 'mtn', key: key() }, P2);
+    let gbal = (await call('GET', '/api/wallet', null, P2))[1].balance;
+    [s, j] = await call('POST', '/api/tickets/group', { items: [{ name: 'Ama', route: R, from: st[0], to: st[1] }, { name: '', route: R, from: st[0], to: st[2] }], key: key() }, P2); ok('group: every traveller needs a name', s === 400, j);
+    [s, j] = await call('POST', '/api/tickets/group', { items: [{ name: 'Ama', route: R, from: st[0], to: st[1] }, { name: 'Kwame', route: R, from: st[1], to: st[3] }], key: key() }, P2); ok('group: a pair with no fare is refused before paying', s === 404 && (await call('GET', '/api/wallet', null, P2))[1].balance === gbal, j);
+    const gk = key();
+    [s, j] = await call('POST', '/api/tickets/group', { items: [{ name: 'Ama', route: R, from: st[0], to: st[1] }, { name: 'Kwame', route: R, from: st[0], to: st[2] }, { name: 'Efua', route: R, from: st[2], to: st[3] }], key: gk }, P2);
+    ok('group: three tickets, one payment', s === 201 && j.tickets.length === 3 && j.total === 350 + 500 + 200 && j.balance === gbal - 1050 && j.tickets[1].holder === 'Kwame' && /^\/t\//.test(j.tickets[1].share), j);
+    const GT = j.tickets;
+    [s, j] = await call('POST', '/api/tickets/group', { items: [{ name: 'Ama', route: R, from: st[0], to: st[1] }], key: gk }, P2); ok('group: retry does not charge again', j.replay === true && j.tickets.length === 3 && j.balance === gbal - 1050, j);
+    [s, j] = await call('GET', '/api' + GT[1].share.replace('/t/', '/share/')); ok('shared link shows the ticket and QR, no sign-in', s === 200 && j.ticket.holder === 'Kwame' && j.ticket.to === 'Charlie' && /<svg/.test(j.ticket.qr), j);
+    [s, j] = await call('GET', '/api/share/AAAAAAAAAAAAAAAA'); ok('made-up share link refused', s === 404);
+    [s, j] = await call('POST', `/api/tickets/${TA.id}/share`, {}, P); ok('a used ticket cannot be sent', s === 400);
+    const lone = (await call('POST', '/api/tickets', { route: R, from: st[0], to: st[1], key: key() }, P2))[1].ticket;
+    [s, j] = await call('POST', `/api/tickets/${lone.id}/share`, { name: 'Yaa' }, P2); ok('send an ordinary ticket to a friend', s === 200 && j.ticket.holder === 'Yaa' && /^\/t\/[A-Za-z0-9_-]{16}$/.test(j.path), j);
+    const pg = await fetch(B + j.path); ok('ticket link opens the ticket page', pg.status === 200 && /Your SwiftGo ticket/.test(await pg.text()));
+
+    // ---- Hire a whole bus ----
+    [s, j] = await call('GET', `/api/charters/quote?route=${R}`, null, P2);
+    ok('bus hire quote: end-to-end fare × seats + extra', s === 200 && j.perSeat === 625 && j.seats === 18 && j.base === 11250 && j.extraPercent === 20 && j.price === 13500 && j.from === 'Alpha' && j.to === 'Delta', j);
+    const tomorrow = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+    [s, j] = await call('POST', '/api/charters', { route: R, date: new Date().toISOString().slice(0, 10), time: '23:59', key: key() }, P2); ok('bus hire needs a day’s notice', s === 400, j);
+    [s, j] = await call('POST', '/api/charters', { route: R, date: tomorrow, time: '08:00', price: 999, key: key() }, P2); ok('bus hire refused if the price shown is old', s === 409 && j.code === 'price_changed', j);
+    gbal = (await call('GET', '/api/wallet', null, P2))[1].balance;
+    const ck = key();
+    [s, j] = await call('POST', '/api/charters', { route: R, direction: 'down', date: tomorrow, time: '08:00', pickup: 'Church gate', price: 13500, key: ck }, P2);
+    ok('bus hire booked and paid', s === 201 && j.charter.status === 'requested' && j.charter.price === 13500 && j.balance === gbal - 13500, j); const CH1 = j.charter.id;
+    [s, j] = await call('POST', '/api/charters', { route: R, direction: 'down', date: tomorrow, time: '08:00', price: 13500, key: ck }, P2); ok('bus hire retry: no double charge', j.replay === true && j.balance === gbal - 13500);
+    [s, j] = await call('POST', `/api/charters/${CH1}/cancel`, null, P2); ok('cancel before confirmation: full refund', s === 200 && j.charter.status === 'cancelled' && j.balance === gbal, j);
+    [s, j] = await call('POST', `/api/charters/${CH1}/cancel`, null, P2); ok('cancel only once', s === 409);
+    [s, j] = await call('POST', '/api/charters', { route: R, date: tomorrow, time: '09:30', key: key() }, P2); const CH2 = j.charter.id;
+    [s, j] = await call('POST', '/api/charters', { route: R, date: tomorrow, time: '14:00', key: key() }, P2); const CH3 = j.charter.id;
+    [s, j] = await call('GET', '/api/admin/charters?status=requested', null, OP); ok('operator sees bus hire waiting', j.waiting === 2 && j.items.every((x) => x.user.name === 'Esi'), j);
+    [s, j] = await call('PATCH', `/api/admin/charters/${CH2}`, { status: 'declined' }, OP); ok('decline needs a reason', s === 400);
+    gbal = (await call('GET', '/api/wallet', null, P2))[1].balance;
+    [s, j] = await call('PATCH', `/api/admin/charters/${CH2}`, { status: 'declined', opNote: 'No bus free that day' }, OP); ok('declined and refunded', s === 200 && j.charter.status === 'declined' && (await call('GET', '/api/wallet', null, P2))[1].balance === gbal + 13500, j);
+    [s, j] = await call('PATCH', `/api/admin/charters/${CH3}`, { status: 'confirmed', vehicle: V, opNote: 'Driver will call you' }, OP); ok('confirmed with a bus', s === 200 && j.charter.status === 'confirmed' && j.charter.bus.plate, j);
+    [s, j] = await call('POST', `/api/charters/${CH3}/cancel`, null, P2); ok('confirmed hire cannot be cancelled in the app', s === 409);
+    [s, j] = await call('GET', '/api/charters', null, P2); ok('passenger sees their bookings and the bus', j.charters.length === 3 && j.charters.find((c) => c.id === CH3).bus && j.charters.find((c) => c.id === CH2).opNote === 'No bus free that day', j);
+    [s, j] = await call('PUT', '/api/admin/settings/charter', { charterExtraPercent: 30, charterSeats: 14 }, OP); ok('operator sets bus hire price', s === 200 && j.charterExtraPercent === 30);
+    [s, j] = await call('GET', `/api/charters/quote?route=${R}`, null, P2); ok('new bus hire price used', j.price === 625 * 14 + Math.round(625 * 14 * 0.3), j);
+
+    // ---- Driver profile and papers ----
+    [s, j] = await call('GET', '/api/driver/profile', null, DR);
+    ok('driver profile: rating, week, papers', s === 200 && j.user.name === 'Kofi' && j.rating.avg === 4 && j.week.trips >= 1 && j.docs.length === 4 && j.docs.every((d) => d.status === 'missing'), j);
+    [s, j] = await call('PUT', '/api/driver/profile/papers', { ghanaCard: '123' }, DR); ok('Ghana Card number format checked', s === 400);
+    [s, j] = await call('PUT', '/api/driver/profile/papers', { ghanaCard: 'gha-123456789-0', licenceNo: 'abc123', licenceClass: 'c', licenceExpiry: '2028-06-30' }, DR); ok('papers saved', s === 200 && j.papers.ghanaCard === 'GHA-123456789-0' && j.papers.licenceClass === 'C', j);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(5000, 1)]);
+    const upd = async (kind, body, type, tok) => { const r = await fetch(`${B}/api/driver/profile/docs/${kind}`, { method: 'PUT', headers: { 'Content-Type': type, Authorization: 'Bearer ' + tok }, body }); return [r.status, await r.json().catch(() => null)]; };
+    [s, j] = await upd('ghana_card_front', Buffer.from('%PDF'), 'application/pdf', DR); ok('only photos accepted', s === 400 || s === 415, j);
+    [s, j] = await upd('passport', jpeg, 'image/jpeg', DR); ok('unknown document refused', s === 404);
+    [s, j] = await upd('ghana_card_front', jpeg, 'image/jpeg', DR); ok('Ghana Card photo sent, waiting for check', s === 200 && j.doc.status === 'pending', j);
+    [s, j] = await upd('licence_front', jpeg, 'image/jpeg', DR);
+    const mine = await fetch(`${B}/api/driver/profile/docs/ghana_card_front`, { headers: { Authorization: 'Bearer ' + DR } }); ok('driver sees their own photo', mine.status === 200 && Buffer.from(await mine.arrayBuffer()).equals(jpeg));
+    const kofiId = (await call('GET', '/api/admin/staff', null, OP))[1].items.find((x) => x.name === 'Kofi').id;
+    [s, j] = await call('GET', '/api/admin/staff', null, OP); ok('staff list shows papers to check', j.items.find((x) => x.id === kofiId).docs.pending === 2);
+    [s, j] = await call('GET', `/api/admin/staff/${kofiId}/docs`, null, OP); ok('operator sees papers', j.papers.ghanaCard === 'GHA-123456789-0' && j.docs.find((d) => d.kind === 'ghana_card_front').status === 'pending');
+    const img = await fetch(`${B}/api/admin/staff/${kofiId}/docs/ghana_card_front`, { headers: { Authorization: 'Bearer ' + OP } }); ok('operator opens the photo', img.status === 200 && img.headers.get('content-type') === 'image/jpeg');
+    [s, j] = await call('PATCH', `/api/admin/staff/${kofiId}/docs/licence_front`, { status: 'rejected' }, OP); ok('reject needs a reason', s === 400);
+    [s, j] = await call('PATCH', `/api/admin/staff/${kofiId}/docs/licence_front`, { status: 'rejected', note: 'Blurry' }, OP);
+    [s, j] = await call('PATCH', `/api/admin/staff/${kofiId}/docs/ghana_card_front`, { status: 'approved' }, OP);
+    [s, j] = await call('GET', '/api/driver/profile', null, DR); ok('driver sees approved and rejected with reason', j.docs.find((d) => d.kind === 'ghana_card_front').status === 'approved' && j.docs.find((d) => d.kind === 'licence_front').note === 'Blurry', j.docs);
+    [s, j] = await upd('licence_front', jpeg, 'image/jpeg', DR); ok('sending again goes back to waiting', j.doc.status === 'pending' && j.doc.note === '');
+    [s, j] = await call('GET', `/api/admin/staff/${kofiId}/docs/ghana_card_front`, null, P); ok('passengers cannot see driver papers', s === 403);
+    [s, j] = await call('GET', '/api/driver/history', null, DR); ok('driver trip history', s === 200 && j.trips.length >= 1 && j.trips[0].route.code, j);
+    [s, j] = await call('POST', '/api/driver/profile/pin', { current: '0000', pin: '2468' }, DR); ok('PIN change needs the current PIN', s === 400);
+    [s, j] = await call('POST', '/api/driver/profile/pin', { current: '5678', pin: '2468' }, DR); ok('driver changes PIN', s === 200 && !!j.token); const DR2 = j.token;
+    [s, j] = await call('GET', '/api/driver/profile', null, DR); ok('old session signed out after PIN change', s === 401);
+    [s, j] = await call('POST', '/api/driver/profile/pin', { current: '2468', pin: '5678' }, DR2); DR = j.token; // back to the test PIN
     [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride finished for passenger', j.ticket.ride.done === true);
     [s, j] = await call('POST', '/api/driver/lookup', { code: TC.code.replace('-', '').toLowerCase() }, DR); ok('typed code finds ticket', s === 200 && j.token === TC.token);
     // a second trip, worked offline, synced later
@@ -302,7 +374,7 @@ const srv = app.listen(0, async () => {
     const pid = (await call('GET', '/api/admin/passengers?q=Ama', null, OP))[1].items[0]._id;
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: -100, note: 'test', key: key() }, OP); ok('debit larger than wallet refused', s === 400);
     [s, j] = await call('POST', `/api/admin/passengers/${pid}/adjust`, { amount: 1, note: 'goodwill', key: key() }, OP); ok('operator credit adjustment', s === 200 && j.balance === after + 100, j);
-    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 4, j.today);
+    [s, j] = await call('GET', '/api/admin/overview', null, OP); ok('overview numbers', s === 200 && j.today.boarded === 4 && j.totals.passengers === 5, j.today);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '12' }, OP); ok('short PIN rejected', s === 400);
     [s, j] = await call('POST', '/api/admin/staff', { phone: '0201112222', name: 'Yaw', role: 'driver', pin: '4321' }, OP); ok('driver added', s === 201); const YAW = j.id;
     [s, j] = await call('PATCH', `/api/admin/staff/${YAW}`, { status: 'suspended' }, OP); ok('suspending needs a reason', s === 400, j);

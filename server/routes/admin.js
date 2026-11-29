@@ -1,7 +1,8 @@
 // Operator dashboard API: network setup, fleet, staff, passengers, money and reports.
 const express = require('express');
 const mongoose = require('mongoose');
-const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting, Rating, Report, ReportChunk } = require('../models');
+const { User, Transaction, Stop, Route, Fare, Vehicle, Ticket, Validation, Trip, Departure, SeatCount, Pass, Setting, Rating, Report, ReportChunk, Charter, DriverDoc } = require('../models');
+const charters = require('./charters');
 const passes = require('../lib/passes');
 const otp = require('../lib/otp');
 const wallet = require('../lib/wallet');
@@ -236,13 +237,14 @@ router.get(
   '/staff',
   asyncRoute(async (req, res) => {
     const today = startOfDay();
-    const [users, scans, tripsToday, live, ratings, reports] = await Promise.all([
+    const [users, scans, tripsToday, live, ratings, reports, docs] = await Promise.all([
       User.find({ role: { $in: ['driver', 'admin'] } }).sort({ role: 1, name: 1 }),
       Validation.aggregate([{ $match: { scannedAt: { $gte: today } } }, { $group: { _id: { d: '$driver', ok: { $eq: ['$result', 'ok'] } }, n: { $sum: 1 } } }]),
       Trip.aggregate([{ $match: { startedAt: { $gte: today } } }, { $group: { _id: '$driver', n: { $sum: 1 } } }]),
       Trip.find(trips.activeFilter()).populate('vehicle', 'label plate').lean(),
       Rating.aggregate([{ $group: { _id: '$driver', avg: { $avg: '$stars' }, n: { $sum: 1 } } }]),
       Report.aggregate([{ $match: { status: 'open', aboutUser: { $ne: null } } }, { $group: { _id: '$aboutUser', n: { $sum: 1 } } }]),
+      DriverDoc.aggregate([{ $group: { _id: { u: '$user', s: '$status' }, n: { $sum: 1 } } }]),
     ]);
     const cnt = (id, ok) => (scans.find((x) => String(x._id.d) === String(id) && x._id.ok === ok) || {}).n || 0;
     res.json({
@@ -254,6 +256,7 @@ router.get(
           onTrip: t ? (t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus') : null,
           rating: (() => { const r = ratings.find((x) => String(x._id) === String(u._id)); return r ? { avg: Math.round(r.avg * 10) / 10, n: r.n } : null; })(),
           openReports: (reports.find((x) => String(x._id) === String(u._id)) || {}).n || 0,
+          docs: Object.fromEntries(['approved', 'pending', 'rejected'].map((st) => [st, (docs.find((x) => String(x._id.u) === String(u._id) && x._id.s === st) || {}).n || 0])),
         };
       }),
     });
@@ -713,7 +716,7 @@ router.get(
         sender: config.smsSender,
         balance: await otp.balance(),
       },
-      tickets: { validMinutes: config.ticketValidMinutes, signing: !!(config.ticketPrivateKey && config.ticketPublicKey) },
+      tickets: { validMinutes: config.ticketValidMinutes, signing: require('../lib/ticketsign').keysWork() },
       limits: { minTopup: config.minTopup, maxTopup: config.maxTopup, maxWallet: config.maxWallet },
       problems: config.problems(),
       counts: { passengers, drivers, operators, routes, stops, vehicles, tickets, trips: tripsN },
@@ -870,6 +873,99 @@ router.post(
     const r = await otp.sendText(req.user.phone, 'SwiftGo test: text messages are working. Passengers will get their sign-in codes like this.');
     if (!r.ok) throw httpError(502, `${otp.providerName()} did not send it: ${r.message}`);
     res.json({ ok: true, to: req.user.phone, message: r.message });
+  })
+);
+
+// Bus hire settings: extra % on top of the full-route fare for every seat, and how many seats a hired bus has
+router.get('/settings/charter', asyncRoute(async (req, res) => res.json(await charters.charterSettings())));
+router.put(
+  '/settings/charter',
+  asyncRoute(async (req, res) => {
+    const pct = Number(req.body && req.body.charterExtraPercent), seats = Number(req.body && req.body.charterSeats);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 200) throw httpError(400, 'The bus hire extra must be between 0% and 200%.');
+    if (!Number.isInteger(seats) || seats < 4 || seats > 80) throw httpError(400, 'Seats must be a whole number from 4 to 80.');
+    await Setting.updateOne({ key: 'charterExtraPercent' }, { value: Math.round(pct) }, { upsert: true });
+    await Setting.updateOne({ key: 'charterSeats' }, { value: seats }, { upsert: true });
+    res.json(await charters.charterSettings());
+  })
+);
+
+// ---------- Bus hire (charters) ----------
+router.get(
+  '/charters',
+  asyncRoute(async (req, res) => {
+    const q = {};
+    if (['requested', 'confirmed', 'declined', 'cancelled', 'done'].includes(req.query.status)) q.status = req.query.status;
+    const list = await Charter.find(q).sort({ date: 1, time: 1 }).limit(200).populate('route', 'code name color').populate('vehicle', 'label plate').populate('driver', 'name phone').populate('user', 'name phone email').lean();
+    res.json({ items: list.map((c) => ({ ...charters.out(c), user: c.user && { id: String(c.user._id), name: c.user.name, phone: c.user.phone, email: c.user.email } })), waiting: await Charter.countDocuments({ status: 'requested' }) });
+  })
+);
+router.patch(
+  '/charters/:id',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Booking not found.');
+    const b = req.body || {};
+    const c = await Charter.findById(req.params.id);
+    if (!c) throw httpError(404, 'Booking not found.');
+    const opNote = String(b.opNote || '').trim().slice(0, 300);
+    if (b.status === 'confirmed') {
+      if (!['requested', 'confirmed'].includes(c.status)) throw httpError(409, 'This booking can’t be confirmed now.');
+      if (b.vehicle && !isId(b.vehicle)) throw httpError(400, 'Choose a bus.');
+      if (b.driver && !isId(b.driver)) throw httpError(400, 'Choose a driver.');
+      c.vehicle = b.vehicle || c.vehicle;
+      c.driver = b.driver || c.driver;
+    } else if (b.status === 'declined') {
+      if (c.status !== 'requested' && c.status !== 'confirmed') throw httpError(409, 'This booking can’t be declined now.');
+      if (!opNote) throw httpError(400, 'Say why, so the passenger knows.');
+      const claimed = await Charter.findOneAndUpdate({ _id: c._id, status: c.status }, { status: 'declined' });
+      if (!claimed) throw httpError(409, 'This booking just changed. Please refresh.');
+      await wallet.refund({ user: c.user, amount: c.price, reference: `rf_charter_${c._id}`, note: 'Bus hire declined', by: req.user._id });
+    } else if (b.status === 'done') {
+      if (c.status !== 'confirmed') throw httpError(409, 'Only a confirmed booking can be marked done.');
+    } else throw httpError(400, 'Choose what to do with this booking.');
+    c.status = b.status;
+    if (opNote) c.opNote = opNote;
+    c.decidedBy = req.user._id;
+    c.decidedAt = new Date();
+    await c.save();
+    await c.populate([{ path: 'route', select: 'code name color' }, { path: 'vehicle', select: 'label plate' }, { path: 'driver', select: 'name phone' }]);
+    res.json({ charter: charters.out(c) });
+  })
+);
+
+// ---------- Driver documents (Ghana Card, licence) ----------
+router.get(
+  '/staff/:id/docs',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Staff member not found.');
+    const [u, docs] = await Promise.all([User.findById(req.params.id).select('papers').lean(), DriverDoc.find({ user: req.params.id }).select('-data').lean()]);
+    if (!u) throw httpError(404, 'Staff member not found.');
+    res.json({
+      papers: u.papers || {},
+      docs: DriverDoc.schema.path('kind').enumValues.map((k) => { const d = docs.find((x) => x.kind === k); return d ? { kind: k, status: d.status, note: d.note || '', at: d.updatedAt, size: d.size } : { kind: k, status: 'missing' }; }),
+    });
+  })
+);
+router.get(
+  '/staff/:id/docs/:kind',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Not found.');
+    const d = await DriverDoc.findOne({ user: req.params.id, kind: req.params.kind }).lean();
+    if (!d) throw httpError(404, 'Not uploaded yet.');
+    res.set('Content-Type', d.type).set('Cache-Control', 'private, no-store').send(Buffer.from(d.data.buffer || d.data));
+  })
+);
+router.patch(
+  '/staff/:id/docs/:kind',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Not found.');
+    const b = req.body || {};
+    if (!['approved', 'rejected'].includes(b.status)) throw httpError(400, 'Approve or reject the document.');
+    const note = String(b.note || '').trim().slice(0, 300);
+    if (b.status === 'rejected' && !note) throw httpError(400, 'Say what is wrong, so the driver can send a better photo.');
+    const d = await DriverDoc.findOneAndUpdate({ user: req.params.id, kind: req.params.kind }, { status: b.status, note: b.status === 'rejected' ? note : '', reviewedBy: req.user._id, reviewedAt: new Date() }, { returnDocument: 'after', projection: { data: 0 } });
+    if (!d) throw httpError(404, 'Not uploaded yet.');
+    res.json({ doc: { kind: d.kind, status: d.status, note: d.note } });
   })
 );
 

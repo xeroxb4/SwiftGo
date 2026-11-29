@@ -54,4 +54,20 @@ router.get(
   })
 );
 
+// A ticket someone sent you: anyone with the private link sees it (and its QR code while it is valid)
+router.get(
+  '/share/:id',
+  asyncRoute(async (req, res) => {
+    const id = String(req.params.id || '');
+    if (!/^[A-Za-z0-9_-]{16}$/.test(id)) throw httpError(404, 'This ticket link is not valid.');
+    const { Ticket } = require('../models');
+    const t = await Ticket.findOne({ shareId: id });
+    if (!t) throw httpError(404, 'This ticket link is not valid.');
+    if (t.status === 'issued' && t.expiresAt < new Date() && !t.pass) { t.status = 'expired'; await t.save(); }
+    const out = await require('./tickets').present(t, true);
+    res.set('Cache-Control', 'no-store').set('X-Robots-Tag', 'noindex');
+    res.json({ ticket: { ...out, ride: out.ride ? { atName: out.ride.atName, stopsToGo: out.ride.stopsToGo, bus: out.ride.bus, done: out.ride.done } : null } });
+  })
+);
+
 module.exports = router;

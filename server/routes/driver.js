@@ -1,7 +1,8 @@
 // Driver app API: start a trip, check tickets on board, mark arrivals (who gets off where), end the trip.
 // Scans and arrivals made with no signal are queued on the phone and sent later through /sync.
 const express = require('express');
-const { Ticket, Validation, Vehicle, Route, Trip, Departure } = require('../models');
+const { Ticket, Validation, Vehicle, Route, Trip, Departure, Rating, DriverDoc } = require('../models');
+const { hashPin, checkPin, validPin } = require('../lib/pins');
 const { verifyTicket, publicJwk } = require('../lib/ticketsign');
 const trips = require('../lib/trips');
 const { asyncRoute, httpError, isId } = require('../lib/util');
@@ -269,6 +270,112 @@ router.get(
       Trip.countDocuments({ driver: req.user._id, startedAt: { $gte: start } }),
     ]);
     res.json({ boarded: ok, rejected: bad, trips: tripsToday });
+  })
+);
+
+// ---------- The driver's own profile: ratings, recent trips, ID papers, PIN ----------
+const DOC_MAX = 3 * 1024 * 1024; // one photo (the app shrinks them to well under this)
+const IMG = /^image\/(jpeg|png|webp)$/;
+const docOut = (d) => ({ kind: d.kind, status: d.status, note: d.note || '', size: d.size, at: d.updatedAt });
+const papersOut = (u) => ({ ghanaCard: (u.papers && u.papers.ghanaCard) || '', licenceNo: (u.papers && u.papers.licenceNo) || '', licenceClass: (u.papers && u.papers.licenceClass) || '', licenceExpiry: (u.papers && u.papers.licenceExpiry) || '' });
+
+router.get(
+  '/profile',
+  asyncRoute(async (req, res) => {
+    const me = req.user._id;
+    const since = new Date(Date.now() - 7 * 864e5);
+    const [stars, recent, docs, week] = await Promise.all([
+      Rating.aggregate([{ $match: { driver: me } }, { $group: { _id: '$stars', n: { $sum: 1 } } }]),
+      Rating.find({ driver: me, comment: { $ne: '' } }).sort({ updatedAt: -1 }).limit(5).select('stars comment updatedAt').lean(),
+      DriverDoc.find({ user: me }).select('-data').lean(),
+      Trip.aggregate([{ $match: { driver: me, startedAt: { $gte: since } } }, { $group: { _id: null, trips: { $sum: 1 }, boarded: { $sum: '$boarded' } } }]),
+    ]);
+    const counts = [1, 2, 3, 4, 5].map((s) => (stars.find((x) => x._id === s) || {}).n || 0);
+    const n = counts.reduce((a, b) => a + b, 0);
+    res.json({
+      user: { ...publicUser(req.user), since: req.user.createdAt },
+      rating: n ? { avg: Math.round((counts.reduce((a, c, i) => a + c * (i + 1), 0) / n) * 10) / 10, n, counts } : null,
+      comments: recent.map((r) => ({ stars: r.stars, comment: r.comment, at: r.updatedAt })), // no passenger names
+      week: { trips: (week[0] || {}).trips || 0, boarded: (week[0] || {}).boarded || 0 },
+      papers: papersOut(req.user),
+      docs: DriverDoc.schema.path('kind').enumValues.map((k) => { const d = docs.find((x) => x.kind === k); return d ? docOut(d) : { kind: k, status: 'missing' }; }),
+    });
+  })
+);
+
+// Ghana Card and licence numbers
+router.put(
+  '/profile/papers',
+  asyncRoute(async (req, res) => {
+    const b = req.body || {};
+    const ghanaCard = String(b.ghanaCard || '').trim().toUpperCase().replace(/\s+/g, '');
+    const licenceNo = String(b.licenceNo || '').trim().toUpperCase().slice(0, 30);
+    const licenceClass = String(b.licenceClass || '').trim().toUpperCase().slice(0, 10);
+    const licenceExpiry = String(b.licenceExpiry || '').trim();
+    if (ghanaCard && !/^GHA-\d{9}-\d$/.test(ghanaCard)) throw httpError(400, 'Ghana Card number looks like GHA-123456789-0.');
+    if (licenceExpiry && !/^\d{4}-\d{2}-\d{2}$/.test(licenceExpiry)) throw httpError(400, 'Choose the licence expiry date.');
+    req.user.papers = { ghanaCard, licenceNo, licenceClass, licenceExpiry };
+    await req.user.save();
+    res.json({ papers: papersOut(req.user) });
+  })
+);
+
+// One photo of a document (raw image bytes). Sending it again replaces it and it is checked again.
+router.put(
+  '/profile/docs/:kind',
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: DOC_MAX }),
+  asyncRoute(async (req, res) => {
+    const kind = req.params.kind;
+    if (!DriverDoc.schema.path('kind').enumValues.includes(kind)) throw httpError(404, 'Unknown document.');
+    const type = String(req.get('content-type') || '').split(';')[0];
+    if (!IMG.test(type) || !Buffer.isBuffer(req.body) || !req.body.length) throw httpError(400, 'Send a photo (JPEG or PNG).');
+    const d = await DriverDoc.findOneAndUpdate(
+      { user: req.user._id, kind },
+      { $set: { type, size: req.body.length, data: req.body, status: 'pending', note: '' }, $unset: { reviewedBy: 1, reviewedAt: 1 } },
+      { upsert: true, returnDocument: 'after', projection: { data: 0 } }
+    );
+    res.json({ doc: docOut(d) });
+  })
+);
+// The driver can look at their own photo
+router.get(
+  '/profile/docs/:kind',
+  asyncRoute(async (req, res) => {
+    const d = await DriverDoc.findOne({ user: req.user._id, kind: req.params.kind }).lean();
+    if (!d) throw httpError(404, 'Not uploaded yet.');
+    res.set('Content-Type', d.type).set('Cache-Control', 'private, no-store').send(Buffer.from(d.data.buffer || d.data));
+  })
+);
+
+// Change my PIN (needs the current one)
+router.post(
+  '/profile/pin',
+  asyncRoute(async (req, res) => {
+    const { current, pin } = req.body || {};
+    if (!checkPin(current, req.user.pinHash)) throw httpError(400, 'Your current PIN is not correct.');
+    if (!validPin(pin)) throw httpError(400, 'The new PIN must be 4 to 8 digits.');
+    if (String(current) === String(pin)) throw httpError(400, 'Choose a different PIN.');
+    req.user.pinHash = hashPin(pin);
+    req.user.tokenVersion += 1; // other phones are signed out
+    await req.user.save();
+    res.json({ ok: true, token: require('../lib/sessions').issue(req.user) });
+  })
+);
+
+// My last trips
+router.get(
+  '/history',
+  asyncRoute(async (req, res) => {
+    const list = await Trip.find({ driver: req.user._id }).sort({ startedAt: -1 }).limit(30).populate('route', 'code name color').populate('vehicle', 'label plate').populate('stops', 'name').lean();
+    res.json({
+      trips: list.map((t) => ({
+        id: String(t._id), status: t.status, direction: t.direction, startedAt: t.startedAt, endedAt: t.endedAt || null,
+        route: t.route && { code: t.route.code, name: t.route.name, color: t.route.color },
+        bus: t.vehicle ? t.vehicle.label || t.vehicle.plate : '',
+        from: t.stops[0] ? t.stops[0].name : '', to: t.stops.length ? t.stops[t.stops.length - 1].name : '',
+        boarded: t.boarded,
+      })),
+    });
   })
 );
 
