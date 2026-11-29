@@ -34,6 +34,9 @@ services:
         sync: false
       - key: SMS_SENDER_ID
         value: SwiftGo
+      # "Continue with Google" (Google Cloud project SwiftGo, web client). Not a secret.
+      - key: GOOGLE_CLIENT_ID
+        value: 61912555159-i0te28cvb3kt16gkb7pm6lju5nv7jsu8.apps.googleusercontent.com
       # Email sign-in codes. Note: Render's free plan blocks outgoing email ports, so codes are sent from Vercel.
       - key: SMTP_HOST
         value: smtp.gmail.com
