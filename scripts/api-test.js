@@ -225,9 +225,10 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('GET', '/api/admin/staff', null, OP); const kofi = j.items.find((x) => x.name === 'Kofi');
     ok('driver rating shown to operator', kofi.rating && kofi.rating.avg === 4 && kofi.rating.n === 1 && kofi.openReports === 0, kofi);
     [s, j] = await call('GET', `/api/admin/staff/${kofi.id}/feedback`, null, OP); ok('rating breakdown', j.stars[3] === 1 && j.ratings.length === 1);
+    let P2;
     // ---- Book for others, and send them their ticket (a second passenger, so the wallet checks below are untouched) ----
     const o2 = (await call('POST', '/api/auth/otp/request', { phone: '0245550199' }))[1];
-    const P2 = (await call('POST', '/api/auth/otp/verify', { phone: '+233245550199', code: o2.devCode }))[1].token;
+    P2 = (await call('POST', '/api/auth/otp/verify', { phone: '+233245550199', code: o2.devCode }))[1].token;
     await call('PATCH', '/api/me', { name: 'Esi' }, P2);
     await call('POST', '/api/wallet/topups', { amount: 300, network: 'mtn', key: key() }, P2);
     let gbal = (await call('GET', '/api/wallet', null, P2))[1].balance;
@@ -410,6 +411,29 @@ const srv = app.listen(0, async () => {
     ok('ledger matches wallet balance', sum === u.balance, { sum, balance: u.balance });
     [s, j] = await call('POST', '/api/auth/signout-all', {}, P);
     [s, j] = await call('GET', '/api/me', null, P); ok('sign out everywhere works', s === 401);
+
+    // ---- Bus alerts (phone notifications) ----
+    const sentPush = require(root + '/server/lib/push').sent;
+    [s, j] = await call('GET', '/api/push/key'); ok('alerts: public key is made once and kept', s === 200 && j.key.length > 60 && (await call('GET', '/api/push/key'))[1].key === j.key);
+    [s, j] = await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'http://insecure.example/x', keys: { p256dh: 'a', auth: 'b' } } }, P2); ok('alerts: bad subscription refused', s === 400);
+    [s, j] = await call('POST', '/api/push/subscribe', { subscription: { endpoint: 'https://push.example/sub-esi-1', keys: { p256dh: 'BKey', auth: 'auth1' } } }, P2); ok('alerts: passenger turns them on', s === 200);
+    await call('POST', '/api/wallet/topups', { amount: 20, network: 'mtn', key: key() }, P2);
+    const AT = (await call('POST', '/api/tickets', { route: R, from: st[2], to: st[3], key: key() }, P2))[1].ticket; // Charlie → Delta
+    const DRA = (await call('POST', '/api/auth/staff', { phone: '0200000002', pin: '5678' }))[1].token;
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: V, direction: 'up', clientId: key() }, DRA); const AL = j.trip; // at Alpha: Charlie is 2 stops away
+    const pushedFor = () => sentPush.filter((m) => m.url.includes(AT.id));
+    ok('alert: bus 2 stops away', pushedFor().length === 1 && /2 stops away/.test(pushedFor()[0].title) && /Charlie/.test(pushedFor()[0].body), pushedFor());
+    await call('POST', `/api/driver/trips/${AL.id}/arrive`, { index: 1 }, DRA);
+    ok('no repeat "near" alert at 1 stop away', pushedFor().length === 1, pushedFor());
+    await call('POST', `/api/driver/trips/${AL.id}/arrive`, { index: 2 }, DRA);
+    ok('alert: bus at your stop', pushedFor().length === 2 && /at Charlie/.test(pushedFor()[1].title), pushedFor());
+    await call('POST', '/api/driver/validate', { token: AT.token, trip: AL.id, clientId: key() }, DRA);
+    ok('alert: your stop is next (after boarding)', pushedFor().length === 2); // sent on the next arrival, not on boarding
+    await call('POST', `/api/driver/trips/${AL.id}/arrive`, { index: 2 }, DRA);
+    await call('POST', `/api/driver/trips/${AL.id}/arrive`, { index: 3 }, DRA);
+    ok('alert: you are at your stop', pushedFor().some((m) => /You're at Delta/.test(m.title)), pushedFor());
+    [s, j] = await call('POST', '/api/push/unsubscribe', { endpoint: 'https://push.example/sub-esi-1' }, P2); ok('alerts: turned off', s === 200);
+    await call('POST', `/api/driver/trips/${AL.id}/end`, {}, DRA);
   } catch (e) { fail++; console.error(e); }
   console.log(`\n${pass} passed, ${fail} failed`);
   await mongoose.connection.db.dropDatabase().catch(() => {});

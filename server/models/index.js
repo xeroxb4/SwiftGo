@@ -132,6 +132,7 @@ const TicketSchema = new Schema(
     holder: { type: String, trim: true, maxlength: 60, default: '' },
     shareId: { type: String, index: { unique: true, sparse: true } },
     group: { type: ObjectId, ref: 'Transaction', index: true }, // bought together in one payment
+    alerts: [String], // phone alerts already sent for this ticket (trip id + kind), so each is sent once
     // Stayed on past their stop: each change of destination and the extra fare paid for it
     changes: [{ _id: false, from: { type: ObjectId, ref: 'Stop' }, to: { type: ObjectId, ref: 'Stop' }, fare: Number, at: Date }],
     // Booked seats (from a pass): one ticket per day, valid around its departure time
@@ -327,7 +328,19 @@ const CharterSchema = new Schema(
 CharterSchema.index({ user: 1, key: 1 }, { unique: true });
 CharterSchema.index({ date: 1, time: 1 });
 
+// A phone that asked for bus alerts (Web Push subscription)
+const PushSubSchema = new Schema(
+  {
+    user: { type: ObjectId, ref: 'User', required: true, index: true },
+    endpoint: { type: String, required: true, unique: true },
+    keys: { p256dh: { type: String, required: true }, auth: { type: String, required: true } },
+    ua: { type: String, maxlength: 200, default: '' },
+  },
+  { timestamps: true }
+);
+
 module.exports = {
+  PushSub: define('PushSub', PushSubSchema),
   DriverDoc: define('DriverDoc', DriverDocSchema),
   Charter: define('Charter', CharterSchema),
   Rating: define('Rating', RatingSchema),

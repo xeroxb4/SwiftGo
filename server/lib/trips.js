@@ -87,6 +87,55 @@ async function tripOut(trip, { withManifest = true } = {}) {
 }
 
 // Bus arrives at stop `index`: move the trip on and drop everyone whose stop it is (or who missed theirs)
+// ---------- Phone alerts as the bus moves ----------
+// Waiting passengers: "your bus is 2 stops away" / "your bus is at your stop".
+// On board: "your stop is next" / "you're at your stop". Each alert is sent once per ticket per trip.
+async function sendAlerts(trip, i, droppedNow, when) {
+  if (Date.now() - new Date(when).getTime() > 5 * 60 * 1000) return; // an old arrival synced late: too late to be useful
+  const push = require('./push');
+  const { Stop, Route, Vehicle } = require('../models');
+  const stops = trip.stops.map((s) => String(s._id || s));
+  const [stopDocs, route, vehicle] = await Promise.all([
+    Stop.find({ _id: { $in: stops } }).select('name').lean(),
+    Route.findById(trip.route._id || trip.route).select('code').lean(),
+    Vehicle.findById(trip.vehicle._id || trip.vehicle).select('label plate').lean(),
+  ]);
+  const name = (id) => (stopDocs.find((s) => String(s._id) === String(id)) || {}).name || 'your stop';
+  const code = route ? route.code : '';
+  const bus = vehicle ? vehicle.plate : '';
+  const now = Date.now();
+  const jobs = [];
+  // send once: only if this ticket hasn't had this alert for this trip yet (atomic, so two arrivals can't both send)
+  const once = async (t, kind, msg) => {
+    const key = `${trip._id}:${kind}`;
+    const r = await Ticket.updateOne({ _id: t._id, alerts: { $ne: key } }, { $addToSet: { alerts: key } });
+    if (r.modifiedCount) jobs.push(push.notify(t.user, { ...msg, url: `/app#ticket=${t._id}`, tag: `sg-${t._id}` }));
+  };
+
+  // 1) people waiting at one of the next stops (bus heading their way, ticket open)
+  const ahead = stops.slice(i, i + 3);
+  const waiting = await Ticket.find({
+    route: trip.route._id || trip.route, status: 'issued', expiresAt: { $gt: new Date(now) }, from: { $in: ahead },
+    $or: [{ validFrom: null }, { validFrom: { $lte: new Date(now + 45 * 60 * 1000) } }],
+  }).select('user from to alerts').lean();
+  for (const t of waiting) {
+    const k = stops.indexOf(String(t.from)), d = stops.indexOf(String(t.to));
+    if (k < i || d <= k) continue; // already passed, or the bus is going the other way
+    const away = k - i;
+    if (away === 0) await once(t, 'here', { title: `Your ${code} bus is at ${name(t.from)}`, body: `Bus ${bus} is here now. Show your QR ticket to the driver.` });
+    else if (!(t.alerts || []).includes(`${trip._id}:here`)) await once(t, 'near', { title: `Your ${code} bus is ${away} stop${away > 1 ? 's' : ''} away`, body: `Head to ${name(t.from)} now. Bus ${bus} is at ${name(stops[i])}.` });
+  }
+  // 2) on board: their stop is the next one
+  if (stops[i + 1]) {
+    const riders = await Ticket.find({ trip: trip._id, alightedAt: null, to: stops[i + 1] }).select('user to alerts').lean();
+    for (const t of riders) await once(t, `next-${t.to}`, { title: `Your stop is next: ${name(t.to)}`, body: 'Get ready to get off. Going further? Change your stop in the app.' });
+  }
+  // 3) just dropped at their stop
+  for (const t of droppedNow) await once(t, `at-${t.to}`, { title: `You're at ${name(t.to)}`, body: 'Have a good day! Staying on? Open the app to change your stop.' });
+
+  await Promise.allSettled(jobs);
+}
+
 async function arrive(trip, index, when = new Date()) {
   const i = Math.max(0, Math.min(trip.stops.length - 1, Math.floor(Number(index))));
   if (!Number.isFinite(i)) return { dropped: [] };
@@ -95,11 +144,12 @@ async function arrive(trip, index, when = new Date()) {
     trip.at = Math.max(trip.at, i);
   }
   const ids = trip.stops.slice(0, i + 1).map(String);
-  const due = await Ticket.find({ trip: trip._id, alightedAt: null, to: { $in: ids } }).populate('user', 'name').select('code to user').lean();
+  const due = await Ticket.find({ trip: trip._id, alightedAt: null, to: { $in: ids } }).populate('user', 'name').select('code to user alerts').lean();
   if (due.length) {
     await Ticket.updateMany({ _id: { $in: due.map((t) => t._id) }, alightedAt: null }, { alightedAt: when });
     await Trip.updateOne({ _id: trip._id }, { $inc: { alighted: due.length } });
   }
+  await sendAlerts(trip, i, due.filter((t) => String(t.to) === String(trip.stops[i]._id || trip.stops[i])).map((t) => ({ ...t, user: t.user && t.user._id })), when);
   return { dropped: due.map((t) => ({ id: String(t._id), code: t.code, name: firstName(t.user), to: String(t.to) })) };
 }
 
