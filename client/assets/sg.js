@@ -362,7 +362,7 @@
 .sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
 .sgmap{background:#E9ECF1}
 .sgmap .leaflet-tile-pane{filter:grayscale(1) brightness(1.06) contrast(.86)}
-.sg-veh{width:30px;height:56px;transition:transform .8s ease;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
+.sg-veh{width:30px;height:56px;transition:transform .25s linear;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .sg-veh svg{width:100%;height:100%;display:block}
 .sg-vehw{position:relative;width:56px;height:56px;display:grid;place-items:center}
 .sg-vehw.here::before{content:'';position:absolute;inset:-4px;border-radius:50%;animation:sgpulse2 1.3s ease-out infinite}
@@ -409,7 +409,49 @@
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false, touched = 0;
     const marks = new Map(); // bus id → { m: marker, at, raf, bearing }
-    let pathLine = null, trackLine = null, roadPts = null;
+    let pathLine = null, trackLine = null, roadPts = null, cum = null, trackTo = null, trackKey = null;
+    // ---- distances along the road (metres), so the bus can drive on the line ----
+    const segLen = (a, b) => { const x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * Math.PI / 180) * 111320, y = (b[0] - a[0]) * 110540; return Math.hypot(x, y); };
+    const prep = () => { cum = [0]; for (let i = 1; i < roadPts.length; i++) cum[i] = cum[i - 1] + segLen(roadPts[i - 1], roadPts[i]); };
+    // nearest point on the road to (lat,lng): { d: metres along the road, off: metres away from it }
+    const snapTo = (lat, lng) => {
+      let best = null;
+      const kx = Math.cos(lat * Math.PI / 180) * 111320, ky = 110540;
+      for (let i = 1; i < roadPts.length; i++) {
+        const a = roadPts[i - 1], b = roadPts[i];
+        const ax = (a[1] - lng) * kx, ay = (a[0] - lat) * ky, bx = (b[1] - lng) * kx, by = (b[0] - lat) * ky;
+        const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+        const px = ax + t * dx, py = ay + t * dy, off = Math.hypot(px, py);
+        if (!best || off < best.off) best = { d: cum[i - 1] + t * (cum[i] - cum[i - 1]), off };
+      }
+      return best;
+    };
+    // the point at distance d along the road, and the road's direction there (degrees from north)
+    const pointAt = (d) => {
+      d = Math.max(0, Math.min(cum[cum.length - 1], d));
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < d) i++;
+      const a = roadPts[i - 1], b = roadPts[i], L1 = cum[i] - cum[i - 1] || 1, t = (d - cum[i - 1]) / L1;
+      return { lat: a[0] + (b[0] - a[0]) * t, lng: a[1] + (b[1] - a[1]) * t, brg: bearing({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }) };
+    };
+    // the road between two distances (in travel order)
+    const sliceRoad = (d1, d2) => {
+      const lo = Math.min(d1, d2), hi = Math.max(d1, d2), p1 = pointAt(lo), p2 = pointAt(hi), mid = [];
+      for (let i = 0; i < cum.length; i++) if (cum[i] > lo && cum[i] < hi) mid.push(roadPts[i]);
+      const out = [[p1.lat, p1.lng], ...mid, [p2.lat, p2.lng]];
+      return d1 <= d2 ? out : out.reverse();
+    };
+    const ON_ROAD_M = 120; // a GPS fix this close to the road is put on the road
+    // redraw the bold line from the tracked bus to where you're going (it shrinks as the bus drives)
+    const drawTrack = (fromLL, fromD) => {
+      if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; return; }
+      let pts;
+      if (roadPts && fromD != null) { const z = snapTo(trackTo.lat, trackTo.lng); pts = z.off < ON_ROAD_M * 2 ? [...sliceRoad(fromD, z.d), [trackTo.lat, trackTo.lng]] : [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]]; }
+      else pts = [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]];
+      if (trackLine) trackLine.setLatLngs(pts);
+      else trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
+    };
     m.on('dragstart zoomstart', (e) => { if (e && e.hard !== false && !m._flying) touched = Date.now(); });
     const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
     const pts = () => { const a = []; stopLayer.eachLayer((l) => l.getLatLng && a.push(l.getLatLng())); busLayer.eachLayer((l) => a.push(l.getLatLng())); if (meMark) a.push(meMark.getLatLng()); return a; };
@@ -419,22 +461,19 @@
       path(coords) {
         pathLine && pathLine.remove();
         roadPts = Array.isArray(coords) && coords.length > 1 ? coords : null;
+        if (roadPts) prep(); else cum = null;
+        for (const mk of marks.values()) mk.d = null; // re-snap on the next position
         pathLine = roadPts ? L.polyline(roadPts, { color: '#5E6880', weight: 5, opacity: 0.35, interactive: false }).addTo(m) : null;
         if (pathLine) pathLine.bringToBack();
         return api;
       },
       // bold line from the bus to where you are going (along the road if we have it)
       track(from, to) {
-        trackLine && trackLine.remove(); trackLine = null;
-        if (!from || !to || !Number.isFinite(from.lat) || !Number.isFinite(to.lat)) return api;
-        let pts = [[from.lat, from.lng], [to.lat, to.lng]];
-        if (roadPts) {
-          const near = (p) => { let bi = 0, bd = Infinity; roadPts.forEach((q, i) => { const d = (q[0] - p.lat) ** 2 + (q[1] - p.lng) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
-          const a = near(from), z = near(to);
-          const seg = a <= z ? roadPts.slice(a, z + 1) : roadPts.slice(z, a + 1).reverse();
-          pts = [[from.lat, from.lng], ...seg, [to.lat, to.lng]];
-        }
-        trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
+        trackTo = to && Number.isFinite(to.lat) ? to : null;
+        const mk = trackKey && marks.get(trackKey);
+        if (!trackTo || (!mk && !(from && Number.isFinite(from.lat)))) { trackLine && trackLine.remove(); trackLine = null; return api; }
+        if (mk) drawTrack(mk.m.getLatLng(), mk.d);
+        else drawTrack(from, roadPts ? snapTo(from.lat, from.lng).d : null);
         return api;
       },
       stops(list) {
@@ -450,30 +489,51 @@
         const keep = new Set(want.map((b, i) => String(b.id || b.label || i)));
         for (const [k, mk] of marks) if (!keep.has(k)) { busLayer.removeLayer(mk.m); marks.delete(k); }
         want.forEach((b, i) => {
-          const k = String(b.id || b.label || i), to = L.latLng(b.pos.lat, b.pos.lng);
+          const k = String(b.id || b.label || i);
+          const sn = roadPts ? snapTo(b.pos.lat, b.pos.lng) : null, onRoad = sn && sn.off <= ON_ROAD_M;
+          const to = onRoad ? (() => { const p = pointAt(sn.d); return L.latLng(p.lat, p.lng); })() : L.latLng(b.pos.lat, b.pos.lng);
+          if (b.track) trackKey = k;
           let mk = marks.get(k);
           if (!mk) {
             const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [56, 56], iconAnchor: [28, 28] }) })
               .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -28], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
-            mk = { m, at: Date.now() };
+            mk = { m, at: Date.now(), d: onRoad ? sn.d : null };
+            if (onRoad) mk.bearing = pointAt(sn.d).brg;
             marks.set(k, mk);
+            if (k === trackKey) drawTrack(to, mk.d);
           } else {
             const from = mk.m.getLatLng(), gap = Math.min(5000, Math.max(800, Date.now() - mk.at));
             mk.at = Date.now();
-            if (from.distanceTo(to) > 2 && from.distanceTo(to) < 30000) {
+            const veh = () => { const e = mk.m.getElement && mk.m.getElement(); return e && e.querySelector('.sg-veh'); };
+            if (onRoad && mk.d != null && Math.abs(sn.d - mk.d) > 1 && Math.abs(sn.d - mk.d) < 30000) {
+              // drive along the road from where it is to the new spot, turning with each bend
+              const d0 = mk.d, d1 = sn.d, back = d1 < d0, t0 = performance.now();
+              cancelAnimationFrame(mk.raf);
+              const step = (t) => {
+                const f = Math.min(1, (t - t0) / gap), d = d0 + (d1 - d0) * f, p = pointAt(d);
+                mk.d = d; mk.m.setLatLng([p.lat, p.lng]);
+                mk.bearing = back ? (p.brg + 180) % 360 : p.brg;
+                const v = veh(); if (v) v.style.transform = `rotate(${mk.bearing}deg)`;
+                if (k === trackKey) drawTrack(L.latLng(p.lat, p.lng), d);
+                if (f < 1) mk.raf = requestAnimationFrame(step);
+              };
+              mk.raf = requestAnimationFrame(step);
+            } else if (from.distanceTo(to) > 2 && from.distanceTo(to) < 30000) {
+              mk.d = onRoad ? sn.d : null;
               const t0 = performance.now();
               cancelAnimationFrame(mk.raf);
               const step = (t) => { const f = Math.min(1, (t - t0) / gap), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2; mk.m.setLatLng([from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e]); if (f < 1) mk.raf = requestAnimationFrame(step); };
               mk.raf = requestAnimationFrame(step);
               mk.bearing = bearing(from, to);
-            } else mk.m.setLatLng(to);
+              if (k === trackKey) drawTrack(to, mk.d);
+            } else { mk.m.setLatLng(to); mk.d = onRoad ? sn.d : null; if (k === trackKey) drawTrack(to, mk.d); }
             mk.m.setTooltipContent(esc(b.label || 'Bus'));
           }
           const el = mk.m.getElement && mk.m.getElement();
           const w = el && el.querySelector('.sg-vehw');
           if (w) {
             w.classList.toggle('here', !!b.here);
-            const hd = Number.isFinite(b.pos.heading) && b.pos.heading !== null ? b.pos.heading : Number.isFinite(mk.bearing) ? mk.bearing : b.bearing;
+            const hd = onRoad && Number.isFinite(mk.bearing) ? mk.bearing : Number.isFinite(b.pos.heading) && b.pos.heading !== null ? b.pos.heading : Number.isFinite(mk.bearing) ? mk.bearing : b.bearing;
             if (Number.isFinite(hd)) w.querySelector('.sg-veh').style.transform = `rotate(${hd}deg)`;
           }
           if ((b.mine || b.here || b.showLabel) && !mk.m.isTooltipOpen()) mk.m.openTooltip();
@@ -488,7 +548,7 @@
         if (a.length === 1) { const sz = m.getSize(); m.panTo(m.unproject(m.project(a[0]).add([0, (o.bottom || 0) / 2 - (o.top || 0) / 2])), { animate: true }); void sz; } else m.flyToBounds(L.latLngBounds(a), { paddingTopLeft: [70, 70 + (o.top || 0)], paddingBottomRight: [70, 40 + (o.bottom || 0)], maxZoom: 16, duration: 0.8 });
         return api;
       },
-      bus(pos, o = {}) { return api.buses(pos ? [{ id: 'one', pos, label: o.label, mine: o.mine, here: o.here }] : []); },
+      bus(pos, o = {}) { return api.buses(pos ? [{ id: 'one', pos, label: o.label, mine: o.mine, here: o.here, track: o.track }] : []); },
       me(pos) {
         if (!pos) { if (meMark) { meMark.remove(); meMark = null; } return api; }
         if (!meMark) meMark = L.marker([pos.lat, pos.lng], { zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="sg-me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip('You', { direction: 'top', offset: [0, -8] }).addTo(m);

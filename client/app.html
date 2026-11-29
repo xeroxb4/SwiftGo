@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=10">
+<link rel="stylesheet" href="/assets/sg.css?v=11">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -266,7 +266,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=10"></script>
+<script src="/assets/sg.js?v=11"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -810,7 +810,7 @@ button.item:hover{border-color:var(--line2)}
       target=a&&Number.isFinite(a.lat)?a:null;stops=[a&&{...a,state:'cur'},b&&{...b,state:'dest'}].filter(Boolean);}
     k.target=target;
     if(k.map){k.map.stops(stops);
-      k.map.buses(bus&&bus.pos?[{id:'trk',pos:bus.pos,mine:mode==='ride',here:mode==='wait'&&bus.away<=0,color:(t.route&&t.route.color)||'#3D7BFF',label:mode==='ride'?'Your bus':bus.away<=0?'Here':`${eta} min`,showLabel:true}]:[]);
+      k.map.buses(bus&&bus.pos?[{id:'trk',track:true,pos:bus.pos,mine:mode==='ride',here:mode==='wait'&&bus.away<=0,color:(t.route&&t.route.color)||'#3D7BFF',label:mode==='ride'?'Your bus':bus.away<=0?'Here':`${eta} min`,showLabel:true}]:[]);
       k.map.track(bus&&bus.pos,target);
       const pts=[bus&&bus.pos,target,k.myPos].filter(Boolean);
       const sh=(k.el.querySelector('.trk-sheet')||{}).offsetHeight||300;k.el.style.setProperty('--sheet',sh+'px');

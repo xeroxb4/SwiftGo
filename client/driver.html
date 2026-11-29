@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=10">
+<link rel="stylesheet" href="/assets/sg.css?v=11">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=10"></script>
+<script src="/assets/sg.js?v=11"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -258,7 +258,7 @@ body{min-height:100dvh}
     if(!dmap||!trip)return;
     const i=trip.at,last=trip.stops.length-1;
     dmap.stops(trip.stops.map((s,k)=>({...s,state:k<i?'done':k===i?'cur':k===last?'dest':''})));
-    dmap.bus(lastFix,{label:'You',mine:true});dmap.track(lastFix,trip.stops[i+1]);dmap.fit(first);if(!first&&lastFix)dmap.follow([lastFix,trip.stops[i+1]].filter(x=>x&&Number.isFinite(x.lat)));
+    dmap.bus(lastFix,{label:'You',mine:true,track:true});dmap.track(lastFix,trip.stops[i+1]);dmap.fit(first);if(!first&&lastFix)dmap.follow([lastFix,trip.stops[i+1]].filter(x=>x&&Number.isFinite(x.lat)));
   }
   function gpsOn(){
     if(stopGps||!trip||trip.status!=='active')return;
