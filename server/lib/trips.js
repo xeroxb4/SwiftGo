@@ -17,6 +17,14 @@ const POS_FRESH_MS = 3 * 60 * 1000;
 const posOut = (p) => (p && Number.isFinite(p.lat) && p.at && Date.now() - new Date(p.at).getTime() < POS_FRESH_MS ? { lat: p.lat, lng: p.lng, heading: Number.isFinite(p.heading) ? p.heading : null, speed: Number.isFinite(p.speed) ? p.speed : null, at: p.at } : null);
 const stopPos = (s) => (s && Number.isFinite(s.lat) && Number.isFinite(s.lng) ? { lat: s.lat, lng: s.lng } : null);
 
+// How many minutes this run has been taking per stop so far (from its arrival times). null until 2 stops are reached.
+function perStopMinutes(trip) {
+  const v = (trip.visits || []).filter((x) => x && x.at).map((x) => new Date(x.at).getTime()).sort((a, b) => a - b);
+  if (v.length < 2) return null;
+  const m = (v[v.length - 1] - v[0]) / (v.length - 1) / 60000;
+  return Math.min(30, Math.max(0.5, Math.round(m * 10) / 10));
+}
+
 const idx = (trip, stopId) => trip.stops.map(String).indexOf(String(stopId && (stopId._id || stopId)));
 
 // Is this ticket right for this trip? Returns a result code, or null when it's fine.
@@ -77,6 +85,7 @@ async function tripOut(trip, { withManifest = true } = {}) {
     alighted: trip.alighted,
     onBoard,
     pos: posOut(trip.pos),
+    perStop: perStopMinutes(trip),
   };
   if (people) {
     out.manifest = people;
@@ -174,8 +183,9 @@ async function liveForRoute(routeId) {
     next: t.stops[t.at + 1] ? t.stops[t.at + 1].name : '',
     seatsFree: t.vehicle ? Math.max(0, t.vehicle.capacity - (t.boarded - t.alighted)) : null,
     pos: posOut(t.pos),
+    perStop: perStopMinutes(t),
     updatedAt: t.updatedAt,
   }));
 }
 
-module.exports = { posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };
+module.exports = { perStopMinutes, posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };

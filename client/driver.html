@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=7">
+<link rel="stylesheet" href="/assets/sg.css?v=8">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=7"></script>
+<script src="/assets/sg.js?v=8"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -263,7 +263,7 @@ body{min-height:100dvh}
   function gpsOn(){
     if(stopGps||!trip||trip.status!=='active')return;
     stopGps=SG.watchMe(p=>{lastFix=p;paintMap(false);
-      if(navigator.onLine&&trip&&Date.now()-lastSent>8000){lastSent=Date.now();api('POST',`/driver/trips/${trip.id}/pos`,{lat:p.lat,lng:p.lng,acc:p.acc,heading:p.heading,speed:p.speed}).catch(()=>{});}
+      if(navigator.onLine&&trip&&Date.now()-lastSent>4000){lastSent=Date.now();api('POST',`/driver/trips/${trip.id}/pos`,{lat:p.lat,lng:p.lng,acc:p.acc,heading:p.heading,speed:p.speed}).catch(()=>{});}
     },e=>{if(!gpsWarned){gpsWarned=true;SG.toast(e.message+' Passengers will not see the bus on the map.','bad');}});
   }
   function gpsOff(){if(stopGps){stopGps();stopGps=null;}lastFix=null;if(dmap){dmap.destroy();dmap=null;}dmapEl=null;gpsWarned=false;}

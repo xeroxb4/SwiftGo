@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=7">
+<link rel="stylesheet" href="/assets/sg.css?v=8">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -247,7 +247,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=7"></script>
+<script src="/assets/sg.js?v=8"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -756,8 +756,9 @@ button.item:hover{border-color:var(--line2)}
     const slot=v.querySelector('#pmapSlot');if(!slot)return;
     const r=t.route&&routeById(t.route.id);
     let stops,busList;
-    if(t.ride&&!t.ride.done){const i=t.ride.at,to=t.ride.to;stops=t.ride.stops.map((n,k)=>({name:n,...(t.ride.coords&&t.ride.coords[k]||{}),state:k<i?'done':k===i?'cur':k===to?'dest':''}));busList=t.ride.pos?[{pos:t.ride.pos,label:t.ride.bus+' · you',mine:true}]:[];}
-    else{const a=r&&r.stops.findIndex(s=>s.name===t.from),b=r&&r.stops.findIndex(s=>s.name===t.to);stops=r?r.stops.map((s,k)=>({...s,state:k===a?'cur':k===b?'dest':''})):[];busList=(buses||[]).filter(x=>x.pos).map(x=>({pos:x.pos,label:x.bus+(x.away<=0?' · at your stop':' · '+x.away+' stop'+(x.away>1?'s':'')+' away')}));}
+    let target=null;
+    if(t.ride&&!t.ride.done){const i=t.ride.at,to=t.ride.to;stops=t.ride.stops.map((n,k)=>({name:n,...(t.ride.coords&&t.ride.coords[k]||{}),state:k<i?'done':k===i?'cur':k===to?'dest':''}));busList=t.ride.pos?[{id:'ride',pos:t.ride.pos,label:t.ride.bus+' · you',mine:true}]:[];target=t.ride.coords&&t.ride.coords[to];}
+    else{const a=r&&r.stops.findIndex(s=>s.name===t.from),b=r&&r.stops.findIndex(s=>s.name===t.to);stops=r?r.stops.map((s,k)=>({...s,state:k===a?'cur':k===b?'dest':''})):[];busList=(buses||[]).filter(x=>x.pos).map(x=>({id:x.id,pos:x.pos,here:x.away<=0,showLabel:true,label:x.bus+(x.away<=0?' · here':' · '+minTxt(x.eta).replace('about ','~'))}));target=r&&a>=0&&Number.isFinite(r.stops[a].lat)?r.stops[a]:null;}
     const has=stops.some(s=>Number.isFinite(s.lat))||busList.length;
     if(!has){slot.innerHTML='';return;}
     if(!pmapEl||pmapFor!==t.id){dropPMap();pmapFor=t.id;pmapEl=document.createElement('div');
@@ -766,17 +767,35 @@ button.item:hover{border-color:var(--line2)}
       wrap.appendChild(pmapEl);wrap.dataset.wrap='1';pmapEl.__wrap=wrap;
       wrap.querySelector('[data-me]').onclick=e=>{const b=e.currentTarget;if(stopMe){stopMe();stopMe=null;myPos=null;if(pmap)pmap.me(null);b.textContent='Show me';return;}
         b.textContent='Hide me';stopMe=SG.watchMe(p=>{const first=!myPos;myPos=p;if(pmap){pmap.me(p);if(first)pmap.fit(true);}},err=>{SG.toast(err.message,'bad');b.textContent='Show me';stopMe=null;});};
-      SG.map(pmapEl).then(x=>{pmap=x;paintP(stops,busList,true);}).catch(()=>{wrap.remove();});}
+      SG.map(pmapEl).then(x=>{pmap=x;paintP(stops,busList,true,target);}).catch(()=>{wrap.remove();});}
     slot.appendChild(pmapEl.__wrap);
-    if(pmap){setTimeout(()=>pmap.map.invalidateSize(),30);paintP(stops,busList,false);}
+    if(pmap){if(slot.dataset.placed!=="1"){slot.dataset.placed="1";setTimeout(()=>pmap.map.invalidateSize(),30);}paintP(stops,busList,false,target);}
   }
-  function paintP(stops,busList,first){if(!pmap)return;pmap.stops(stops).buses(busList);if(myPos)pmap.me(myPos);pmap.fit(first);}
+  function paintP(stops,busList,first,target){if(!pmap)return;pmap.stops(stops).buses(busList);if(myPos)pmap.me(myPos);if(first)pmap.fit(true);else if(busList[0])pmap.follow([busList[0].pos,target,myPos].filter(Boolean));}
   // Where is my bus? Buses on this route heading my way that haven't reached my stop yet
   async function busesFor(t){
     const r=t.route&&routeById(t.route.id);if(!r||!navigator.onLine)return[];
     const fromId=(r.stops.find(s=>s.name===t.from)||{}).id,toId=(r.stops.find(s=>s.name===t.to)||{}).id;
     const j=await SG.api('GET',`/routes/${r.id}/live`);
-    return j.buses.map(b=>{const a=b.stops.indexOf(fromId),d=b.stops.indexOf(toId);return{...b,away:a-b.at,ok:a>=0&&d>a&&b.at<=a};}).filter(b=>b.ok).sort((x,y)=>x.away-y.away);
+    return j.buses.map(b=>{const a=b.stops.indexOf(fromId),d=b.stops.indexOf(toId);return{...b,away:a-b.at,ok:a>=0&&d>a&&b.at<=a,eta:etaMin(r,b.stops,b.at,a,b.pos,b.perStop)};}).filter(b=>b.ok).sort((x,y)=>x.away-y.away||x.eta-y.eta);
+  }
+  // Minutes until a bus at stop index `at` (going through `ids` in order) reaches stop index `k`.
+  // Uses this run's real minutes per stop (or the route's setting), and how far along it is to the next stop.
+  const km=(a,b)=>{const R=Math.PI/180,x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lng-a.lng)*R/2)**2;return 12742*Math.asin(Math.sqrt(x));};
+  function etaMin(r,ids,at,k,pos,perStop,coords){
+    const away=k-at;if(away<=0)return 0;
+    const per=perStop||(r&&r.minutesPerStop)||5;
+    const where=i=>{if(coords)return coords[i]||null;const st=r&&r.stops.find(x=>x.id===ids[i]);return st&&Number.isFinite(st.lat)?st:null;};
+    let prog=0;const c=where(at),n=where(at+1);
+    if(pos&&c&&n){const d1=km(c,n),d2=km(pos,n);if(d1>0.05)prog=Math.max(0,Math.min(.9,1-d2/d1));}
+    return Math.max(1,Math.round((away-prog)*per));
+  }
+  const minTxt=m=>m<=0?'now':m===1?'about 1 min':`about ${m} min`;
+  function paintBuses(box,t,list){
+    if(!box)return;
+    const here=list.find(b=>b.away<=0);
+    box.innerHTML=(here?`<div style="background:rgba(22,199,132,.16);border:1px solid rgba(22,199,132,.5);border-radius:14px;padding:.85rem 1rem;color:var(--go-2);font-weight:700;margin-bottom:.6rem">🚌 Your bus is here. Show your QR code to the driver.</div>`:'')+
+      list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`arrives in ${minTxt(b.eta)}`}</b><span>${b.away<=0?'Get on board':`${b.away} stop${b.away>1?'s':''} away · now at ${esc(b.atName)}`}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}${b.pos?'':' · not on the map'}</span></span></div>`).join('');
   }
   function rideCard(t){
     const r=t.ride,i=r.at,to=r.to;
@@ -784,7 +803,8 @@ button.item:hover{border-color:var(--line2)}
     if(r.atStop)return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">You're at ${esc(t.to)}</div></div><span class="pill ok">Your stop</span></div>
       <p class="hint" style="margin:.2rem 0 .9rem">Getting off? Have a good day. Changed your mind? Stay on and pay only from here to your new stop.</p>
       <button class="btn primary block" id="bStay">Stay on to a later stop</button></div>`;
-    return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">${r.stopsToGo<=0?'You\'re here':r.stopsToGo===1?'Next stop is yours':r.stopsToGo+' stops to go'}</div></div><span class="pill ok">Riding</span></div>
+    const rr=t.route&&routeById(t.route.id),eta=r.stopsToGo>0?etaMin(rr,null,i,to,r.pos,r.perStop,r.coords):0;
+    return `<div class="ride"><div class="rt"><div><span class="lbl">On board · ${esc(r.bus)}</span><div class="big">${r.stopsToGo<=0?'You\'re here':r.stopsToGo===1?'Next stop is yours':r.stopsToGo+' stops to go'}</div>${r.stopsToGo>0?`<div style="margin-top:.2rem;color:var(--go-2);font-weight:600" data-eta>At ${esc(t.to)} in ${minTxt(eta)}</div>`:''}</div><span class="pill ok">Riding</span></div>
       ${r.stopsToGo===1?`<div class="alert"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 4v13M6 11l6 6 6-6"/></svg>Get ready: you get off at ${esc(t.to)}</div>`:''}
       <div class="prog">${show.map(x=>`<div class="p ${x.k<i?'done':x.k===i?'cur':''} ${x.k===to?'dest':''}"><i></i><span>${esc(x.n)}${x.k===i?' · bus is here':''}${x.k===to?' · your stop':''}</span></div>`).join('')}</div>
       <p class="hint">The driver has your stop and will drop you there.${r.changed?' Your stop was changed on this trip.':''}</p>
@@ -885,7 +905,7 @@ button.item:hover{border-color:var(--line2)}
     if(t.ride&&t.ride.canRate&&t.ride.rating===undefined&&navigator.onLine)api('GET','/tickets/'+t.id).then(j=>{const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0){S.tickets[i]=j.ticket;store.set('tickets',S.tickets);}if(view.name==='ticket'&&view.id===t.id)render();}).catch(()=>{});
     if(riding)placePMap(v,t,null);
     if(ok&&!wait)busesFor(t).then(list=>{placePMap(v,t,list);const box=v.querySelector('#buses');if(!box)return;
-      box.innerHTML=list.length?list.slice(0,3).map(b=>`<div class="livebus" style="margin-bottom:.6rem"><span class="pulse"></span><span style="flex:1"><b>${esc(b.bus)} ${b.away<=0?`is at ${esc(t.from)} now`:`is ${b.away} stop${b.away>1?'s':''} away`}</b><span>${b.away<=0?'Get ready to board':'Now at '+esc(b.atName)}${b.seatsFree!=null?' · '+b.seatsFree+' seats free':''}</span></span></div>`).join(''):'';
+      paintBuses(box,t,list);
     }).catch(()=>{});
   }
   // While a ticket is open, keep the bus position fresh
@@ -896,9 +916,18 @@ button.item:hover{border-color:var(--line2)}
       const before=JSON.stringify([S.tickets[i].status,S.tickets[i].ride&&S.tickets[i].ride.at,S.tickets[i].ride&&S.tickets[i].ride.atStop,S.tickets[i].ride&&S.tickets[i].ride.done]);S.tickets[i]=j.ticket;store.set('tickets',S.tickets);
       const r=j.ticket.ride;if(r&&r.stopsToGo===1&&lastNext!==j.ticket.id+r.at){lastNext=j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([200,100,200]);SG.toast('Your stop is next. Get ready to get off.','ok');}
       if(r&&r.atStop&&lastNext!=='at'+j.ticket.id+r.at){lastNext='at'+j.ticket.id+r.at;if(navigator.vibrate)navigator.vibrate([300,120,300]);SG.toast(`You're at ${j.ticket.to}. Staying on? Tap "Stay on".`,'ok');}
-      if(before!==JSON.stringify([j.ticket.status,r&&r.at,r&&r.atStop,r&&r.done])||live(j.ticket))render();else if(r&&!r.done)placePMap($('main'),j.ticket,null);
+      if(before!==JSON.stringify([j.ticket.status,r&&r.at,r&&r.atStop,r&&r.done]))render();
+      else if(r&&!r.done){placePMap($('main'),j.ticket,null);const e=document.querySelector('[data-eta]');if(e){const rr=j.ticket.route&&routeById(j.ticket.route.id);e.textContent=`At ${j.ticket.to} in ${minTxt(etaMin(rr,null,r.at,r.to,r.pos,r.perStop,r.coords))}`;}}
     }catch{}
-  },10000);
+  },5000);
+  // While waiting for the bus: move it on the map every 4 seconds
+  let lastHere=null;
+  setInterval(async()=>{
+    if(view.name!=='ticket'||!navigator.onLine||document.hidden||document.querySelector('.sheet'))return;
+    const t=S.tickets.find(x=>x.id===view.id);if(!t||!live(t)||later(t))return;
+    try{const list=await busesFor(t);if(view.name!=='ticket'||view.id!==t.id)return;placePMap($('main'),t,list);paintBuses(document.getElementById('buses'),t,list);
+      if(list.some(b=>b.away<=0)&&lastHere!==t.id){lastHere=t.id;if(navigator.vibrate)navigator.vibrate([300,120,300]);}}catch{}
+  },4000);
 
   // ---------- Tickets ----------
   function tickets(v){

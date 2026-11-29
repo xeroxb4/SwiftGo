@@ -362,6 +362,12 @@
 .sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
 .sg-bus{width:34px;height:34px;border-radius:50%;background:#3D7BFF;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff}
 .sg-bus.me{background:#16C784}
+.sg-busw{position:relative;width:34px;height:34px}
+.sg-busw .dir{position:absolute;inset:-9px;transition:transform .8s ease}
+.sg-busw .dir::before{content:'';position:absolute;left:50%;top:0;transform:translateX(-50%);border:6px solid transparent;border-bottom:9px solid #3D7BFF;border-top:0}
+.sg-busw.me .dir::before{border-bottom-color:#16C784}
+.sg-busw.here .sg-bus{animation:sgpulse 1.2s ease-out infinite}
+@keyframes sgpulse{0%{box-shadow:0 0 0 0 rgba(22,199,132,.7),0 4px 14px rgba(0,0,0,.5)}100%{box-shadow:0 0 0 22px rgba(22,199,132,0),0 4px 14px rgba(0,0,0,.5)}}
 .sg-me{width:16px;height:16px;border-radius:50%;background:#3D9BFF;border:3px solid #fff;box-shadow:0 0 0 6px rgba(61,155,255,.25)}
 .sg-stop{width:12px;height:12px;border-radius:50%;background:#0D1424;border:3px solid #8E98AD}
 .sg-stop.done{border-color:#5E6880;opacity:.7}.sg-stop.cur{border-color:#3D7BFF}.sg-stop.dest{border-color:#16C784;width:16px;height:16px;background:#16C784}
@@ -376,7 +382,10 @@
     el.classList.add('sgmap');
     const m = L.map(el, { zoomControl: false, attributionControl: true }).setView([5.6, -0.1], 11); // Greater Accra until we know more
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
-    let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false;
+    let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false, touched = 0;
+    const marks = new Map(); // bus id → { m: marker, at, raf, bearing }
+    m.on('dragstart zoomstart', (e) => { if (e && e.hard !== false && !m._flying) touched = Date.now(); });
+    const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
     const pts = () => { const a = []; stopLayer.eachLayer((l) => l.getLatLng && a.push(l.getLatLng())); busLayer.eachLayer((l) => a.push(l.getLatLng())); if (meMark) a.push(meMark.getLatLng()); return a; };
     const api = {
       map: m,
@@ -387,12 +396,52 @@
         ok.forEach((s) => L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="sg-stop ${s.state || ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip(esc(s.name || ''), { direction: 'top', offset: [0, -8], permanent: s.state === 'dest' || s.state === 'cur' }).addTo(stopLayer));
         return api;
       },
+      // buses: [{ id, pos, label, mine, here }] — each bus glides to its new position and turns to face where it's going
       buses(list) {
-        busLayer.clearLayers();
-        (list || []).filter((b) => b && b.pos).forEach((b) => L.marker([b.pos.lat, b.pos.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-bus ${b.mine ? 'me' : ''}">${BUS_SVG}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) }).bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -16], permanent: !!b.mine }).addTo(busLayer));
+        const want = (list || []).filter((b) => b && b.pos);
+        const keep = new Set(want.map((b, i) => String(b.id || b.label || i)));
+        for (const [k, mk] of marks) if (!keep.has(k)) { busLayer.removeLayer(mk.m); marks.delete(k); }
+        want.forEach((b, i) => {
+          const k = String(b.id || b.label || i), to = L.latLng(b.pos.lat, b.pos.lng);
+          let mk = marks.get(k);
+          if (!mk) {
+            const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-busw"><i class="dir"></i><div class="sg-bus">${BUS_SVG}</div></div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) })
+              .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -18], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
+            mk = { m, at: Date.now() };
+            marks.set(k, mk);
+          } else {
+            const from = mk.m.getLatLng(), gap = Math.min(5000, Math.max(800, Date.now() - mk.at));
+            mk.at = Date.now();
+            if (from.distanceTo(to) > 2 && from.distanceTo(to) < 30000) {
+              const t0 = performance.now();
+              cancelAnimationFrame(mk.raf);
+              const step = (t) => { const f = Math.min(1, (t - t0) / gap), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2; mk.m.setLatLng([from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e]); if (f < 1) mk.raf = requestAnimationFrame(step); };
+              mk.raf = requestAnimationFrame(step);
+              mk.bearing = bearing(from, to);
+            } else mk.m.setLatLng(to);
+            mk.m.setTooltipContent(esc(b.label || 'Bus'));
+          }
+          const el = mk.m.getElement && mk.m.getElement();
+          const w = el && el.querySelector('.sg-busw');
+          if (w) {
+            w.classList.toggle('me', !!b.mine); w.classList.toggle('here', !!b.here);
+            w.querySelector('.sg-bus').classList.toggle('me', !!b.mine);
+            const hd = Number.isFinite(b.pos.heading) && b.pos.heading !== null ? b.pos.heading : mk.bearing;
+            const d = w.querySelector('.dir'); d.style.display = Number.isFinite(hd) ? '' : 'none'; if (Number.isFinite(hd)) d.style.transform = `rotate(${hd}deg)`;
+          }
+          if ((b.mine || b.here || b.showLabel) && !mk.m.isTooltipOpen()) mk.m.openTooltip();
+        });
         return api;
       },
-      bus(pos, o = {}) { return api.buses(pos ? [{ pos, label: o.label, mine: o.mine }] : []); },
+      // keep these points in view as the bus moves (unless the person has just moved the map themselves)
+      follow(points) {
+        const a = (points || []).filter((p) => p && Number.isFinite(p.lat)).map((p) => L.latLng(p.lat, p.lng));
+        if (!a.length || Date.now() - touched < 20000) return api;
+        m._flying = true; setTimeout(() => { m._flying = false; }, 1200);
+        if (a.length === 1) m.panTo(a[0], { animate: true }); else m.flyToBounds(L.latLngBounds(a), { paddingTopLeft: [70, 60], paddingBottomRight: [70, 30], maxZoom: 16, duration: 0.8 });
+        return api;
+      },
+      bus(pos, o = {}) { return api.buses(pos ? [{ id: 'one', pos, label: o.label, mine: o.mine, here: o.here }] : []); },
       me(pos) {
         if (!pos) { if (meMark) { meMark.remove(); meMark = null; } return api; }
         if (!meMark) meMark = L.marker([pos.lat, pos.lng], { zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="sg-me"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip('You', { direction: 'top', offset: [0, -8] }).addTo(m);
@@ -403,6 +452,7 @@
       fit(force) {
         const a = pts();
         if (!a.length) return api;
+        m._flying = true; setTimeout(() => { m._flying = false; }, 1200);
         if (force || !fitted) { if (a.length === 1) m.setView(a[0], 15); else m.fitBounds(L.latLngBounds(a), { padding: [30, 30], maxZoom: 16 }); fitted = true; }
         else { let out = false; busLayer.eachLayer((l) => { if (!m.getBounds().pad(-0.1).contains(l.getLatLng())) out = true; }); if (out) busLayer.eachLayer((l) => m.panTo(l.getLatLng())); }
         return api;

@@ -276,7 +276,8 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/pos`, { lat: 5.6668, lng: -0.0166, acc: 12, heading: 270, speed: 8 }, P); ok('passengers cannot move the bus', s === 403);
     [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/pos`, { lat: 5.6668, lng: -0.0166, acc: 12, heading: 270, speed: 8 }, DR); ok('driver phone sends the bus position', s === 200 && j.ok === true, j);
     [s, j] = await call('GET', `/api/routes/${R}/live`); ok('passengers see the bus on the map', j.buses[0].pos && j.buses[0].pos.lat === 5.6668 && j.buses[0].pos.heading === 270, j.buses);
-    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride includes bus position and stop list for the map', j.ticket.ride.pos && j.ticket.ride.pos.lng === -0.0166 && j.ticket.ride.coords.length === 4, j.ticket.ride);
+    ok('live bus says how long it takes per stop on this run', typeof j.buses[0].perStop === 'number' && j.buses[0].perStop >= 0.5 && j.buses[0].perStop <= 30, j.buses[0]);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride includes bus position, stop list and timing for the map', j.ticket.ride.pos && j.ticket.ride.pos.lng === -0.0166 && j.ticket.ride.coords.length === 4 && 'perStop' in j.ticket.ride, j.ticket.ride);
     [s, j] = await call('GET', `/api/admin/trips`, null, OP); ok('operator live map has the bus', j.items.some((t) => t.pos && t.pos.lat === 5.6668));
     [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3, lat: 5.6700, lng: -0.0200, acc: 500 }, DR);
     [s, j] = await call('GET', '/api/routes'); ok('inaccurate GPS does not set a stop location', !('lat' in j.routes[0].stops[3]));

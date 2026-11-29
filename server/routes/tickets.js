@@ -81,6 +81,7 @@ async function present(t, withQr) {
         stops: trip.stops.map((s) => s.name),
         coords: trip.stops.map((s) => trips.stopPos(s)),
         pos: trips.posOut(trip.pos),
+        perStop: trips.perStopMinutes(trip),
         at: trip.at,
         to,
         atStop,
