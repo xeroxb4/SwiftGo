@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SwiftGo</title>
 <meta name="theme-color" content="#070B14">
+<script>/* light or dark before the page draws (no flash) */try{var t=localStorage.getItem('sg_theme')||'system',r=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;document.documentElement.dataset.theme=r;if(r==='light')document.querySelector('meta[name="theme-color"]').content='#F2F5FA';}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
@@ -12,7 +13,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=13">
+<link rel="stylesheet" href="/assets/sg.css?v=14">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -31,13 +32,47 @@ body{min-height:100dvh}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
 .ordiv{display:flex;align-items:center;gap:.8rem;color:var(--dim);font-size:.85rem;margin:.4rem 0 .9rem}
 .ordiv::before,.ordiv::after{content:"";flex:1;height:1px;background:var(--line2)}
-.trk{position:fixed;inset:0;z-index:60;background:#E9ECF1}
+.trk{position:fixed;inset:0;z-index:60;background:var(--ink)}
 .trk-map{position:absolute!important;inset:0;border:0!important;border-radius:0!important;height:auto!important}
-.trk-btn{position:absolute;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#0A0F1C;box-shadow:0 4px 16px rgba(0,0,0,.25);display:grid;place-items:center;font:700 1.6rem/1 var(--ui);cursor:pointer}
+.trk-btn{position:absolute;z-index:500;width:48px;height:48px;border-radius:16px;border:1px solid var(--line2);background:var(--s1);color:var(--text);box-shadow:0 4px 16px rgba(0,0,0,.25);display:grid;place-items:center;font:700 1.6rem/1 var(--ui);cursor:pointer}
 .trk-back{top:calc(1rem + env(safe-area-inset-top,0px));left:1rem}
-.trk-me{right:1rem;bottom:calc(var(--sheet,300px) + 1rem)}.trk-me.on{color:#3D7BFF}
+.trk-me{right:1rem;bottom:calc(var(--sheet,300px) + 1rem)}.trk-me.on{color:#fff;background:var(--grad);border-color:transparent}
 .trk-sheet{position:absolute;z-index:500;left:0;right:0;bottom:0;background:var(--s1);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);padding:.5rem 1.2rem calc(1.1rem + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto}
-.trk-grab{width:42px;height:5px;border-radius:9px;background:var(--line2);margin:.2rem auto .9rem}
+.trk-grab{width:46px;height:5px;border-radius:9px;background:var(--grad);opacity:.85;margin:.2rem auto .9rem}
+.trk-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.9rem}
+.trk-code{font:800 .8rem var(--display);letter-spacing:.04em;padding:.3rem .6rem;border-radius:9px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.trk-status{display:inline-flex;align-items:center;gap:.45rem;font-size:.82rem;font-weight:700;color:var(--muted)}
+.trk-status::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.trk-status.live{color:var(--swift-2)}.trk-status.live::before{background:var(--swift);box-shadow:0 0 0 4px rgba(61,123,255,.2);animation:pulse2 1.6s ease-in-out infinite}
+.trk-status.here{color:var(--go-2)}.trk-status.here::before{background:var(--go);box-shadow:0 0 0 4px rgba(22,199,132,.22)}
+.trk-main{display:flex;align-items:center;gap:1rem}
+.trk-ring{position:relative;width:84px;height:84px;flex:none}
+.trk-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.trk-ring .bg{fill:none;stroke:var(--s3);stroke-width:7}
+.trk-ring .fg{fill:none;stroke-width:7;stroke-linecap:round;transition:stroke-dasharray .8s var(--ease)}
+.trk-ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1}
+.trk-ring b{font:800 1.65rem var(--display)}.trk-ring span{font-size:.72rem;font-weight:700;color:var(--muted);margin-top:.15rem}
+.trk-ring.now b{font-size:1.15rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.trk-txt{min-width:0}
+.trk-txt small{display:block;font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.trk-txt b{display:block;font:700 1.3rem/1.2 var(--display);margin:.15rem 0}
+.trk-txt span{display:block;font-size:.88rem;color:var(--muted)}
+.trk-pass{position:relative;display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1rem;padding:.85rem .95rem;border-radius:18px;background:var(--s2);border:1px solid var(--line)}
+.trk-pass::before,.trk-pass::after{content:'';position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--s1);translate:0 -50%}
+.trk-pass::before{left:-8px;border-right:1px solid var(--line)}.trk-pass::after{right:-8px;border-left:1px solid var(--line)}
+.trk-drv2{display:flex;align-items:center;gap:.7rem;min-width:0}
+.trk-av2{width:46px;height:46px;border-radius:50%;padding:2.5px;background:var(--grad);flex:none}
+.trk-av2 span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--s1);font:800 1.1rem var(--display)}
+.trk-drv2 b{display:block;font-weight:700}
+.trk-drv2 span.m{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap}
+.trk-plate{display:flex;align-items:stretch;border-radius:8px;overflow:hidden;border:2px solid #0B1324;background:#fff;color:#0B1324;flex:none;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.trk-plate i{width:7px;background:var(--c)}
+.trk-plate b{font:800 .95rem/1 var(--ui);letter-spacing:.06em;padding:.42rem .55rem}
+.trk-bus{font-size:.78rem;color:var(--muted);text-align:right;margin-top:.3rem}
+.trk-acts3{display:grid;grid-template-columns:1fr auto auto;gap:.55rem;margin-top:1rem}
+.trk-acts3 .btn{min-height:50px}
+.trk-acts3 .ic{width:50px;padding:0}
+.trk-acts3 [data-bell][aria-pressed=true]{color:var(--go-2);border-color:rgba(22,199,132,.5);background:rgba(22,199,132,.12)}
 .trk-head{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding-bottom:1rem;border-bottom:1px solid var(--line)}
 .trk-head b{display:block;font-family:var(--display);font-size:1.25rem;line-height:1.25}
 .trk-head span{display:block;color:var(--muted);font-size:.9rem;margin-top:.25rem}
@@ -50,6 +85,13 @@ body{min-height:100dvh}
 .trk-veh{text-align:right}.trk-veh b{display:block;font:700 1.35rem var(--display);letter-spacing:.04em}.trk-veh span{color:var(--muted);font-size:.88rem}
 .trk-drv{color:var(--muted);font-size:.9rem;margin:.6rem 0 0}
 .trk-acts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1rem}
+[data-theme=light] .tabs{background:rgba(255,255,255,.9)}
+[data-theme=light] .devcode,[data-theme=light] .demo-note,[data-theme=light] .offline{color:#8A5300}
+[data-theme=light] .prog .p::before{background:rgba(12,22,44,.14)}
+[data-theme=light] .prog .p.dest,[data-theme=light] .prog .p.dest i{color:#A66400;border-color:#D08A12}
+[data-theme=light] .chip[aria-pressed=true]{color:var(--text)}
+[data-theme=light] .ticket{box-shadow:0 20px 44px -26px rgba(15,28,60,.45);border:1px solid var(--line)}
+[data-theme=light] .wcard{box-shadow:0 22px 44px -24px rgba(61,123,255,.55)}
 .fb{margin-top:1rem;padding:1.1rem 1.15rem;border:1px solid var(--line);border-radius:var(--r);background:var(--s1)}
 .fb h2{font-family:var(--display);font-size:1.05rem;margin:0 0 .7rem}
 .stars{display:flex;gap:.35rem;margin-bottom:.5rem}
@@ -266,11 +308,12 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=13"></script>
+<script src="/assets/sg.js?v=14"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
   const sess=SG.session('passenger');
+  SG.theme.init();
   const S={user:null,settings:null,routes:[],tickets:[],wallet:null,tab:'home'};
   const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('sgp_'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('sgp_'+k,JSON.stringify(v))}catch{}}};
   const api=(m,p,b)=>SG.api(m,p,b,{token:sess.get(),onSignedOut:signedOut});
@@ -801,7 +844,7 @@ button.item:hover{border-color:var(--line2)}
     }catch{}
     if(!trk||trk!==k)return;
     if(t.ride&&!t.ride.done){mode='ride';const rd=t.ride;eta=rd.stopsToGo>0?etaMin(r,null,rd.at,rd.to,rd.pos,rd.perStop,rd.coords):0;
-      bus={pos:rd.pos,plate:rd.plate,bus:rd.bus,driver:rd.card,away:rd.stopsToGo,direction:rd.direction};target=rd.coords&&rd.coords[rd.to];
+      bus={pos:rd.pos,plate:rd.plate,bus:rd.bus,driver:rd.card,away:rd.stopsToGo,direction:rd.direction,atName:rd.atName};target=rd.coords&&rd.coords[rd.to];
       stops=rd.stops.map((n,i)=>({name:n,...(rd.coords&&rd.coords[i]||{}),state:i===rd.to?'drop':''})).filter(s=>s.state);}
     else if(t.status==='used'){paintSheet(k,t,'done');return;}
     else if(!live(t)){paintSheet(k,t,'closed');return;}
@@ -817,23 +860,35 @@ button.item:hover{border-color:var(--line2)}
       if(pts.length){if(k.first){k.first=false;k.map.fit(true);}k.map.follow(pts,{bottom:sh,top:20});}}
     paintSheet(k,t,mode,bus,eta);
   }
+  const BELL='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg>';
+  const SHARE='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
   function paintSheet(k,t,mode,bus,eta){
     const b=k.el.querySelector('.trk-body');if(!b)return;
-    const code=t.route?t.route.code:'';
-    if(mode==='done'||mode==='closed'){b.innerHTML=`<div class="trk-head"><div><b>${mode==='done'?'Trip finished':'This ticket is no longer valid'}</b><span>${esc(t.from)} → ${esc(t.to)}</span></div></div><button class="btn primary block" data-tk>Back to ticket</button>`;b.querySelector('[data-tk]').onclick=()=>go('ticket',{id:t.id});return;}
-    const here=mode==='wait'&&bus&&bus.away<=0;
-    const head=mode==='ride'?`Riding to ${esc(t.to)}`:here?`Your bus is at ${esc(t.from)}`:bus?`Meet your bus at ${esc(t.from)}`:`Waiting for a bus to ${esc(t.from)}`;
-    const sub=mode==='ride'?(bus&&bus.away>0?`${bus.away} stop${bus.away>1?'s':''} to go`:'Your stop'):here?'Show your QR code to the driver':bus?`${code} towards ${esc(t.to)} · ${bus.away} stop${bus.away>1?'s':''} away`:`We’ll show the bus as soon as one heads your way.`;
-    const box=here||(mode==='ride'&&bus&&bus.away<=0)?'<b>Now</b>':eta!=null&&bus?`<b>${eta}</b><span>min</span>`:'<b>–</b><span>min</span>';
+    const code=t.route?t.route.code:'',color=(t.route&&t.route.color)||'#3D7BFF';
+    if(mode==='done'||mode==='closed'){b.innerHTML=`<div class="trk-top"><span class="trk-code" style="--c:${esc(color)}">${esc(code)}</span><span class="trk-status">${mode==='done'?'Trip finished':'Ticket closed'}</span></div><div class="trk-txt" style="margin-bottom:1rem"><b>${esc(t.from)} → ${esc(t.to)}</b><span>${mode==='done'?'Thanks for riding with SwiftGo.':'This ticket is no longer valid.'}</span></div><button class="btn primary block" data-tk>Back to ticket</button>`;b.querySelector('[data-tk]').onclick=()=>go('ticket',{id:t.id});return;}
+    const here=mode==='wait'&&bus&&bus.away<=0,arrived=mode==='ride'&&bus&&bus.away<=0;
+    const status=mode==='ride'?['On board','live']:here?['Bus has arrived','here']:bus?['On the way','live']:['Waiting for a bus',''];
+    const stopLbl=mode==='ride'?'Drop-off':'Pick-up',stop=mode==='ride'?t.to:t.from;
+    const sub=mode==='ride'?(arrived?'You\'re at your stop':`${bus.away} stop${bus.away>1?'s':''} to go`):here?'Show your QR ticket to the driver':bus?`${bus.away} stop${bus.away>1?'s':''} away · now at ${esc(bus.atName||'')}`:'We\'ll show the bus as soon as one heads your way';
+    const now=here||arrived,frac=now?1:eta!=null&&bus?Math.max(.08,1-Math.min(eta,30)/30):0,C=2*Math.PI*27;
     const d=bus&&bus.driver,ini=d?(d.name||'D').slice(0,1).toUpperCase():'';
-    b.innerHTML=`<div class="trk-head"><div><b>${head}</b><span>${sub}</span></div><div class="trk-min ${here?'go':''}">${box}</div></div>
-      ${bus?`<div class="trk-card"><div class="trk-av"><span>${esc(ini||'🚌')}</span>${d&&d.rating?`<i>${d.rating.toFixed(1)} ★</i>`:''}</div>
-        <div class="trk-veh"><b>${esc(bus.plate||'')}</b><span>${esc(bus.bus||'')}${bus.seatsFree!=null?' · '+bus.seatsFree+' seats free':''}</span></div></div>
-        ${d?`<p class="trk-drv">${esc(d.name)}${d.rating?` · ${d.rating.toFixed(1)}★`:''} · ${d.trips.toLocaleString()} trip${d.trips===1?'':'s'}</p>`:''}`:''}
-      <div class="trk-acts"><button class="btn ${mode==='wait'?'primary':'ghost'}" data-qr>${mode==='wait'?'Show QR ticket':'Ticket'}</button><button class="btn ghost" data-share>Share trip</button></div>`;
+    b.innerHTML=`<div class="trk-top"><span class="trk-code" style="--c:${esc(color)}">${esc(code)}${t.route&&t.route.name?' · '+esc(t.route.name):''}</span><span class="trk-status ${status[1]}">${status[0]}</span></div>
+      <div class="trk-main">
+        <div class="trk-ring ${now?'now':''}" aria-label="${now?'Now':eta!=null&&bus?eta+' minutes':'No estimate yet'}"><svg viewBox="0 0 64 64"><defs><linearGradient id="trkg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#16C784"/></linearGradient></defs><circle class="bg" cx="32" cy="32" r="27"/><circle class="fg" cx="32" cy="32" r="27" stroke="url(#trkg)" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}"/></svg><div>${now?'<b>Now</b>':eta!=null&&bus?`<b>${eta}</b><span>min</span>`:'<b>–</b><span>min</span>'}</div></div>
+        <div class="trk-txt"><small>${stopLbl}</small><b>${esc(stop)}</b><span>${sub}</span></div>
+      </div>
+      ${bus?`<div class="trk-pass"><div class="trk-drv2"><div class="trk-av2"><span>${esc(ini||'🚌')}</span></div><div><b>${esc(d?d.name:'Your driver')}</b><span class="m">${d&&d.rating?d.rating.toFixed(1)+' ★ · ':''}${d?d.trips.toLocaleString()+' trip'+(d.trips===1?'':'s'):''}</span></div></div>
+        <div><div class="trk-plate" style="--c:${esc(color)}"><i></i><b>${esc(bus.plate||'—')}</b></div><div class="trk-bus">${esc(bus.bus||'')}${bus.seatsFree!=null?' · '+bus.seatsFree+' free':''}</div></div></div>`:''}
+      <div class="trk-acts3"><button class="btn ${mode==='wait'?'primary':'ghost'}" data-qr>${mode==='wait'?'Show QR ticket':'My ticket'}</button><button class="btn ghost ic" data-share aria-label="Share trip">${SHARE}</button><button class="btn ghost ic" data-bell aria-label="Bus alerts" aria-pressed="false">${BELL}</button></div>`;
     b.querySelector('[data-qr]').onclick=()=>go('ticket',{id:t.id});
     b.querySelector('[data-share]').onclick=async()=>{const txt=mode==='ride'?`I'm on SwiftGo bus ${bus?bus.plate:''} (${code}) to ${t.to}${eta?`, arriving in about ${eta} min`:''}.`:`I'm waiting for SwiftGo bus ${code} at ${t.from}${bus&&eta?`. It arrives in about ${eta} min`:''}.`;
       if(navigator.share){try{await navigator.share({title:'My SwiftGo trip',text:txt});}catch{}}else{location.href='https://wa.me/?text='+encodeURIComponent(txt);}};
+    const bell=b.querySelector('[data-bell]');
+    alertState().then(st=>{bell.setAttribute('aria-pressed',String(st==='on'));bell.dataset.st=st;});
+    bell.onclick=async()=>{const st=bell.dataset.st;
+      if(st==='install'||st==='unsupported'||st==='blocked'){SG.toast(ALERT_TXT[st],'bad');return;}
+      try{if(st==='on'){await alertsOff();SG.toast('Bus alerts are off.');}else{await alertsOn();SG.toast('Bus alerts are on.','ok');}}catch(e){SG.toast(e.message,'bad');}
+      const n=await alertState();bell.dataset.st=n;bell.setAttribute('aria-pressed',String(n==='on'));};
   }
 
   // ---------- Home: buses moving near you ----------
@@ -1123,6 +1178,7 @@ button.item:hover{border-color:var(--line2)}
         <div><b>Sign-in PIN</b><p class="hint" style="margin-top:.2rem">${S.user.hasPin?'You sign in with your email and PIN.':'Set a PIN to sign in without waiting for an email.'}</p></div>
         <button class="btn ghost" id="aPin">${S.user.hasPin?'Change PIN':'Set a PIN'}</button>
       </div>`:''}
+      <div class="card" style="padding:1.2rem;display:grid;gap:.8rem"><div><b>Appearance</b><p class="hint" style="margin-top:.2rem">System follows your phone’s light or dark setting.</p></div><div class="modes" id="thSeg" role="radiogroup" style="grid-template-columns:repeat(3,1fr)">${['system','light','dark'].map(x=>`<button type="button" data-th="${x}" aria-pressed="${SG.theme.get()===x}">${{system:'System',light:'Light',dark:'Dark'}[x]}</button>`).join('')}</div></div>
       <div class="card" style="padding:1.2rem;display:grid;gap:.8rem"><div style="display:flex;justify-content:space-between;align-items:center;gap:1rem"><b>Bus alerts</b><span id="alSt" class="pill">…</span></div><p class="hint" id="alTxt" style="margin:0"></p><button class="btn ghost" id="alBtn" hidden></button></div>
       <button class="btn ghost block" id="aOut">Sign out</button>
       <button class="btn danger block" id="aAll">Sign out on all devices</button>
@@ -1135,6 +1191,7 @@ button.item:hover{border-color:var(--line2)}
       if(!/^\d{4,6}$/.test(pin)){SG.toast('Your PIN must be 4 to 6 digits.','bad');return;}
       try{const j=await api('PATCH','/me',{pin,currentPin:cur});S.user=j.user;SG.toast('PIN saved.','ok');render();}catch(err){SG.toast(err.message,'bad');}
     });
+    v.querySelectorAll('[data-th]').forEach(b=>b.addEventListener('click',()=>{SG.theme.set(b.dataset.th);v.querySelectorAll('[data-th]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}));
     const paintAl=async()=>{const st=await alertState(),b=v.querySelector('#alBtn');if(!b)return;v.querySelector('#alSt').textContent={on:'On',off:'Off',blocked:'Blocked',install:'Needs Home Screen',unsupported:'Not available'}[st];v.querySelector('#alSt').className='pill '+(st==='on'?'ok':st==='off'?'':'warn');v.querySelector('#alTxt').textContent=ALERT_TXT[st];b.hidden=!['on','off'].includes(st);b.textContent=st==='on'?'Turn alerts off':'Turn alerts on';b.dataset.st=st;};
     paintAl();
     v.querySelector('#alBtn').addEventListener('click',async e=>{const b=e.currentTarget;SG.busy(b,true);try{if(b.dataset.st==='on'){await alertsOff();SG.toast('Bus alerts are off.');}else{await alertsOn();SG.toast('Bus alerts are on.','ok');}}catch(err){SG.toast(err.message,'bad');}SG.busy(b,false);paintAl();});

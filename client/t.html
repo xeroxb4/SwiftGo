@@ -6,10 +6,11 @@
 <title>Your SwiftGo ticket</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#070B14">
+<script>/* light or dark before the page draws (no flash) */try{var t=localStorage.getItem('sg_theme')||'system',r=t==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;document.documentElement.dataset.theme=r;if(r==='light')document.querySelector('meta[name="theme-color"]').content='#F2F5FA';}catch(e){}</script>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=13">
+<link rel="stylesheet" href="/assets/sg.css?v=14">
 <style>
 body{background:var(--ink);color:var(--text);font-family:var(--ui);min-height:100dvh}
 .w{max-width:440px;margin:0 auto;padding:1.2rem 1.1rem calc(2rem + env(safe-area-inset-bottom,0px));display:grid;gap:1rem}
@@ -34,10 +35,11 @@ body{background:var(--ink);color:var(--text);font-family:var(--ui);min-height:10
   <div class="top"><span id="mark"></span><a class="btn ghost sm" href="/app">Get the app</a></div>
   <div id="box"><p class="note" style="padding:3rem 0">Loading your ticket…</p></div>
 </div>
-<script src="/assets/sg.js?v=13"></script>
+<script src="/assets/sg.js?v=14"></script>
 <script>
 (function(){
   const esc=SG.esc,money=SG.money,$=id=>document.getElementById(id);
+  SG.theme.init();
   $('mark').innerHTML=SG.wordmark('');
   const id=location.pathname.split('/').filter(Boolean).pop();
   const box=$('box');

@@ -362,6 +362,12 @@
 .sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
 .sgmap{background:#E9ECF1}
 .sgmap .leaflet-tile-pane{filter:grayscale(1) brightness(1.06) contrast(.86)}
+[data-theme=dark] .sgmap{background:#0D1322}
+[data-theme=dark] .sgmap .leaflet-tile-pane{filter:invert(1) hue-rotate(190deg) grayscale(.88) brightness(.8) contrast(.9)}
+[data-theme=dark] .sgmap .leaflet-control-attribution{background:rgba(13,20,36,.75);color:#8E98AD}
+[data-theme=dark] .sgmap .leaflet-control-attribution a{color:#6E9BFF}
+.sgmap .leaflet-tooltip{background:var(--s1,#fff);color:var(--text,#0A0F1C);border:1px solid var(--line2,rgba(0,0,0,.15));border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.sgmap .leaflet-tooltip-top::before{border-top-color:var(--s1,#fff)}
 .sg-veh{width:30px;height:56px;transition:transform .25s linear;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .sg-veh svg{width:100%;height:100%;display:block}
 .sg-vehw{position:relative;width:56px;height:56px;display:grid;place-items:center}
@@ -380,15 +386,14 @@
 .sg-stop.done{border-color:#5E6880;opacity:.7}.sg-stop.cur{border-color:#3D7BFF}.sg-stop.dest{border-color:#16C784;width:16px;height:16px;background:#16C784}
 .sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}
 .sg-pick{position:relative;width:26px;height:26px}
-.sg-pick::before{content:'';position:absolute;inset:-7px;border-radius:50%;background:rgba(61,123,255,.22);animation:sgpick 1.8s ease-out infinite}
-.sg-pick i{position:absolute;inset:0;border-radius:50%;background:#0A0F1C;border:4px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.sg-pick i::after{content:'';position:absolute;inset:5px;border-radius:50%;background:#fff}
-.sg-drop{width:20px;height:20px;background:#0A0F1C;border:4px solid #fff;border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,.45);box-sizing:content-box;margin:-4px}
-.sg-drop::after{content:'';display:block;width:6px;height:6px;margin:7px;background:#fff;border-radius:1px}
+.sg-pick::before{content:'';position:absolute;inset:-8px;border-radius:50%;background:rgba(61,123,255,.28);animation:sgpick 1.8s ease-out infinite}
+.sg-pick i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(135deg,#3D7BFF,#16C784);box-shadow:0 3px 10px rgba(0,0,0,.4),0 0 0 3px var(--s1,#fff)}
+.sg-pick i::after{content:'';position:absolute;inset:7px;border-radius:50%;background:var(--s1,#fff)}
+.sg-drop{width:22px;height:22px;background:#16C784;border-radius:7px 7px 7px 2px;transform:rotate(-45deg);box-shadow:0 3px 10px rgba(0,0,0,.4),0 0 0 3px var(--s1,#fff)}
+.sg-drop::after{content:'';display:block;width:8px;height:8px;margin:7px;background:var(--s1,#fff);border-radius:50%}
 @keyframes sgpick{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
-.sgmap .leaflet-tooltip.sg-tip{background:#0A0F1C;color:#fff;border:0;border-radius:8px;padding:4px 8px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-.sgmap .leaflet-tooltip.sg-tip::before{border-top-color:#0A0F1C}
-.sgmap .leaflet-tooltip.sg-tip small{display:block;font-weight:500;opacity:.75;font-size:10px}`;
+.sgmap .leaflet-tooltip.sg-tip{padding:5px 9px;border-radius:10px}
+.sgmap .leaflet-tooltip.sg-tip small{display:block;font-weight:700;font-size:9px;letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(90deg,#3D7BFF,#16C784);-webkit-background-clip:text;background-clip:text;color:transparent}`;
       document.head.appendChild(st);
     }));
   // Top view of a minibus pointing up (north), in the route's colour; turned to the bus's heading.
@@ -479,7 +484,7 @@
       const pool = ahead.length ? ahead : near;
       return pool.reduce((x, y) => (Math.abs(y.d - fromD) < Math.abs(x.d - fromD) ? y : x));
     };
-    let walkLine = null;
+    let walkLine = null, trackCase = null;
     // which way the line goes here, as you see it on screen: look a little ahead and behind along the road
     // (wider when zoomed out), so a roundabout or a tiny bend doesn't turn the bus sideways
     const headingAt = (d, back) => {
@@ -490,7 +495,7 @@
     };
     // redraw the bold line from the tracked bus to where you're going (it shrinks as the bus drives)
     const drawTrack = (fromLL, fromD) => {
-      if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; walkLine && walkLine.remove(); walkLine = null; return; }
+      if (!trackTo) { trackLine && trackLine.remove(); trackLine = null; trackCase && trackCase.remove(); trackCase = null; walkLine && walkLine.remove(); walkLine = null; return; }
       let pts, walk = null;
       const z = roadPts && fromD != null ? stopOnRoad(trackTo, fromD, trackBack) : null;
       if (z) {
@@ -498,10 +503,13 @@
         const end = pointAt(z.d);
         if (z.off > 12) walk = [[end.lat, end.lng], [trackTo.lat, trackTo.lng]];
       } else pts = [[fromLL.lat, fromLL.lng], [trackTo.lat, trackTo.lng]];
-      if (walk) { if (walkLine) walkLine.setLatLngs(walk); else walkLine = L.polyline(walk, { color: '#0A0F1C', weight: 3, opacity: 0.8, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(m); }
+      if (walk) { if (walkLine) walkLine.setLatLngs(walk); else walkLine = L.polyline(walk, { color: '#3D7BFF', weight: 3, opacity: 0.8, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(m); }
       else if (walkLine) { walkLine.remove(); walkLine = null; }
+      const edge = (getComputedStyle(document.documentElement).getPropertyValue('--s1') || '#fff').trim() || '#fff';
+      if (trackCase) { trackCase.setLatLngs(pts); trackCase.setStyle({ color: edge }); }
+      else trackCase = L.polyline(pts, { color: edge, weight: 10, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
       if (trackLine) trackLine.setLatLngs(pts);
-      else trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
+      else trackLine = L.polyline(pts, { color: '#3D7BFF', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
     };
     m.on('zoomend', () => { if (!roadPts) return; for (const mk of marks.values()) if (mk.d != null) { mk.bearing = headingAt(mk.d, mk.back); const e = mk.m.getElement && mk.m.getElement(), v = e && e.querySelector('.sg-veh'); if (v) v.style.transform = `rotate(${mk.bearing}deg)`; } });
     m.on('dragstart zoomstart', (e) => { if (e && e.hard !== false && !m._flying) touched = Date.now(); });
@@ -523,7 +531,7 @@
       track(from, to) {
         trackTo = to && Number.isFinite(to.lat) ? to : null;
         const mk = trackKey && marks.get(trackKey);
-        if (!trackTo || (!mk && !(from && Number.isFinite(from.lat)))) { trackLine && trackLine.remove(); trackLine = null; return api; }
+        if (!trackTo || (!mk && !(from && Number.isFinite(from.lat)))) { trackLine && trackLine.remove(); trackLine = null; trackCase && trackCase.remove(); trackCase = null; walkLine && walkLine.remove(); walkLine = null; return api; }
         if (mk) drawTrack(mk.m.getLatLng(), mk.d);
         else drawTrack(from, roadPts ? snapTo(from.lat, from.lng).d : null);
         return api;
@@ -659,6 +667,26 @@
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
     );
     return () => navigator.geolocation.clearWatch(id);
+  };
+
+  // ---------- Light / dark mode: 'system' (follows the phone), 'light' or 'dark' ----------
+  SG.theme = {
+    get: () => { try { return localStorage.getItem('sg_theme') || 'system'; } catch { return 'system'; } },
+    resolved: () => { const t = SG.theme.get(); return t === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : t; },
+    apply() {
+      const r = SG.theme.resolved();
+      document.documentElement.dataset.theme = r;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = r === 'light' ? '#F2F5FA' : '#070B14';
+      document.dispatchEvent(new CustomEvent('sg:theme', { detail: r }));
+      return r;
+    },
+    set(t) { try { t === 'system' ? localStorage.removeItem('sg_theme') : localStorage.setItem('sg_theme', t); } catch {} return SG.theme.apply(); },
+    // pages that support both looks call this once
+    init() {
+      SG.theme.apply();
+      matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SG.theme.get() === 'system') SG.theme.apply(); });
+    },
   };
 
   window.SG = SG;
