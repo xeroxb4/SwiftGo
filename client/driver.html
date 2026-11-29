@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=8">
+<link rel="stylesheet" href="/assets/sg.css?v=9">
 <style>
 /* Driver app: start a trip, scan passengers on, and get told who gets off at each stop.
    Big type and big buttons: it is used in a moving bus, at arm's length. */
@@ -137,7 +137,7 @@ body{min-height:100dvh}
 </div>
 <div class="result" id="res" hidden role="alert"></div>
 
-<script src="/assets/sg.js?v=8"></script>
+<script src="/assets/sg.js?v=9"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id),esc=SG.esc,money=SG.money;
@@ -251,14 +251,14 @@ body{min-height:100dvh}
   let dmap=null,dmapEl=null,stopGps=null,lastFix=null,lastSent=0,gpsWarned=false;
   function placeMap(m){
     const slot=m.querySelector('#mapSlot');if(!slot)return;
-    if(!dmapEl){dmapEl=document.createElement('div');SG.map(dmapEl).then(x=>{dmap=x;paintMap(true);}).catch(()=>{dmapEl.innerHTML='<p class="muted" style="padding:1rem;text-align:center">Map not available offline. Everything else still works.</p>';});}
+    if(!dmapEl){dmapEl=document.createElement('div');SG.map(dmapEl).then(x=>{dmap=x;paintMap(true);if(trip&&trip.route)SG.roadPath(trip.route.id).then(p=>{if(dmap&&p){dmap.path(p);paintMap(false);}});}).catch(()=>{dmapEl.innerHTML='<p class="muted" style="padding:1rem;text-align:center">Map not available offline. Everything else still works.</p>';});}
     slot.appendChild(dmapEl);if(dmap){setTimeout(()=>dmap.map.invalidateSize(),30);paintMap(false);}
   }
   function paintMap(first){
     if(!dmap||!trip)return;
     const i=trip.at,last=trip.stops.length-1;
     dmap.stops(trip.stops.map((s,k)=>({...s,state:k<i?'done':k===i?'cur':k===last?'dest':''})));
-    dmap.bus(lastFix,{label:'You',mine:true});dmap.fit(first);
+    dmap.bus(lastFix,{label:'You',mine:true});dmap.track(lastFix,trip.stops[i+1]);dmap.fit(first);if(!first&&lastFix)dmap.follow([lastFix,trip.stops[i+1]].filter(x=>x&&Number.isFinite(x.lat)));
   }
   function gpsOn(){
     if(stopGps||!trip||trip.status!=='active')return;

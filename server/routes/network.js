@@ -2,7 +2,8 @@
 const express = require('express');
 const { Fare, Departure } = require('../models');
 const { activeRoutes, fareFor } = require('../lib/network');
-const { liveForRoute } = require('../lib/trips');
+const { liveForRoute, liveAll } = require('../lib/trips');
+const { pathFor } = require('../lib/roads');
 const { asyncRoute, httpError, isId } = require('../lib/util');
 
 const router = express.Router();
@@ -40,6 +41,24 @@ router.get(
   asyncRoute(async (req, res) => {
     if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
     res.json({ buses: await liveForRoute(req.params.id), at: Date.now() });
+  })
+);
+
+// The road a route follows (lat/lng points in the route's stop order), once all its stops are on the map
+router.get(
+  '/routes/:id/path',
+  asyncRoute(async (req, res) => {
+    if (!isId(req.params.id)) throw httpError(404, 'Route not found.');
+    const path = await pathFor(req.params.id);
+    res.set('Cache-Control', path ? 'public, max-age=3600' : 'no-store');
+    res.json({ path });
+  })
+);
+// Every bus moving right now (for the map on the passenger home screen)
+router.get(
+  '/live',
+  asyncRoute(async (req, res) => {
+    res.json({ buses: await liveAll(), at: Date.now() });
   })
 );
 

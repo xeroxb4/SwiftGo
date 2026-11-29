@@ -171,9 +171,31 @@ async function end(trip, when = new Date()) {
 }
 
 // Buses running on a route now (public: no personal data)
+// Driver details for the bus card: first name, average rating, trips driven (no phone numbers)
+async function driverCards(ids) {
+  const { User, Rating } = require('../models');
+  const uniq = [...new Set(ids.filter(Boolean).map(String))];
+  if (!uniq.length) return {};
+  const oids = uniq.map((x) => new (require('mongoose').Types.ObjectId)(x));
+  const [users, stars, runs] = await Promise.all([
+    User.find({ _id: { $in: oids } }).select('name').lean(),
+    Rating.aggregate([{ $match: { driver: { $in: oids } } }, { $group: { _id: '$driver', avg: { $avg: '$stars' }, n: { $sum: 1 } } }]),
+    Trip.aggregate([{ $match: { driver: { $in: oids } } }, { $group: { _id: '$driver', n: { $sum: 1 } } }]),
+  ]);
+  const out = {};
+  for (const id of uniq) {
+    const u = users.find((x) => String(x._id) === id), r = stars.find((x) => String(x._id) === id), t = runs.find((x) => String(x._id) === id);
+    out[id] = { name: firstName(u) || 'Driver', rating: r ? Math.round(r.avg * 10) / 10 : null, ratings: r ? r.n : 0, trips: t ? t.n : 0 };
+  }
+  return out;
+}
+
 async function liveForRoute(routeId) {
   const trips = await Trip.find(activeFilter({ route: routeId })).populate('vehicle', 'label plate capacity').populate('stops', 'name lat lng').lean();
+  const cards = await driverCards(trips.map((t) => t.driver));
   return trips.map((t) => ({
+    plate: t.vehicle ? t.vehicle.plate : '',
+    driver: cards[String(t.driver)] || null,
     id: String(t._id),
     direction: t.direction,
     bus: t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus',
@@ -188,4 +210,10 @@ async function liveForRoute(routeId) {
   }));
 }
 
-module.exports = { perStopMinutes, posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };
+// Every bus on a trip right now that has a GPS position (for "buses near you" on the passenger home screen)
+async function liveAll() {
+  const list = await Trip.find(activeFilter({ 'pos.at': { $gte: new Date(Date.now() - POS_FRESH_MS) } })).populate('vehicle', 'label plate').populate('route', 'code name color').populate('stops', 'name').lean();
+  return list.map((t) => ({ id: String(t._id), route: t.route && { id: String(t.route._id), code: t.route.code, name: t.route.name, color: t.route.color }, bus: t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus', to: t.stops.length ? t.stops[t.stops.length - 1].name : '', atName: t.stops[t.at] ? t.stops[t.at].name : '', pos: posOut(t.pos) })).filter((b) => b.pos);
+}
+
+module.exports = { liveAll, driverCards, perStopMinutes, posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };

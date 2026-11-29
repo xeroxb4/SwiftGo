@@ -213,6 +213,7 @@ const TripSchema = new Schema(
   },
   { timestamps: true }
 );
+RouteSchema.add({ path: { key: String, coords: [[Number]], at: Date, failedAt: Date } }); // the road it follows (see lib/roads.js)
 TripSchema.add({ pos: { lat: Number, lng: Number, acc: Number, heading: Number, speed: Number, at: Date } });
 TripSchema.index({ startedAt: -1 });
 

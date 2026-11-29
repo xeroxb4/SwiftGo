@@ -360,6 +360,13 @@
       const st = document.createElement('style');
       st.textContent = `.sgmap{height:260px;border-radius:16px;overflow:hidden;border:1px solid var(--line2);background:#0D1424;position:relative;z-index:0}
 .sgmap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
+.sgmap{background:#E9ECF1}
+.sgmap .leaflet-tile-pane{filter:grayscale(1) brightness(1.06) contrast(.86)}
+.sg-veh{width:30px;height:46px;transition:transform .8s ease;filter:drop-shadow(0 3px 5px rgba(0,0,0,.45))}
+.sg-veh svg{width:100%;height:100%;display:block}
+.sg-vehw{position:relative;width:46px;height:46px;display:grid;place-items:center}
+.sg-vehw.here::before{content:'';position:absolute;inset:-4px;border-radius:50%;animation:sgpulse2 1.3s ease-out infinite}
+@keyframes sgpulse2{0%{box-shadow:0 0 0 0 rgba(22,199,132,.75)}100%{box-shadow:0 0 0 26px rgba(22,199,132,0)}}
 .sg-bus{width:34px;height:34px;border-radius:50%;background:#3D7BFF;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff}
 .sg-bus.me{background:#16C784}
 .sg-busw{position:relative;width:34px;height:34px}
@@ -374,6 +381,8 @@
 .sgmap .leaflet-tooltip{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 6px}`;
       document.head.appendChild(st);
     }));
+  // top view of a minibus, pointing up (north); turned to the bus's heading
+  const VEH_SVG = (c) => `<svg viewBox="0 0 30 46"><rect x="3" y="2" width="24" height="42" rx="7" fill="${c}" stroke="#fff" stroke-width="2"/><rect x="6.5" y="6" width="17" height="8" rx="3" fill="#0D1424" opacity=".85"/><rect x="7" y="17" width="16" height="17" rx="2.5" fill="#fff" opacity=".22"/><rect x="6.5" y="36" width="17" height="4.5" rx="2" fill="#0D1424" opacity=".55"/></svg>`;
   const BUS_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.3"/><circle cx="15.5" cy="19.5" r="1.3"/></svg>';
   // SG.map(el) → { stops(list), bus(pos, {label, mine}), buses(list), me(pos), fit(), destroy() }
   //   stops: [{ lat, lng, name, state: 'done'|'cur'|'dest'|'' }] (stops without a location are skipped)
@@ -384,15 +393,38 @@
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
     let stopLayer = L.layerGroup().addTo(m), busLayer = L.layerGroup().addTo(m), meMark = null, fitted = false, touched = 0;
     const marks = new Map(); // bus id → { m: marker, at, raf, bearing }
+    let pathLine = null, trackLine = null, roadPts = null;
     m.on('dragstart zoomstart', (e) => { if (e && e.hard !== false && !m._flying) touched = Date.now(); });
     const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
     const pts = () => { const a = []; stopLayer.eachLayer((l) => l.getLatLng && a.push(l.getLatLng())); busLayer.eachLayer((l) => a.push(l.getLatLng())); if (meMark) a.push(meMark.getLatLng()); return a; };
     const api = {
       map: m,
+      // the road the route follows (lat/lng pairs); drawn faint under everything
+      path(coords) {
+        pathLine && pathLine.remove();
+        roadPts = Array.isArray(coords) && coords.length > 1 ? coords : null;
+        pathLine = roadPts ? L.polyline(roadPts, { color: '#5E6880', weight: 5, opacity: 0.35, interactive: false }).addTo(m) : null;
+        if (pathLine) pathLine.bringToBack();
+        return api;
+      },
+      // bold line from the bus to where you are going (along the road if we have it)
+      track(from, to) {
+        trackLine && trackLine.remove(); trackLine = null;
+        if (!from || !to || !Number.isFinite(from.lat) || !Number.isFinite(to.lat)) return api;
+        let pts = [[from.lat, from.lng], [to.lat, to.lng]];
+        if (roadPts) {
+          const near = (p) => { let bi = 0, bd = Infinity; roadPts.forEach((q, i) => { const d = (q[0] - p.lat) ** 2 + (q[1] - p.lng) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
+          const a = near(from), z = near(to);
+          const seg = a <= z ? roadPts.slice(a, z + 1) : roadPts.slice(z, a + 1).reverse();
+          pts = [[from.lat, from.lng], ...seg, [to.lat, to.lng]];
+        }
+        trackLine = L.polyline(pts, { color: '#0A0F1C', weight: 6, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m);
+        return api;
+      },
       stops(list) {
         stopLayer.clearLayers();
         const ok = (list || []).filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lng));
-        if (ok.length > 1) L.polyline(ok.map((s) => [s.lat, s.lng]), { color: '#3D7BFF', weight: 4, opacity: 0.55 }).addTo(stopLayer);
+        if (ok.length > 1 && !roadPts) L.polyline(ok.map((s) => [s.lat, s.lng]), { color: '#3D7BFF', weight: 4, opacity: 0.55 }).addTo(stopLayer);
         ok.forEach((s) => L.marker([s.lat, s.lng], { icon: L.divIcon({ className: '', html: `<div class="sg-stop ${s.state || ''}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) }).bindTooltip(esc(s.name || ''), { direction: 'top', offset: [0, -8], permanent: s.state === 'dest' || s.state === 'cur' }).addTo(stopLayer));
         return api;
       },
@@ -405,8 +437,8 @@
           const k = String(b.id || b.label || i), to = L.latLng(b.pos.lat, b.pos.lng);
           let mk = marks.get(k);
           if (!mk) {
-            const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-busw"><i class="dir"></i><div class="sg-bus">${BUS_SVG}</div></div>`, iconSize: [34, 34], iconAnchor: [17, 17] }) })
-              .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -18], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
+            const m = L.marker(to, { zIndexOffset: 1000, icon: L.divIcon({ className: '', html: `<div class="sg-vehw"><div class="sg-veh">${VEH_SVG(b.mine ? '#16C784' : b.color || '#3D7BFF')}</div></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) })
+              .bindTooltip(esc(b.label || 'Bus'), { direction: 'top', offset: [0, -24], permanent: !!(b.mine || b.here || b.showLabel) }).addTo(busLayer);
             mk = { m, at: Date.now() };
             marks.set(k, mk);
           } else {
@@ -422,23 +454,22 @@
             mk.m.setTooltipContent(esc(b.label || 'Bus'));
           }
           const el = mk.m.getElement && mk.m.getElement();
-          const w = el && el.querySelector('.sg-busw');
+          const w = el && el.querySelector('.sg-vehw');
           if (w) {
-            w.classList.toggle('me', !!b.mine); w.classList.toggle('here', !!b.here);
-            w.querySelector('.sg-bus').classList.toggle('me', !!b.mine);
-            const hd = Number.isFinite(b.pos.heading) && b.pos.heading !== null ? b.pos.heading : mk.bearing;
-            const d = w.querySelector('.dir'); d.style.display = Number.isFinite(hd) ? '' : 'none'; if (Number.isFinite(hd)) d.style.transform = `rotate(${hd}deg)`;
+            w.classList.toggle('here', !!b.here);
+            const hd = Number.isFinite(b.pos.heading) && b.pos.heading !== null ? b.pos.heading : Number.isFinite(mk.bearing) ? mk.bearing : b.bearing;
+            if (Number.isFinite(hd)) w.querySelector('.sg-veh').style.transform = `rotate(${hd}deg)`;
           }
           if ((b.mine || b.here || b.showLabel) && !mk.m.isTooltipOpen()) mk.m.openTooltip();
         });
         return api;
       },
       // keep these points in view as the bus moves (unless the person has just moved the map themselves)
-      follow(points) {
+      follow(points, o = {}) {
         const a = (points || []).filter((p) => p && Number.isFinite(p.lat)).map((p) => L.latLng(p.lat, p.lng));
         if (!a.length || Date.now() - touched < 20000) return api;
         m._flying = true; setTimeout(() => { m._flying = false; }, 1200);
-        if (a.length === 1) m.panTo(a[0], { animate: true }); else m.flyToBounds(L.latLngBounds(a), { paddingTopLeft: [70, 60], paddingBottomRight: [70, 30], maxZoom: 16, duration: 0.8 });
+        if (a.length === 1) { const sz = m.getSize(); m.panTo(m.unproject(m.project(a[0]).add([0, (o.bottom || 0) / 2 - (o.top || 0) / 2])), { animate: true }); void sz; } else m.flyToBounds(L.latLngBounds(a), { paddingTopLeft: [70, 70 + (o.top || 0)], paddingBottomRight: [70, 40 + (o.bottom || 0)], maxZoom: 16, duration: 0.8 });
         return api;
       },
       bus(pos, o = {}) { return api.buses(pos ? [{ id: 'one', pos, label: o.label, mine: o.mine, here: o.here }] : []); },
@@ -462,6 +493,8 @@
     setTimeout(() => m.invalidateSize(), 60);
     return api;
   };
+  const roadCache = {};
+  SG.roadPath = (routeId) => roadCache[routeId] || (roadCache[routeId] = fetch('/api/routes/' + routeId + '/path').then((r) => r.json()).then((j) => j.path || null).catch(() => { delete roadCache[routeId]; return null; }));
   // Follow this phone's location. Returns a stop() function.
   SG.watchMe = (cb, onErr) => {
     if (!navigator.geolocation) { onErr && onErr(new Error('This phone can’t share its location.')); return () => {}; }

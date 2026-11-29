@@ -17,9 +17,16 @@ Object.assign(process.env, {
   TICKET_PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
   OTP_PROVIDER: 'console', OTP_DEV_ECHO: 'true', PAYMENTS_MODE: 'demo', NODE_ENV: 'test',
   GOOGLE_CLIENT_ID: 'test-client.apps.googleusercontent.com',
+  OSRM_URL: 'https://osrm.test',
 });
 const realFetch = global.fetch;
+let osrmCalls = 0;
 global.fetch = async (url, opts) => {
+  if (String(url).startsWith('https://osrm.test/')) { // stand-in for the road routing service
+    osrmCalls++;
+    const pts = [[-0.1, 5.6], [-0.105, 5.605], [-0.11, 5.61], [-0.115, 5.615], [-0.12, 5.62], [-0.125, 5.625], [-0.13, 5.63]];
+    return { ok: true, status: 200, json: async () => ({ code: 'Ok', routes: [{ geometry: { coordinates: pts } }] }) };
+  }
   if (String(url).startsWith('https://oauth2.googleapis.com/tokeninfo')) {
     const tok = decodeURIComponent(String(url).split('id_token=')[1]);
     const base = { aud: 'test-client.apps.googleusercontent.com', iss: 'https://accounts.google.com', email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 600) };
@@ -285,6 +292,15 @@ const srv = app.listen(0, async () => {
     [s, j] = await call('GET', '/api/routes'); ok('stop learns its map location when the bus arrives', j.routes[0].stops[3].lat === 5.67 && j.routes[0].stops[3].lng === -0.02, j.routes[0].stops[3]);
     [s, j] = await call('POST', `/api/driver/trips/${TRIP.id}/arrive`, { index: 3, lat: 9.9, lng: 9.9, acc: 5 }, DR);
     [s, j] = await call('GET', '/api/routes'); ok('a stop’s location is not overwritten later', j.routes[0].stops[3].lat === 5.67);
+    // ---- Track my bus: live feed, driver card, road path ----
+    [s, j] = await call('GET', '/api/live'); ok('all moving buses for the home map', s === 200 && j.buses.some((b) => b.id === TRIP.id && b.route.code === 'R1' && b.pos), j);
+    [s, j] = await call('GET', `/api/routes/${R}/live`); ok('bus card: driver first name, plate, trips', j.buses[0].driver && j.buses[0].driver.name === 'Kofi' && j.buses[0].driver.trips >= 1 && j.buses[0].plate === 'GR 1234-26', j.buses[0]);
+    [s, j] = await call('GET', `/api/routes/${R}/path`); ok('no road path until every stop is on the map', s === 200 && j.path === null, j);
+    for (const [i, id] of st.entries()) await call('PATCH', `/api/admin/stops/${id}`, { lat: 5.60 + i / 100, lng: -0.10 - i / 100 }, OP);
+    const osrmBefore = osrmCalls;
+    [s, j] = await call('GET', `/api/routes/${R}/path`); ok('road path worked out from the stops', Array.isArray(j.path) && j.path.length === 7 && j.path[0][0] === 5.6, j);
+    [s, j] = await call('GET', `/api/routes/${R}/path`); ok('road path kept, not asked for again', osrmCalls === osrmBefore + 1 && j.path.length === 7);
+    [s, j] = await call('GET', `/api/tickets/${TA.id}`, null, P); ok('ride has the bus card', j.ticket.ride.card && j.ticket.ride.card.name === 'Kofi' && j.ticket.ride.plate, j.ticket.ride);
     // ---- Driver profile and papers ----
     [s, j] = await call('GET', '/api/driver/profile', null, DR);
     ok('driver profile: rating, week, papers', s === 200 && j.user.name === 'Kofi' && j.rating.avg === 4 && j.week.trips >= 1 && j.docs.length === 4 && j.docs.every((d) => d.status === 'missing'), j);

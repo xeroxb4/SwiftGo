@@ -82,6 +82,7 @@ async function present(t, withQr) {
         coords: trip.stops.map((s) => trips.stopPos(s)),
         pos: trips.posOut(trip.pos),
         perStop: trips.perStopMinutes(trip),
+        card: withQr && trip.driver ? (await trips.driverCards([trip.driver._id || trip.driver]))[String(trip.driver._id || trip.driver)] : undefined,
         at: trip.at,
         to,
         atStop,

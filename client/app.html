@@ -12,7 +12,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/assets/sg.css?v=8">
+<link rel="stylesheet" href="/assets/sg.css?v=9">
 <style>
 /* Passenger app: phone-first single column; on desktop it sits centred at phone width. */
 body{min-height:100dvh}
@@ -31,6 +31,25 @@ body{min-height:100dvh}
 .cc{display:grid;place-items:center;padding:0 1rem;border-radius:12px;background:var(--s3);border:1px solid var(--line);font-weight:600;color:var(--muted);flex:none}
 .ordiv{display:flex;align-items:center;gap:.8rem;color:var(--dim);font-size:.85rem;margin:.4rem 0 .9rem}
 .ordiv::before,.ordiv::after{content:"";flex:1;height:1px;background:var(--line2)}
+.trk{position:fixed;inset:0;z-index:60;background:#E9ECF1}
+.trk-map{position:absolute!important;inset:0;border:0!important;border-radius:0!important;height:auto!important}
+.trk-btn{position:absolute;z-index:500;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#0A0F1C;box-shadow:0 4px 16px rgba(0,0,0,.25);display:grid;place-items:center;font:700 1.6rem/1 var(--ui);cursor:pointer}
+.trk-back{top:calc(1rem + env(safe-area-inset-top,0px));left:1rem}
+.trk-me{right:1rem;bottom:calc(var(--sheet,300px) + 1rem)}.trk-me.on{color:#3D7BFF}
+.trk-sheet{position:absolute;z-index:500;left:0;right:0;bottom:0;background:var(--s1);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.35);padding:.5rem 1.2rem calc(1.1rem + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto}
+.trk-grab{width:42px;height:5px;border-radius:9px;background:var(--line2);margin:.2rem auto .9rem}
+.trk-head{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.trk-head b{display:block;font-family:var(--display);font-size:1.25rem;line-height:1.25}
+.trk-head span{display:block;color:var(--muted);font-size:.9rem;margin-top:.25rem}
+.trk-min{flex:none;min-width:68px;padding:.55rem .7rem;border-radius:12px;background:#fff;color:#0A0F1C;text-align:center;line-height:1}
+.trk-min b{display:block;font:800 1.7rem/1 var(--display)}.trk-min span{font-size:.85rem;font-weight:600}
+.trk-min.go{background:var(--go);color:#04140C}
+.trk-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 0 .4rem}
+.trk-av{position:relative;width:58px;height:58px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font:700 1.4rem var(--display);flex:none}
+.trk-av i{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#fff;color:#0A0F1C;font:700 .72rem var(--ui);font-style:normal;padding:.15rem .45rem;border-radius:99px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.trk-veh{text-align:right}.trk-veh b{display:block;font:700 1.35rem var(--display);letter-spacing:.04em}.trk-veh span{color:var(--muted);font-size:.88rem}
+.trk-drv{color:var(--muted);font-size:.9rem;margin:.6rem 0 0}
+.trk-acts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1rem}
 .fb{margin-top:1rem;padding:1.1rem 1.15rem;border:1px solid var(--line);border-radius:var(--r);background:var(--s1)}
 .fb h2{font-family:var(--display);font-size:1.05rem;margin:0 0 .7rem}
 .stars{display:flex;gap:.35rem;margin-bottom:.5rem}
@@ -247,7 +266,7 @@ button.item:hover{border-color:var(--line2)}
   </div>
 </nav>
 
-<script src="/assets/sg.js?v=8"></script>
+<script src="/assets/sg.js?v=9"></script>
 <script>
 (function(){
   const $=id=>document.getElementById(id), esc=SG.esc, money=SG.money;
@@ -397,9 +416,9 @@ button.item:hover{border-color:var(--line2)}
 
   // ---------- Navigation ----------
   let view={name:'home'};
-  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',ticket:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
+  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',ticket:'tickets',track:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
   document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
-  function render(){if(view.name!=='ticket'||view.id!==pmapFor)dropPMap();const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter}[view.name]||home)(v);}
+  function render(){if(view.name!=='ticket'||view.id!==pmapFor)dropPMap();if(view.name!=='track')dropTrack();if(view.name!=='home')dropHomeMap();const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter,track}[view.name]||home)(v);}
 
   const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
   const later=t=>live(t)&&t.validFrom&&new Date(t.validFrom)>new Date(); // booked pass day, not open yet
@@ -434,12 +453,14 @@ button.item:hover{border-color:var(--line2)}
         <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
         <li><div><b>Show your QR ticket</b><span>The driver scans it when you board, and knows your stop.</span></div></li>
         <li><div><b>Ride</b><span>Follow the bus on your phone. We tell you when your stop is next.</span></div></li></ol></div>`:''}
+      <div id="nearSlot"></div>
       <div class="sec-t"><h2>Routes</h2></div>
       <div class="list">${S.routes.length?S.routes.map(r=>`<button class="item" data-route="${r.id}"><span class="ic" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.stops[0]?r.stops[0].name:'')} → ${esc(r.stops.length?r.stops[r.stops.length-1].name:'')}${r.schedule?' · '+esc(r.schedule):''}</span></span></button>`).join(''):'<p class="empty">No routes are running yet. Check back soon.</p>'}</div>`;
     v.querySelector('#hBuy').addEventListener('click',()=>go('buy'));
     v.querySelector('#hTop').addEventListener('click',()=>go('topup'));
     v.querySelector('#hPass').addEventListener('click',()=>go('buy',{mode:'pass'}));
     v.querySelector('#hGroup').addEventListener('click',()=>go('group'));
+    nearMap(v);
     v.querySelector('#hHire').addEventListener('click',()=>go('charter'));
     v.querySelectorAll('[data-again]').forEach(b=>b.addEventListener('click',()=>{const a=again[+b.dataset.again];go('buy',{route:a.route,from:a.from,to:a.to});}));
     const hp=v.querySelector('#hPasses');if(hp)hp.addEventListener('click',()=>go('tickets'));
@@ -749,6 +770,88 @@ button.item:hover{border-color:var(--line2)}
 
   // ---------- Ticket ----------
   const onRide=t=>t.status==='used'&&t.ride&&!t.ride.done;
+  // ---------- Track my bus: full-screen map with the bus coming to you (or taking you to your stop) ----------
+  let trk=null; // { el, map, timer, stopMe, t }
+  function dropTrack(){if(!trk)return;clearInterval(trk.timer);if(trk.stopMe)trk.stopMe();if(trk.map)trk.map.destroy();trk.el.remove();trk=null;document.body.style.overflow='';}
+  function track(v){
+    const t=S.tickets.find(x=>x.id===view.id);if(!t){go('tickets');return;}
+    v.innerHTML='';dropTrack();
+    const el=document.createElement('div');el.className='trk';
+    el.innerHTML=`<div class="trk-map"></div>
+      <button class="trk-btn trk-back" aria-label="Back">‹</button>
+      <button class="trk-btn trk-me" aria-label="Show where I am"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+      <div class="trk-sheet"><div class="trk-grab"></div><div class="trk-body"><p class="muted" style="padding:1rem 0">Finding your bus…</p></div></div>`;
+    document.body.appendChild(el);document.body.style.overflow='hidden';
+    trk={el,t,map:null,timer:null,stopMe:null,myPos:null,first:true};
+    el.querySelector('.trk-back').onclick=()=>go('ticket',{id:t.id});
+    el.querySelector('.trk-me').onclick=e=>{const b=e.currentTarget;if(trk.stopMe){trk.stopMe();trk.stopMe=null;trk.myPos=null;trk.map&&trk.map.me(null);b.classList.remove('on');return;}
+      b.classList.add('on');trk.stopMe=SG.watchMe(p=>{const f=!trk.myPos;trk.myPos=p;if(trk.map){trk.map.me(p);if(f)trk.map.follow([p,trk.target].filter(Boolean));}},err=>{SG.toast(err.message,'bad');b.classList.remove('on');trk.stopMe=null;});};
+    SG.map(el.querySelector('.trk-map')).then(mp=>{if(!trk||trk.el!==el){mp.destroy();return;}trk.map=mp;mp.map.attributionControl.setPosition('topright');
+      SG.roadPath(t.route.id).then(p=>{if(trk&&trk.map===mp&&p){mp.path(p);paintTrack();}});paintTrack();}).catch(()=>{});
+    trk.timer=setInterval(()=>{if(!document.hidden)paintTrack();},4000);
+  }
+  async function paintTrack(){
+    if(!trk)return;const k=trk;
+    let t=S.tickets.find(x=>x.id===k.t.id)||k.t;
+    const r=t.route&&routeById(t.route.id);
+    // on board: fresh ride data; waiting: buses heading to my stop
+    let mode='wait',bus=null,eta=null,target=null,stops=[];
+    try{
+      if(t.status==='used'){const j=await api('GET','/tickets/'+t.id);t=j.ticket;const i=S.tickets.findIndex(x=>x.id===t.id);if(i>=0)S.tickets[i]=t;}
+    }catch{}
+    if(!trk||trk!==k)return;
+    if(t.ride&&!t.ride.done){mode='ride';const rd=t.ride;eta=rd.stopsToGo>0?etaMin(r,null,rd.at,rd.to,rd.pos,rd.perStop,rd.coords):0;
+      bus={pos:rd.pos,plate:rd.plate,bus:rd.bus,driver:rd.card,away:rd.stopsToGo};target=rd.coords&&rd.coords[rd.to];
+      stops=rd.stops.map((n,i)=>({name:n,...(rd.coords&&rd.coords[i]||{}),state:i===rd.to?'dest':i===rd.at?'cur':''})).filter(s=>s.state);}
+    else if(t.status==='used'){paintSheet(k,t,'done');return;}
+    else if(!live(t)){paintSheet(k,t,'closed');return;}
+    else{const list=await busesFor(t).catch(()=>[]);if(!trk||trk!==k)return;bus=list[0]||null;eta=bus?bus.eta:null;
+      const a=r&&r.stops.find(s=>s.name===t.from),b=r&&r.stops.find(s=>s.name===t.to);
+      target=a&&Number.isFinite(a.lat)?a:null;stops=[a&&{...a,state:'cur'},b&&{...b,state:'dest'}].filter(Boolean);}
+    k.target=target;
+    if(k.map){k.map.stops(stops);
+      k.map.buses(bus&&bus.pos?[{id:'trk',pos:bus.pos,mine:mode==='ride',here:mode==='wait'&&bus.away<=0,color:(t.route&&t.route.color)||'#3D7BFF',label:mode==='ride'?'Your bus':bus.away<=0?'Here':`${eta} min`,showLabel:true}]:[]);
+      k.map.track(bus&&bus.pos,target);
+      const pts=[bus&&bus.pos,target,k.myPos].filter(Boolean);
+      const sh=(k.el.querySelector('.trk-sheet')||{}).offsetHeight||300;k.el.style.setProperty('--sheet',sh+'px');
+      if(pts.length){if(k.first){k.first=false;k.map.fit(true);}k.map.follow(pts,{bottom:sh,top:20});}}
+    paintSheet(k,t,mode,bus,eta);
+  }
+  function paintSheet(k,t,mode,bus,eta){
+    const b=k.el.querySelector('.trk-body');if(!b)return;
+    const code=t.route?t.route.code:'';
+    if(mode==='done'||mode==='closed'){b.innerHTML=`<div class="trk-head"><div><b>${mode==='done'?'Trip finished':'This ticket is no longer valid'}</b><span>${esc(t.from)} → ${esc(t.to)}</span></div></div><button class="btn primary block" data-tk>Back to ticket</button>`;b.querySelector('[data-tk]').onclick=()=>go('ticket',{id:t.id});return;}
+    const here=mode==='wait'&&bus&&bus.away<=0;
+    const head=mode==='ride'?`Riding to ${esc(t.to)}`:here?`Your bus is at ${esc(t.from)}`:bus?`Meet your bus at ${esc(t.from)}`:`Waiting for a bus to ${esc(t.from)}`;
+    const sub=mode==='ride'?(bus&&bus.away>0?`${bus.away} stop${bus.away>1?'s':''} to go`:'Your stop'):here?'Show your QR code to the driver':bus?`${code} towards ${esc(t.to)} · ${bus.away} stop${bus.away>1?'s':''} away`:`We’ll show the bus as soon as one heads your way.`;
+    const box=here||(mode==='ride'&&bus&&bus.away<=0)?'<b>Now</b>':eta!=null&&bus?`<b>${eta}</b><span>min</span>`:'<b>–</b><span>min</span>';
+    const d=bus&&bus.driver,ini=d?(d.name||'D').slice(0,1).toUpperCase():'';
+    b.innerHTML=`<div class="trk-head"><div><b>${head}</b><span>${sub}</span></div><div class="trk-min ${here?'go':''}">${box}</div></div>
+      ${bus?`<div class="trk-card"><div class="trk-av"><span>${esc(ini||'🚌')}</span>${d&&d.rating?`<i>${d.rating.toFixed(1)} ★</i>`:''}</div>
+        <div class="trk-veh"><b>${esc(bus.plate||'')}</b><span>${esc(bus.bus||'')}${bus.seatsFree!=null?' · '+bus.seatsFree+' seats free':''}</span></div></div>
+        ${d?`<p class="trk-drv">${esc(d.name)}${d.rating?` · ${d.rating.toFixed(1)}★`:''} · ${d.trips.toLocaleString()} trip${d.trips===1?'':'s'}</p>`:''}`:''}
+      <div class="trk-acts"><button class="btn ${mode==='wait'?'primary':'ghost'}" data-qr>${mode==='wait'?'Show QR ticket':'Ticket'}</button><button class="btn ghost" data-share>Share trip</button></div>`;
+    b.querySelector('[data-qr]').onclick=()=>go('ticket',{id:t.id});
+    b.querySelector('[data-share]').onclick=async()=>{const txt=mode==='ride'?`I'm on SwiftGo bus ${bus?bus.plate:''} (${code}) to ${t.to}${eta?`, arriving in about ${eta} min`:''}.`:`I'm waiting for SwiftGo bus ${code} at ${t.from}${bus&&eta?`. It arrives in about ${eta} min`:''}.`;
+      if(navigator.share){try{await navigator.share({title:'My SwiftGo trip',text:txt});}catch{}}else{location.href='https://wa.me/?text='+encodeURIComponent(txt);}};
+  }
+
+  // ---------- Home: buses moving near you ----------
+  let homeMap=null,homeMapEl=null,homeTimer=null;
+  function dropHomeMap(){clearInterval(homeTimer);homeTimer=null;if(homeMap){homeMap.destroy();homeMap=null;}homeMapEl=null;}
+  async function nearMap(v){
+    const slot=v.querySelector('#nearSlot');if(!slot||!navigator.onLine)return;
+    let j;try{j=await SG.api('GET','/live');}catch{return;}
+    if(!j.buses.length||view.name!=='home'||!slot.isConnected){return;}
+    slot.innerHTML=`<div class="sec-t"><h2>Buses moving now</h2><span class="muted" style="font-size:.85rem">${j.buses.length} on the road</span></div>`;
+    if(!homeMapEl){homeMapEl=document.createElement('div');homeMapEl.style.height='220px';}
+    slot.appendChild(homeMapEl);
+    const paint=list=>{if(homeMap)homeMap.buses(list.map(b=>({id:b.id,pos:b.pos,color:b.route&&b.route.color,label:`${b.route?b.route.code:''} · to ${b.to}`,showLabel:list.length<=4})));};
+    if(!homeMap){homeMap=await SG.map(homeMapEl).catch(()=>null);if(!homeMap)return;paint(j.buses);homeMap.fit(true);}
+    else{setTimeout(()=>homeMap.map.invalidateSize(),30);paint(j.buses);}
+    clearInterval(homeTimer);homeTimer=setInterval(async()=>{if(view.name!=='home'||document.hidden)return;try{const x=await SG.api('GET','/live');paint(x.buses);}catch{}},5000);
+  }
+
   // ---------- Live map on a ticket: the bus moving (from the driver's phone), the stops, and you ----------
   let pmap=null,pmapEl=null,pmapFor=null,stopMe=null,myPos=null;
   function dropPMap(){if(stopMe){stopMe();stopMe=null;}myPos=null;if(pmap){pmap.destroy();pmap=null;}pmapEl=null;pmapFor=null;}
@@ -875,7 +978,7 @@ button.item:hover{border-color:var(--line2)}
     const ok=live(t),color=(t.route&&t.route.color)||'#3D7BFF',riding=onRide(t),wait=later(t);
     const opens=t.validFrom?new Date(t.validFrom).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'UTC'}):'';
     v.innerHTML=`<button class="back" id="${t.pass?'bkp':'bk'}">‹ ${t.pass?'Pass':'Tickets'}</button>
-      ${riding?rideCard(t)+'<div id="pmapSlot"></div>':''}
+      ${riding?rideCard(t)+'<button class="btn primary block" data-track>Track my bus on the map</button><div id="pmapSlot"></div>':''}
       ${wait?`<div class="opens"><b>${whenLabel(t.serviceDate)}: be at ${esc(t.from)} by ${esc(t.boardTime)}</b><span>Your seat is booked on the ${esc(t.departureTime)} bus. This ticket opens ${esc(opens)}.</span></div>`:''}
       <div class="ticket ${ok?'':'dead'}"><div class="tk-head" style="background:linear-gradient(120deg,${esc(color)},#16C784)"><b>${esc(t.route?t.route.code+' · '+t.route.name:'')}</b><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">${wait?'Booked':ok?'Valid':riding?'On board':statusText(t)}</span></div>
         <div class="tk-body">
@@ -888,7 +991,7 @@ button.item:hover{border-color:var(--line2)}
       ${t.ride&&t.ride.canRate?feedbackCard(t):''}
       ${ok&&!wait?`<button class="btn ghost block" id="bShare" style="margin-top:.9rem">${t.share?'Send this ticket again':'Send this ticket to someone'}</button>`:''}
       ${ok?`<p class="bright">Turn your screen brightness up and show this to the driver. Works without internet.</p>
-        <div id="alertSlot"></div><div id="pmapSlot"></div><div id="buses"></div>
+        <div id="alertSlot"></div><button class="btn blue block" data-track style="margin-bottom:.8rem">Track my bus on the map</button><div id="pmapSlot"></div><div id="buses"></div>
         <div class="howto"><h2>How to board</h2><ol>
           <li><div><b>Go to ${esc(t.from)}${t.boardTime?' by '+esc(t.boardTime):''}</b><span>${t.pass?'Your seat is held on the '+esc(t.departureTime)+' bus. ':''}Wait at the SwiftGo stop.</span></div></li>
           <li><div><b>Board a ${esc(t.route?t.route.code:'SwiftGo')} bus heading to ${esc(t.to)}</b><span>The route code is on the front of the bus.</span></div></li>
@@ -898,6 +1001,7 @@ button.item:hover{border-color:var(--line2)}
     const bkb=v.querySelector('#bk,#bkp');bkb.addEventListener('click',()=>t.pass?go('pass',{id:t.pass}):go('tickets'));
     const bst=v.querySelector('#bStay');if(bst)bst.addEventListener('click',()=>stayOn(t,bst));
     offerAlerts(v.querySelector('#alertSlot'));
+    v.querySelectorAll('[data-track]').forEach(b=>b.addEventListener('click',()=>go('track',{id:t.id})));
     const bsh=v.querySelector('#bShare');if(bsh)bsh.addEventListener('click',()=>shareTicket(t,bsh));
     const sts=v.querySelector('.stars');if(sts)sts.addEventListener('click',e=>{const b=e.target.closest('button');if(b)rate(t,+b.dataset.s);});
     const brp=v.querySelector('#bRep');if(brp)brp.addEventListener('click',()=>report(t,brp));
