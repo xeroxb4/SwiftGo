@@ -70,6 +70,7 @@ app.use(
     maxAge: '1h',
     setHeaders: (res, filePath) => {
       if (/\.(html|webmanifest)$/.test(filePath) || filePath.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache');
+      if (/[\\/](ops|driver)\.html$/.test(filePath)) res.setHeader('X-Robots-Tag', 'noindex, nofollow'); // staff pages: keep out of search results
     },
   })
 );
