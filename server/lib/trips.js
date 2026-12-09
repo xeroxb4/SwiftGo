@@ -59,6 +59,24 @@ async function manifest(trip) {
 }
 
 // Full picture of a trip for the driver and the operator
+// Seats booked ahead on this run (passes for its timetable slot that day, not boarded yet): kept free for them.
+async function heldSeats(trip) {
+  if (!trip.departure) return [];
+  const day = new Date(trip.startedAt || Date.now()).toISOString().slice(0, 10);
+  const list = await Ticket.find({ departure: trip.departure, serviceDate: day, status: 'issued' }).select('_id from').lean();
+  return list.map((t) => ({ id: String(t._id), from: String(t.from) }));
+}
+
+// The no-standing rule. Nobody boards once every seat is taken, and a walk-on rider can't take a seat
+// that is held for someone with a booking further along the route. Returns how many seats are held ahead.
+function seatProblem({ onBoard, capacity, held, ticketId, stopIndexOf, at }) {
+  const cap = capacity || 18;
+  const mine = held.some((h) => h.id === String(ticketId));
+  const ahead = held.filter((h) => h.id !== String(ticketId) && stopIndexOf(h.from) >= at).length;
+  if (onBoard >= cap || (!mine && onBoard + ahead >= cap)) return { full: true, held: ahead };
+  return null;
+}
+
 async function tripOut(trip, { withManifest = true } = {}) {
   await trip.populate([
     { path: 'route', select: 'code name color' },
@@ -86,6 +104,7 @@ async function tripOut(trip, { withManifest = true } = {}) {
     onBoard,
     pos: posOut(trip.pos),
     perStop: perStopMinutes(trip),
+    held: trip.status === 'active' ? await heldSeats(trip) : [],
   };
   if (people) {
     out.manifest = people;
@@ -216,4 +235,4 @@ async function liveAll() {
   return list.map((t) => ({ id: String(t._id), route: t.route && { id: String(t.route._id), code: t.route.code, name: t.route.name, color: t.route.color }, bus: t.vehicle ? t.vehicle.label || t.vehicle.plate : 'Bus', to: t.stops.length ? t.stops[t.stops.length - 1].name : '', atName: t.stops[t.at] ? t.stops[t.at].name : '', pos: posOut(t.pos) })).filter((b) => b.pos);
 }
 
-module.exports = { liveAll, driverCards, perStopMinutes, posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };
+module.exports = { heldSeats, seatProblem, liveAll, driverCards, perStopMinutes, posOut, stopPos, activeFilter, travelOrder, tripProblem, idx, manifest, tripOut, arrive, end, liveForRoute, firstName, STALE_HOURS };

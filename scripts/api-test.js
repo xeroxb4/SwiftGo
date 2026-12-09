@@ -469,6 +469,29 @@ const srv = app.listen(0, async () => {
       ok('board: status by the clock (scheduled → on time → delayed)', early.status === 'scheduled' && due.status === 'on_time' && late.status === 'delayed' && late.late === 20, [early.status, due.status, late.status]);
       const gone = await st7('23:00'); ok('board: no guess when the bus never reported', gone.status === 'no_update', gone);
     } else ok('board: status by the clock (skipped: 07:00 run already linked to a trip today)', true);
+
+    // ---- No standing: the bus refuses boarding once every seat is taken ----
+    [s, j] = await call('POST', '/api/admin/vehicles', { plate: 'GT 0002-26', label: 'Tiny', route: R, capacity: 1 }, OP); const VT = j._id;
+    ok('small test bus made', s === 201 && j.capacity === 1, j);
+    await call('POST', '/api/wallet/topups', { amount: 20, network: 'mtn', key: key() }, P2);
+    const ST1 = (await call('POST', '/api/tickets', { route: R, from: st[0], to: st[2], key: key() }, P2))[1].ticket;
+    const ST2 = (await call('POST', '/api/tickets', { route: R, from: st[0], to: st[3], key: key() }, P2))[1].ticket;
+    [s, j] = await call('POST', '/api/driver/trips', { vehicle: VT, direction: 'up', clientId: key() }, DRA); const TT = j.trip;
+    ok('trip on the small bus', s === 201 || s === 200, j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: ST1.token, trip: TT.id, clientId: key() }, DRA); ok('first passenger boards', j.result === 'ok', j);
+    [s, j] = await call('POST', '/api/driver/validate', { token: ST2.token, trip: TT.id, clientId: key() }, DRA); ok('bus full: second passenger refused, no standing', j.result === 'full', j);
+    [s, j] = await call('GET', '/api/tickets/' + ST2.id, null, P2); ok('refused ticket still works on the next bus', s === 200 && (j.ticket || j).status === 'issued', j);
+    await call('POST', `/api/driver/trips/${TT.id}/arrive`, { index: 1 }, DRA);
+    await call('POST', `/api/driver/trips/${TT.id}/arrive`, { index: 2 }, DRA); // first passenger gets off
+    [s, j] = await call('POST', '/api/driver/validate', { token: ST2.token, trip: TT.id, clientId: key() }, DRA); ok('seat freed: next passenger boards', j.result === 'ok' || j.result === 'stop_passed', j);
+    await call('POST', `/api/driver/trips/${TT.id}/end`, {}, DRA);
+    // seats booked further on are kept for the people who booked them
+    const { seatProblem } = require(root + '/server/lib/trips');
+    const held = [{ id: 'b1', from: 's3' }], idxOf = (x) => ({ s1: 1, s3: 3 })[x];
+    ok('walk-on refused when the last seat is booked further on', !!seatProblem({ onBoard: 17, capacity: 18, held, ticketId: 'w', stopIndexOf: idxOf, at: 1 }));
+    ok('the passenger who booked it still boards', !seatProblem({ onBoard: 17, capacity: 18, held, ticketId: 'b1', stopIndexOf: idxOf, at: 3 }));
+    ok('a booking whose stop has passed no longer holds a seat', !seatProblem({ onBoard: 17, capacity: 18, held, ticketId: 'w', stopIndexOf: idxOf, at: 4 }));
+    ok('nobody boards a full bus, booked or not', !!seatProblem({ onBoard: 18, capacity: 18, held, ticketId: 'b1', stopIndexOf: idxOf, at: 3 }));
   } catch (e) { fail++; console.error(e); }
   console.log(`\n${pass} passed, ${fail} failed`);
   await mongoose.connection.db.dropDatabase().catch(() => {});

@@ -226,7 +226,7 @@ const ValidationSchema = new Schema(
     trip: { type: ObjectId, ref: 'Trip' },
     scannedAt: { type: Date, required: true },
     offline: { type: Boolean, default: false },
-    result: { type: String, enum: ['ok', 'already_used', 'expired', 'too_early', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded'], required: true },
+    result: { type: String, enum: ['ok', 'already_used', 'expired', 'too_early', 'wrong_route', 'wrong_direction', 'stop_passed', 'invalid', 'refunded', 'full'], required: true },
     clientId: { type: String, unique: true, sparse: true }, // de-duplicates offline syncs
   },
   { timestamps: true }

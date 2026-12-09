@@ -208,6 +208,14 @@ async function check({ token, vehicle, trip: tripId, scannedAt, offline, clientI
     await log('too_early', ticket._id);
     return { result: 'too_early', validFrom: ticket.validFrom, ...info };
   }
+  // No standing: refuse when the bus is full (offline scans already happened; the passenger is on board)
+  if (trip && !offline && trip.status === 'active') {
+    const full = trips.seatProblem({ onBoard: trip.boarded - trip.alighted, capacity: veh && veh.capacity, held: await trips.heldSeats(trip), ticketId: ticket._id, stopIndexOf: (id) => trips.idx(trip, id), at: trip.at });
+    if (full) {
+      await log('full', ticket._id);
+      return { result: 'full', held: full.held, ...info };
+    }
+  }
   // Atomic: only one scan can ever turn an issued ticket into a used one
   const used = await Ticket.findOneAndUpdate(
     { _id: ticket._id, status: { $in: ['issued', 'expired'] } },

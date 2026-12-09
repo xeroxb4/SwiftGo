@@ -143,6 +143,8 @@ button.item:hover{border-color:var(--line2)}
 .stopbtn .t small{display:block;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .stopbtn .t b{font-weight:600}
 .stopbtn .t b.ph{color:var(--dim);font-weight:500}
+.seatp{display:flex;gap:.6rem;align-items:flex-start;margin:.2rem 0 0;padding:.7rem .85rem;border-radius:12px;background:rgba(22,199,132,.1);color:var(--text);font-size:.88rem;line-height:1.4}
+.seatp svg{flex:none;color:var(--go-2);margin-top:.1rem}.seatp b{font-family:var(--display)}
 .summary{border-radius:18px;padding:1.1rem 1.2rem;background:var(--s1);border:1px solid var(--line);display:grid;gap:.5rem}
 .summary .row{display:flex;justify-content:space-between;color:var(--muted)}
 .summary .row b{color:var(--text);font-family:var(--display)}
@@ -539,7 +541,7 @@ button.item:hover{border-color:var(--line2)}
         <li><div><b>Top up your wallet</b><span>With MTN MoMo, Telecel Cash or AirtelTigo Money.</span></div></li>
         <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
         <li><div><b>Show your QR ticket</b><span>The driver scans it when you board, and knows your stop.</span></div></li>
-        <li><div><b>Ride</b><span>Follow the bus on your phone. We tell you when your stop is next.</span></div></li></ol></div>`:''}
+        <li><div><b>Ride seated</b><span>Every passenger gets a seat, no standing. Follow the bus on your phone and we tell you when your stop is next.</span></div></li></ol></div>`:''}
       <div id="nearSlot"></div>
       <div class="sec-t"><h2>Routes</h2></div>
       <div class="list">${S.routes.length?S.routes.map(r=>`<button class="item" data-route="${r.id}"><span class="ic" style="background:${esc(r.color)}22;color:${esc(r.color)}">${esc(r.code)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.stops[0]?r.stops[0].name:'')} → ${esc(r.stops.length?r.stops[r.stops.length-1].name:'')}${r.schedule?' · '+esc(r.schedule):''}</span></span></button>`).join(''):'<p class="empty">No routes are running yet. Check back soon.</p>'}</div>`;
@@ -719,7 +721,7 @@ button.item:hover{border-color:var(--line2)}
       if(st.from&&st.to&&fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='No route between these stops';return;}
       if(fare==null){sum.hidden=true;btn.disabled=true;btn.textContent='Choose your stops';return;}
       const short=S.user.balance<fare;
-      sum.hidden=false;sum.innerHTML=`<div class="row"><span>Route</span><b>${esc(r.code)} · ${esc(r.name)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Fare</span><b class="num">${money(fare)}</b></div>`;
+      sum.hidden=false;sum.innerHTML=`<div class="row"><span>Route</span><b>${esc(r.code)} · ${esc(r.name)}</b></div><div class="row"><span>Wallet balance</span><b class="num">${money(S.user.balance)}</b></div><div class="row total"><span>Fare</span><b class="num">${money(fare)}</b></div><p class="seatp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v8a3 3 0 0 0 3 3h6l2 5M7 12h8a2 2 0 0 1 2 2"/></svg><span><b>A seat for everyone.</b> SwiftGo never lets more people on a bus than it has seats. If one is full, your ticket works on the next bus.</span></p>`;
       btn.disabled=false;btn.textContent=short?`Top up to buy (${money(fare-S.user.balance)} more)`:`Pay ${money(fare)}`;btn.dataset.short=short?'1':'';
     }
     paint();
@@ -809,6 +811,7 @@ button.item:hover{border-color:var(--line2)}
           sum.hidden=false;
           sum.innerHTML=`<div class="row"><span>${st.dates.length} day${st.dates.length>1?'s':''} · ${quote.trips} trip${quote.trips>1?'s':''}</span><b class="num">${money(quote.perTrip)} each</b></div>
             ${quote.discountPercent?`<div class="row"><span>Pass discount <small class="muted">(normal ${money(quote.fare)})</small></span><b class="num" style="color:var(--go-2)">−${quote.discountPercent}%</b></div>`:''}
+            <p class="seatp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v8a3 3 0 0 0 3 3h6l2 5M7 12h8a2 2 0 0 1 2 2"/></svg><span><b>Your seat is held</b> on every bus you book. No standing.</span></p>
             <div class="row"><span>Be at ${esc(name(st.from))}</span><b>about ${esc(quote.items[0].boardTime)}</b></div>
             ${st.back&&quote.items.find(i=>i.which==='back')?`<div class="row"><span>Home from ${esc(name(st.to))}</span><b>about ${esc(quote.items.find(i=>i.which==='back').boardTime)}</b></div>`:''}
             ${full.length?`<p class="err">Full: ${full.map(i=>esc(i.label+' '+i.time)).join(', ')}. Untick those days or choose another bus.</p>`:low.length?`<p class="hint" style="color:#FFC768">Filling up: ${low.slice(0,3).map(i=>esc(i.label)+' ('+i.seatsLeft+' left)').join(', ')}</p>`:''}
@@ -977,7 +980,7 @@ button.item:hover{border-color:var(--line2)}
       <div class="modes" role="tablist"><button data-day="today" aria-pressed="${st.day==='today'}">Today</button><button data-day="tomorrow" aria-pressed="${st.day==='tomorrow'}">Tomorrow</button></div>
       <div class="bfilters" id="bRoutes"></div>
       <div class="blist" id="bList"><p class="empty">Loading the board…</p></div>
-      <p class="hint" style="text-align:center">Departure times are from the timetable. Arrival times are estimates and update live once the bus is on its way.</p>`;
+      <p class="hint" style="text-align:center">Every passenger gets a seat: buses never take more people than they have seats. Departure times are from the timetable; arrival times are estimates and update live once the bus is on its way.</p>`;
     v.querySelector('#bk').onclick=()=>go('home');
     const tick=()=>{const n=new Date(),t=v.querySelector('#bTime'),d=v.querySelector('#bDate');if(!t)return;t.textContent=ghanaTime(n);d.textContent=ghanaDate(n,{weekday:'short',day:'numeric',month:'short',year:'numeric'});};
     tick();clearInterval(clockTimer);clockTimer=setInterval(tick,10000);
@@ -1168,7 +1171,7 @@ button.item:hover{border-color:var(--line2)}
         <div id="alertSlot"></div><button class="btn blue block" data-track style="margin-bottom:.8rem">Track my bus on the map</button><div id="pmapSlot"></div><div id="buses"></div>
         <div class="howto"><h2>How to board</h2><ol>
           <li><div><b>Go to ${esc(t.from)}${t.boardTime?' by '+esc(t.boardTime):''}</b><span>${t.pass?'Your seat is held on the '+esc(t.departureTime)+' bus. ':''}Wait at the SwiftGo stop.</span></div></li>
-          <li><div><b>Board a ${esc(t.route?t.route.code:'SwiftGo')} bus heading to ${esc(t.to)}</b><span>The route code is on the front of the bus.</span></div></li>
+          <li><div><b>Board a ${esc(t.route?t.route.code:'SwiftGo')} bus heading to ${esc(t.to)}</b><span>The route code is on the front of the bus.${t.pass?'':' If it is full, wait for the next one: your ticket still works.'}</span></div></li>
           <li><div><b>Show this QR code to the driver</b><span>They scan it and see where you get off. No cash, no change.</span></div></li>
           <li><div><b>Ride and relax</b><span>The driver is told your stop and this screen shows how many stops are left.</span></div></li>
         </ol></div>`:''}`;
