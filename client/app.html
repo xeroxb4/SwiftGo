@@ -206,8 +206,8 @@ button.item:hover{border-color:var(--line2)}
 .opens span{font-size:.88rem;color:var(--muted)}
 /* Boarding guide, live bus, on-board progress */
 .fleet{display:grid;gap:.6rem}
-.fleet-row{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
-.fleet-row img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease}
+.fleet-row{position:relative;aspect-ratio:3/2;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
+.fleet-row img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center;opacity:0;transition:opacity 1s ease}
 .fleet-row img.on{opacity:1}
 .fleet-dots{display:flex;justify-content:center;gap:.4rem}.fleet-dots i{width:6px;height:6px;border-radius:99px;background:var(--line2);transition:all .3s}.fleet-dots i.on{width:18px;background:var(--go)}
 .hire-pic{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;object-position:center 60%;border-radius:18px;border:1px solid var(--line);margin:.2rem 0 .4rem}
@@ -537,7 +537,7 @@ button.item:hover{border-color:var(--line2)}
       <button class="item passpromo" id="hHire"><span class="ic" style="background:rgba(245,165,36,.14);color:#F5B83D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span><span class="t"><b>Hire a whole bus</b><span>For weddings, funerals, church, school or office trips.</span></span><span class="r" style="color:#F5B83D">›</span></button>
       ${again.length?`<div class="sec-t"><h2>Ride again</h2></div><div class="list">${again.map((a,i)=>`<button class="item" data-again="${i}"><span class="ic" style="background:${esc(a.color)}22;color:${esc(a.color)}">${esc(a.code)}</span><span class="t"><b>${esc(a.fromN)} → ${esc(a.toN)}</b><span>${a.fare!=null?money(a.fare)+' · ':''}tap to buy again</span></span><span class="r">›</span></button>`).join('')}</div>`:''}
       <div class="fleet"><div class="sec-t"><h2>Our buses</h2></div><div class="fleet-row" id="fleetShow">
-        <img class="on" src="/img/fleet.jpg" alt="SwiftGo buses in white, red and black"><img src="/img/bus-white.jpg" alt="White SwiftGo bus" loading="lazy"><img src="/img/bus-red.jpg" alt="Red SwiftGo bus" loading="lazy"></div><div class="fleet-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div></div>
+        <img class="on" style="object-position:center" src="/img/fleet.jpg" alt="SwiftGo buses in white, red and black"><img src="/img/bus-white.jpg" alt="White SwiftGo bus" loading="lazy"><img src="/img/bus-red.jpg" alt="Red SwiftGo bus" loading="lazy"></div><div class="fleet-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div></div>
       ${!S.tickets.length?`<div class="howto"><h2>How SwiftGo works</h2><ol>
         <li><div><b>Top up your wallet</b><span>With MTN MoMo, Telecel Cash or AirtelTigo Money.</span></div></li>
         <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
