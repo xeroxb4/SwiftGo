@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwiftGo · Departures</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070B14">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/assets/sg.css?v=16">
+<style>
+/* Station screen: sized from the screen itself, so it fills any TV (best in landscape, 16:9) */
+html{font-size:min(1vw,1.78vh)}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:radial-gradient(60rem 40rem at 85% -10%,rgba(61,123,255,.22),transparent 60%),radial-gradient(50rem 35rem at -10% 110%,rgba(22,199,132,.16),transparent 60%),#060A13;color:#EEF2FA;font-family:var(--ui);-webkit-font-smoothing:antialiased}
+body.idle{cursor:none}
+.screen{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:1.4rem;padding:1.6rem 2rem 1.5rem}
+/* header */
+.top{position:relative;display:flex;align-items:center;gap:1.8rem;padding:1.1rem 1.6rem;border-radius:1.6rem;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);overflow:hidden}
+.top::after{content:'';position:absolute;left:0;right:0;bottom:0;height:.32rem;background:linear-gradient(90deg,#3D7BFF,#16C784 70%,#3D7BFF)}
+.logo{display:flex;align-items:center;gap:.9rem;font:800 3rem/1 var(--display);letter-spacing:-.04em}
+.logo svg{width:3.3rem;height:3.3rem}.logo .s{color:#5B91FF}.logo .g{color:#16C784}
+.tag{border-left:2px solid rgba(255,255,255,.18);padding-left:1.6rem;font:600 1.5rem/1.2 var(--display)}.tag b{display:block;color:#16C784;font-weight:700}
+.clock{margin-left:auto;display:flex;align-items:center;gap:1.4rem;padding:.75rem 1.4rem;border-radius:99px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.1)}
+.clock span{display:flex;align-items:center;gap:.6rem;font-size:1.3rem;color:#C6D0E2}
+.clock svg{width:1.5rem;height:1.5rem;color:#8FA3C4}
+.clock .t{font:800 2.1rem var(--display);color:#fff;font-variant-numeric:tabular-nums}
+.clock i{width:1px;height:2rem;background:rgba(255,255,255,.18)}
+/* body */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 23rem;gap:1.6rem;min-height:0}
+.board{display:grid;grid-template-rows:auto auto 1fr auto;gap:.9rem;min-height:0}
+.title{display:flex;align-items:center;gap:1.1rem}
+.title .ic{width:4.2rem;height:4.2rem;border-radius:1.1rem;display:grid;place-items:center;background:linear-gradient(135deg,#3D7BFF,#16C784)}
+.title .ic svg{width:2.6rem;height:2.6rem}
+.title h1{font:800 2.9rem/1 var(--display);letter-spacing:-.03em;margin:0}
+.title p{margin:.35rem 0 0;font-size:1.3rem;color:#A9B6CC}
+.cols,.r{display:grid;grid-template-columns:minmax(0,2.6fr) .8fr .95fr .6fr 1.15fr;align-items:center;gap:1rem}
+.cols{padding:.95rem 1.4rem;border-radius:1.1rem;background:rgba(61,123,255,.12);border:1px solid rgba(61,123,255,.25);font:700 1.15rem var(--display);color:#DCE6F7}
+.cols span{display:flex;align-items:center;gap:.55rem}.cols svg{width:1.35rem;height:1.35rem;color:#8FB0FF}
+.list{position:relative;display:flex;flex-direction:column;gap:.6rem;min-height:0;overflow:hidden}
+.list>*{flex:none}
+.r{padding:.6rem 1.4rem;min-height:4.4rem;border-radius:1.1rem;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+.list.turn .r{animation:in .5s ease both}
+.r.done{opacity:.55}
+@keyframes in{from{opacity:0;transform:translateY(.6rem)}}
+.rt{display:flex;align-items:center;gap:.9rem;min-width:0}
+.code{flex:none;font:800 1.05rem var(--display);padding:.35rem .6rem;border-radius:.55rem;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.nm{min-width:0;font:600 1.45rem/1.2 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nmw{min-width:0}
+.nmw small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 1.05rem var(--ui);color:#9FB0CB}
+.tm{font:700 1.75rem var(--display);font-variant-numeric:tabular-nums}
+.tm small{display:block;font:600 1rem var(--ui);color:#16C784}
+.seats{font:700 1.45rem var(--display);font-variant-numeric:tabular-nums}.seats.full{color:#F5A524;font-size:1.2rem}
+.pill{text-transform:none;letter-spacing:0;display:inline-flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:99px;font:700 1.15rem var(--ui);background:rgba(255,255,255,.08);color:#B9C4D8;white-space:nowrap}
+.pill::before{content:'';width:.65rem;height:.65rem;border-radius:50%;background:currentColor}
+.pill.ok{background:rgba(22,199,132,.16);color:#3BE0A0}
+.pill.go{background:#16C784;color:#03150C}
+.pill.live{background:rgba(61,123,255,.2);color:#8FB0FF}.pill.live::before{animation:blink 1.4s ease-in-out infinite}
+.late{display:block;margin-top:.3rem;font:600 1rem var(--ui);color:#FFBE4D}
+.pill.warn{background:rgba(245,165,36,.18);color:#FFBE4D}
+@keyframes blink{50%{opacity:.25}}
+.none{margin:auto;font:600 1.6rem var(--display);color:#A9B6CC;text-align:center}
+.pages{display:flex;justify-content:center;align-items:center;gap:.5rem;min-height:1rem;font-size:1rem;color:#8FA3C4}
+.pages i{width:.7rem;height:.7rem;border-radius:50%;background:rgba(255,255,255,.2)}.pages i.on{background:#16C784;width:2rem;border-radius:99px}
+/* side */
+.side{display:grid;grid-template-rows:1fr auto;gap:1.2rem;min-height:0}
+.next{border-radius:1.6rem;padding:1.6rem;background:linear-gradient(160deg,rgba(61,123,255,.28),rgba(22,199,132,.18));border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:.7rem;min-height:0}
+.next .lb{font:700 1rem var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#C9D6EE}
+.next .code{align-self:flex-start;font-size:1.2rem}
+.next h2{font:700 1.9rem/1.2 var(--display);margin:0}
+.next .big{margin-top:auto;font:800 4.6rem/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.next .big.w{font-size:2.9rem}
+.next .big small{font-size:1.6rem;font-weight:700;margin-left:.4rem;color:#C9D6EE}
+.next .sub{font-size:1.2rem;color:#C9D6EE}
+.qr{display:flex;gap:1.1rem;align-items:center;border-radius:1.6rem;padding:1.2rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.qr img{width:8.5rem;height:8.5rem;border-radius:.9rem;background:#fff;padding:.5rem;flex:none}
+.qr b{display:block;font:700 1.45rem/1.2 var(--display);margin-bottom:.35rem}.qr span{font-size:1.1rem;color:#A9B6CC}
+/* footer */
+.foot{display:flex;align-items:center;gap:1.2rem}
+.feat{flex:1;display:flex;align-items:center;justify-content:space-around;padding:.95rem 1.4rem;border-radius:1.3rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+.feat span{display:flex;align-items:center;gap:.75rem;font:600 1.2rem var(--display)}
+.feat svg{width:2.1rem;height:2.1rem;color:#16C784}
+.feat i{width:1px;height:2.4rem;background:rgba(255,255,255,.14)}
+.cta{display:flex;align-items:center;gap:.9rem;padding:1.05rem 1.8rem;border-radius:99px;background:linear-gradient(90deg,#3D7BFF,#16C784);font:700 1.35rem var(--display);color:#04121F;white-space:nowrap}
+.off{position:fixed;top:1rem;left:50%;transform:translateX(-50%);padding:.5rem 1rem;border-radius:99px;background:#F5A524;color:#1A1000;font:700 1rem var(--ui)}
+.hint{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);padding:.6rem 1.1rem;border-radius:99px;background:rgba(0,0,0,.7);font-size:1rem;color:#DCE6F7;transition:opacity 1s}
+/* screens standing upright */
+@media (max-aspect-ratio:1/1){html{font-size:2.05vw}.main{grid-template-columns:1fr;grid-template-rows:1fr auto}.side{grid-template-rows:none;grid-template-columns:1fr 1fr}.tag,.feat span:nth-of-type(n+3),.feat i:nth-of-type(n+2){display:none}
+  .cols,.r{grid-template-columns:minmax(0,3fr) .85fr .95fr 1.25fr}.cols span:nth-child(4),.r .seats{display:none}.clock span:first-child,.clock i{display:none}}
+</style>
+</head>
+<body>
+<div class="screen">
+  <header class="top">
+    <div class="logo"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0D1424"/><path d="M150 160l110 96-110 96" fill="none" stroke="#3D7BFF" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 160l110 96-110 96" fill="none" stroke="#16C784" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/></svg><span><span class="s">Swift</span><span class="g">Go</span></span></div>
+    <div class="tag">Ride smart.<b>Pay cashless.</b></div>
+    <div class="clock">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b id="date"></b></span><i></i>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b class="t" id="time"></b></span>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="board">
+      <div class="title"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span>
+        <div><h1 id="h1">Departures</h1><p id="sub">Choose your bus and travel with SwiftGo</p></div></div>
+      <div class="cols">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Route</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Departs</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>Arrives (est.)</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 20v-6a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v6M8 11V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5"/></svg>Seats</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Status</span>
+      </div>
+      <div class="list" id="list"><p class="none">Loading departures…</p></div>
+      <div class="pages" id="pages"></div>
+    </section>
+    <aside class="side">
+      <div class="next" id="next" hidden></div>
+      <div class="qr"><img src="/assets/qr-passenger.svg" alt=""><div><b>Scan to get the SwiftGo app</b><span>Buy your ticket on your phone. No cash needed.</span></div></div>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <div class="feat">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cashless fares</span><i></i>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Track your bus live</span><i></i>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/></svg>Safe journey</span><i></i>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M12 8v8"/></svg>Book a seat ahead</span>
+    </div>
+    <div class="cta" id="cta">Travel smart with SwiftGo</div>
+  </footer>
+</div>
+<div class="off" id="off" hidden>Reconnecting… showing the last update</div>
+<div class="hint" id="hint">Click or tap for full screen</div>
+
+<script>
+const $=(s)=>document.querySelector(s);
+const esc=(s)=>String(s==null?'':s).replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const qs=new URLSearchParams(location.search);
+// ?route=T1,T2 shows only those routes (e.g. a screen at one station)
+const only=(qs.get('route')||'').split(',').map((s)=>s.trim().toUpperCase()).filter(Boolean);
+let rows=[],day='today',skew=0,page=0,pages=1;
+const now=()=>new Date(Date.now()+skew); // the server's clock: a TV's own clock is often wrong
+const minOf=(hm)=>+hm.slice(0,2)*60+ +hm.slice(3,5);
+const nowMin=()=>{const n=now();return n.getUTCHours()*60+n.getUTCMinutes()+n.getUTCSeconds()/60;}; // Ghana time = UTC
+const ST={scheduled:['Scheduled',''],on_time:['On time','ok'],boarding:['Boarding','go'],on_the_way:['On the way','live'],arrived:['Arrived',''],delayed:['Delayed','warn']};
+function statusOf(d){let[t,c]=ST[d.status]||['',''];if(d.status==='delayed')t=`Delayed ${d.late} min`;return[t,c];}
+const get=async(u)=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();};
+const pick=(a)=>only.length?a.filter((d)=>only.includes(String(d.route.code).toUpperCase())):a;
+// keep arrived buses up for 10 minutes; never show buses that didn't report in
+const showToday=(d)=>{if(d.status==='no_update')return false;if(d.status==='arrived'){const m=nowMin()-minOf(d.arrivedAt);return m>=0&&m<10;}return true;};
+
+function row(d){
+  const[t,c]=statusOf(d),arrived=d.status==='arrived';
+  const wait=day==='today'&&['scheduled','on_time'].includes(d.status)?Math.round(minOf(d.departs)-nowMin()):null;
+  const seats=arrived||d.seatsLeft==null?'–':d.seatsLeft===0?'<span class="seats full">Full</span>':d.seatsLeft;
+  return `<div class="r ${arrived?'done':''}">
+    <div class="rt"><span class="code" style="--c:${esc(d.route.color||'#16C784')}">${esc(d.route.code)}</span><span class="nmw"><span class="nm">${esc(d.from)} – ${esc(d.to)}</span>${d.status==='on_the_way'&&d.trip&&d.trip.at?`<small>Now at ${esc(d.trip.at)} · ${d.trip.stopsToGo} stop${d.trip.stopsToGo===1?'':'s'} to go</small>`:''}</span></div>
+    <div class="tm">${esc(d.departs)}${wait!=null&&wait>=1&&wait<=60?`<small>in ${wait} min</small>`:''}</div>
+    <div class="tm">${esc(arrived?d.arrivedAt:d.estArrives||d.arrives)}</div>
+    <div class="seats">${seats}</div>
+    <div><span class="pill ${c}">${esc(t)}</span>${d.late&&(d.status==='on_the_way'||d.status==='boarding')?`<span class="late">${d.late} min late</span>`:''}</div></div>`;
+}
+function nextCard(){
+  const el=$('#next'),d=day==='today'&&rows.find((x)=>['boarding','on_time','scheduled'].includes(x.status));
+  if(!d){el.hidden=true;return;}
+  const w=Math.round(minOf(d.departs)-nowMin());
+  const big=d.status==='boarding'?'Boarding now':w<=0?'Due now':w<60?`${w}<small>min</small>`:esc(d.departs);
+  el.hidden=false;
+  el.innerHTML=`<span class="lb">Next bus</span><span class="code" style="--c:${esc(d.route.color||'#16C784')}">${esc(d.route.code)}</span>
+    <h2>${esc(d.from)} – ${esc(d.to)}</h2><div class="big ${/^d/.test(big)?'':'w'}">${big}</div>
+    <div class="sub">Departs ${esc(d.departs)}${d.seatsLeft!=null?` · ${d.seatsLeft===0?'full':d.seatsLeft+' seats left'}`:''}${d.bus?' · '+esc(d.bus):''}</div>`;
+}
+function paint(turn){
+  const box=$('#list');box.classList.toggle('turn',!!turn);
+  $('#sub').textContent=day==='today'?(only.length?`Route${only.length>1?'s':''} ${only.join(', ')} · today`:'Choose your bus and travel with SwiftGo'):'No more buses today · tomorrow’s first departures';
+  nextCard();
+  if(!rows.length){box.innerHTML=`<p class="none">No buses are timetabled${only.length?' on this route':''} today or tomorrow.</p>`;$('#pages').innerHTML='';return;}
+  // split into pages: as many whole rows as fit on this screen (rows differ in height)
+  const starts=[0];
+  for(let i=0;i<rows.length;){
+    box.innerHTML=rows.slice(i).map(row).join('');
+    let n=0;for(const el of box.children){if(el.offsetTop+el.offsetHeight<=box.clientHeight+1)n++;else break;}
+    i+=Math.max(1,n);if(i<rows.length)starts.push(i);
+  }
+  pages=starts.length;if(page>=pages)page=0;
+  box.innerHTML=rows.slice(starts[page],starts[page+1]||rows.length).map(row).join('');
+  $('#pages').innerHTML=pages>1?Array.from({length:pages},(_,i)=>`<i class="${i===page?'on':''}"></i>`).join(''):'';
+}
+async function load(){
+  try{
+    const j=await get('/api/board');skew=new Date(j.now)-Date.now();
+    let list=pick(j.departures).filter(showToday),d='today';
+    if(!list.length){const t=now();t.setUTCDate(t.getUTCDate()+1);list=pick((await get('/api/board?date='+t.toISOString().slice(0,10))).departures);d='tomorrow';}
+    const fresh=!rows.length||d!==day;if(d!==day)page=0;day=d;rows=list;$('#off').hidden=true;paint(fresh);
+  }catch(e){$('#off').hidden=false;}
+}
+function tick(){const n=now();$('#time').textContent=n.toISOString().slice(11,16);$('#date').textContent=n.toLocaleDateString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric'});}
+$('#cta').textContent='Get the app: '+location.host.replace(/^www\./,'')+'/get';
+tick();setInterval(tick,1000);
+load();setInterval(load,30000);
+setInterval(()=>{if(pages>1){page=(page+1)%pages;paint(true);}},12000); // turn the page every 12 s
+addEventListener('resize',()=>paint());
+setTimeout(()=>location.reload(),6*3600e3+Math.random()*600e3); // pick up app updates a few times a day
+// full screen, keep the screen awake, hide the mouse
+let wake=null;const keepAwake=async()=>{try{if('wakeLock' in navigator&&!document.hidden)wake=await navigator.wakeLock.request('screen');}catch{}};
+keepAwake();document.addEventListener('visibilitychange',keepAwake);
+setTimeout(()=>{$('#hint').style.opacity=0;},8000);
+addEventListener('click',()=>{$('#hint').style.opacity=0;if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});keepAwake();});
+let idle;addEventListener('mousemove',()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000);});
+</script>
+</body>
+</html>
