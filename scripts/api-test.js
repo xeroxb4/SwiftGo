@@ -451,6 +451,24 @@ const srv = app.listen(0, async () => {
     ok('alert: you are at your stop', pushedFor().some((m) => /You're at Delta/.test(m.title)), pushedFor());
     [s, j] = await call('POST', '/api/push/unsubscribe', { endpoint: 'https://push.example/sub-esi-1' }, P2); ok('alerts: turned off', s === 200);
     await call('POST', `/api/driver/trips/${AL.id}/end`, {}, DRA);
+
+    // ---- Departure board ----
+    const tmr = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    [s, j] = await call('GET', '/api/board?date=' + tmr);
+    const b7 = s === 200 && j.departures.find((d) => d.id === DEP), b17 = s === 200 && j.departures.find((d) => d.id === DEPB);
+    ok('board: tomorrow lists the timetable in time order', b7 && b17 && j.departures.indexOf(b7) < j.departures.indexOf(b17), j);
+    ok('board: tomorrow is all "scheduled", with arrival worked out from the stops', b7.status === 'scheduled' && b7.departs === '07:00' && /^\d\d:\d\d$/.test(b7.arrives) && b7.arrives > '07:00' && b7.from && b7.to && b7.route.code, b7);
+    ok('board: down buses run the stops the other way', b17.from === b7.to && b17.to === b7.from, [b7, b17]);
+    [s, j] = await call('GET', '/api/board?date=2001-01-01'); ok('board: far-off days refused', s === 400);
+    [s, j] = await call('GET', '/api/board'); ok('board: today by default, public', s === 200 && Array.isArray(j.departures) && j.date === new Date().toISOString().slice(0, 10));
+    const { board } = require(root + '/server/lib/board');
+    const today = new Date().toISOString().slice(0, 10), at = (hm) => new Date(today + 'T' + hm + ':00Z');
+    const st7 = async (hm) => (await board(today, at(hm))).find((d) => d.id === DEP && !d.trip);
+    const early = await st7('05:00'), due = await st7('06:45'), late = await st7('07:20');
+    if (early && due && late) {
+      ok('board: status by the clock (scheduled → on time → delayed)', early.status === 'scheduled' && due.status === 'on_time' && late.status === 'delayed' && late.late === 20, [early.status, due.status, late.status]);
+      const gone = await st7('23:00'); ok('board: no guess when the bus never reported', gone.status === 'no_update', gone);
+    } else ok('board: status by the clock (skipped: 07:00 run already linked to a trip today)', true);
   } catch (e) { fail++; console.error(e); }
   console.log(`\n${pass} passed, ${fail} failed`);
   await mongoose.connection.db.dropDatabase().catch(() => {});

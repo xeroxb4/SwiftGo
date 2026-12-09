@@ -54,6 +54,18 @@ router.get(
     res.json({ path });
   })
 );
+// The departure board for a day (default today): timetabled buses with live status
+router.get(
+  '/board',
+  asyncRoute(async (req, res) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? req.query.date : today;
+    const gap = (new Date(date + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 864e5;
+    if (!(gap >= -1 && gap <= 14)) throw httpError(400, 'Choose a day from yesterday to two weeks ahead.');
+    res.set('Cache-Control', 'no-store');
+    res.json({ date, now: new Date().toISOString(), departures: await require('../lib/board').board(date) });
+  })
+);
 // Every bus moving right now (for the map on the passenger home screen)
 router.get(
   '/live',

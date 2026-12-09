@@ -230,6 +230,29 @@ button.item:hover{border-color:var(--line2)}
 .prog .p.cur{font-weight:700}
 .prog .p.dest i{border-color:#FFC768}.prog .p.dest{font-weight:700;color:#FFC768}
 /* Top up */
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1.1rem 1.2rem;border-radius:22px;background:linear-gradient(135deg,rgba(61,123,255,.16),rgba(22,199,132,.12)),var(--s1);border:1px solid var(--line2)}
+.bhl{display:flex;align-items:center;gap:.8rem;min-width:0}
+.bic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--grad);color:#fff;flex:none}
+.bclock{text-align:right;flex:none}.bclock b{display:block;font:800 1.5rem/1 var(--display)}.bclock span{font-size:.78rem;color:var(--muted)}
+.bfilters{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;margin:-.2rem 0}.bfilters::-webkit-scrollbar{display:none}
+.bfilters button{font:700 .85rem var(--ui);padding:.45rem .8rem;border-radius:99px;border:1px solid var(--line2);background:var(--s1);color:var(--text);cursor:pointer;white-space:nowrap}
+.bfilters button[aria-pressed=true]{background:var(--c,var(--swift));border-color:transparent;color:#fff}
+.blist{display:grid;gap:.55rem}
+.brow{display:grid;grid-template-columns:1fr 1fr auto;grid-template-areas:"r r r" "d a s";gap:.55rem .8rem;align-items:center;width:100%;text-align:left;font:inherit;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:.8rem .95rem;cursor:pointer}
+.brow.past{opacity:.6}
+.brow .br{grid-area:r;display:flex;align-items:center;gap:.7rem;min-width:0}
+.brow .rc{font:800 .78rem var(--display);padding:.32rem .5rem;border-radius:8px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);flex:none}
+.brow .bt{min-width:0}.brow .bt b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.brow .bt small{display:block;color:var(--muted);font-size:.8rem}
+.brow .bc small{display:block;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.brow .bc b{font:700 1.15rem var(--display)}
+.brow .bc em{display:block;font-style:normal;font-size:.72rem;color:var(--muted)}
+.brow .bc:nth-of-type(2){grid-area:d}.brow .bc:nth-of-type(3){grid-area:a}
+.brow .bs{grid-area:s;justify-self:end;font-size:.78rem;font-weight:700;padding:.35rem .65rem;border-radius:99px;background:var(--s3);color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:.4rem}
+.brow .bs::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.brow .bs.ok{background:rgba(22,199,132,.15);color:var(--go-2)}
+.brow .bs.go{background:var(--go);color:#04140C}
+.brow .bs.live{background:rgba(61,123,255,.16);color:var(--swift-2)}.brow .bs.live::before{animation:pulse2 1.6s ease-in-out infinite}
+.brow .bs.warn{background:rgba(245,165,36,.16);color:#E39A12}
+[data-theme=light] .brow .bs.warn{color:#9A5B00}
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
 .chip{font:inherit;font-family:var(--display);font-weight:600;color:var(--text);background:var(--s1);border:1px solid var(--line);border-radius:14px;min-height:56px;cursor:pointer;transition:all .2s}
 .chip[aria-pressed=true]{background:rgba(61,123,255,.16);border-color:var(--swift);color:#fff}
@@ -472,9 +495,9 @@ button.item:hover{border-color:var(--line2)}
 
   // ---------- Navigation ----------
   let view={name:'home'};
-  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',ticket:'tickets',track:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
+  function go(name,params){view={name,...params};document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===({buy:'home',group:'home',charter:'home',board:'home',ticket:'tickets',track:'tickets',topup:'wallet',pass:'tickets'}[name]||name)?'page':'false'));render();scrollTo(0,0);}
   document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
-  function render(){if(view.name!=='ticket'||view.id!==pmapFor)dropPMap();if(view.name!=='track')dropTrack();if(view.name!=='home')dropHomeMap();const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter,track}[view.name]||home)(v);}
+  function render(){if(view.name!=='ticket'||view.id!==pmapFor)dropPMap();if(view.name!=='track')dropTrack();if(view.name!=='home')dropHomeMap();if(view.name!=='board')dropBoard();const m=$('main');m.innerHTML='';const v=document.createElement('div');v.className='view';m.appendChild(v);({home,tickets,wallet,account,buy,ticket,topup,pass:passView,group,charter,track,board:boardView}[view.name]||home)(v);}
 
   const live=t=>t.status==='issued'&&new Date(t.expiresAt)>new Date();
   const later=t=>live(t)&&t.validFrom&&new Date(t.validFrom)>new Date(); // booked pass day, not open yet
@@ -500,6 +523,7 @@ button.item:hover{border-color:var(--line2)}
       ${S.settings&&S.settings.paymentsMode==='demo'?'<p class="demo-note">● Pilot test mode: top-ups use demo money, not real cedis.</p>':''}
       ${active.length?`<div class="sec-t"><h2>Your active tickets</h2></div><div class="list">${active.map(ticketItem).join('')}</div>`:''}
       ${booked.length?`<div class="sec-t"><h2>Next booked trip</h2><button id="hPasses">All passes</button></div><div class="list">${ticketItem(booked[0])}</div>`:''}
+      <div id="boardSlot"></div>
       <button class="item passpromo" id="hPass"><span class="ic" style="background:rgba(22,199,132,.14);color:var(--go-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="t"><b>Ride every day? Get a pass</b><span>Book your bus for the week and pay once${S.settings&&S.settings.passDiscountPercent?' · save '+S.settings.passDiscountPercent+'%':''}</span></span><span class="r" style="color:var(--go-2)">›</span></button>
       <button class="item passpromo" id="hGroup"><span class="ic" style="background:rgba(61,123,255,.14);color:var(--swift-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/></svg></span><span class="t"><b>Travelling together? Book for others</b><span>Friends, family or workmates, each with their own stops. Pay once.</span></span><span class="r" style="color:var(--swift-2)">›</span></button>
       <button class="item passpromo" id="hHire"><span class="ic" style="background:rgba(245,165,36,.14);color:#F5B83D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span><span class="t"><b>Hire a whole bus</b><span>For weddings, funerals, church, school or office trips.</span></span><span class="r" style="color:#F5B83D">›</span></button>
@@ -516,7 +540,7 @@ button.item:hover{border-color:var(--line2)}
     v.querySelector('#hTop').addEventListener('click',()=>go('topup'));
     v.querySelector('#hPass').addEventListener('click',()=>go('buy',{mode:'pass'}));
     v.querySelector('#hGroup').addEventListener('click',()=>go('group'));
-    nearMap(v);
+    nearMap(v);homeBoard(v);
     SG.install.offer(v,{name:'SwiftGo',icon:'/icons/icon-192.png',key:'app',force:FROM_GET});
     v.querySelector('#hHire').addEventListener('click',()=>go('charter'));
     v.querySelectorAll('[data-again]').forEach(b=>b.addEventListener('click',()=>{const a=again[+b.dataset.again];go('buy',{route:a.route,from:a.from,to:a.to});}));
@@ -921,6 +945,78 @@ button.item:hover{border-color:var(--line2)}
     if(!homeMap){homeMap=await SG.map(homeMapEl).catch(()=>null);if(!homeMap)return;paint(j.buses);homeMap.fit(true);}
     else{setTimeout(()=>homeMap.map.invalidateSize(),30);paint(j.buses);}
     clearInterval(homeTimer);homeTimer=setInterval(async()=>{if(view.name!=='home'||document.hidden)return;try{const x=await SG.api('GET','/live');paint(x.buses);}catch{}},5000);
+  }
+
+  // ---------- Departure board: every timetabled bus today (or tomorrow), with live status ----------
+  const BSTAT={scheduled:['Scheduled',''],on_time:['On time','ok'],boarding:['Boarding','go'],on_the_way:['On the way','live'],arrived:['Arrived','done'],delayed:['Delayed','warn'],no_update:['No update','done']};
+  const bStatus=d=>{const s=BSTAT[d.status]||['',''];let t=s[0];if(d.late&&(d.status==='on_the_way'||d.status==='boarding'))t+=` · ${d.late} min late`;if(d.status==='delayed')t=`Delayed · ${d.late} min`;return[t,s[1]];};
+  const ghanaDate=(d,opt)=>d.toLocaleDateString('en-GB',{timeZone:'UTC',...opt});
+  const ghanaTime=d=>d.toISOString().slice(11,16);
+  function boardRow(d){
+    const[txt,cls]=bStatus(d),arrived=d.status==='arrived',arr=arrived?d.arrivedAt:(d.estArrives||d.arrives),est=!arrived&&!d.estArrives;
+    const info=d.status==='on_the_way'&&d.trip?`Now at ${esc(d.trip.at)} · ${d.trip.stopsToGo} stop${d.trip.stopsToGo===1?'':'s'} to go`:`${d.stops} stops${d.bus?' · '+esc(d.bus):''}`;
+    return `<button class="brow ${cls==='done'?'past':''}" data-dep="${d.id}"><span class="br"><span class="rc" style="--c:${esc(d.route.color)}">${esc(d.route.code)}</span><span class="bt"><b>${esc(d.from)} → ${esc(d.to)}</b><small>${info}${!arrived&&d.seatsLeft!=null?' · '+d.seatsLeft+' seats left':''}</small></span></span>
+      <span class="bc"><small>Departs</small><b class="num">${esc(d.departs)}</b>${d.departed&&d.departed!==d.departs?`<em>left ${esc(d.departed)}</em>`:''}</span><span class="bc"><small>${arrived?'Arrived':'Arrives'}</small><b class="num">${est?'~':''}${esc(arr)}</b></span><span class="bs ${cls}">${esc(txt)}</span></button>`;
+  }
+  let boardTimer=null,clockTimer=null;
+  function dropBoard(){clearInterval(boardTimer);clearInterval(clockTimer);boardTimer=clockTimer=null;}
+  function boardView(v){
+    const st=view.st||(view.st={day:'today',route:'all'});
+    const dayStr=()=>{const t=new Date();if(st.day==='tomorrow')t.setUTCDate(t.getUTCDate()+1);return t.toISOString().slice(0,10);};
+    let rows=null,err='';
+    v.innerHTML=`<button class="back" id="bk">‹ Back</button>
+      <div class="bhead"><div class="bhl"><span class="bic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span><div><h1 class="h1" style="margin:0">Departures</h1><p class="sub" style="margin:.15rem 0 0">Choose your bus and travel with SwiftGo</p></div></div>
+        <div class="bclock"><b class="num" id="bTime"></b><span id="bDate"></span></div></div>
+      <div class="modes" role="tablist"><button data-day="today" aria-pressed="${st.day==='today'}">Today</button><button data-day="tomorrow" aria-pressed="${st.day==='tomorrow'}">Tomorrow</button></div>
+      <div class="bfilters" id="bRoutes"></div>
+      <div class="blist" id="bList"><p class="empty">Loading the board…</p></div>
+      <p class="hint" style="text-align:center">Departure times are from the timetable. Arrival times are estimates and update live once the bus is on its way.</p>`;
+    v.querySelector('#bk').onclick=()=>go('home');
+    const tick=()=>{const n=new Date(),t=v.querySelector('#bTime'),d=v.querySelector('#bDate');if(!t)return;t.textContent=ghanaTime(n);d.textContent=ghanaDate(n,{weekday:'short',day:'numeric',month:'short',year:'numeric'});};
+    tick();clearInterval(clockTimer);clockTimer=setInterval(tick,10000);
+    v.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{st.day=b.dataset.day;v.querySelectorAll('[data-day]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));rows=null;paint();load();});
+    function paint(){
+      const box=v.querySelector('#bList'),fl=v.querySelector('#bRoutes');if(!box)return;
+      if(err&&!rows){box.innerHTML=`<p class="empty">${esc(err)}</p>`;return;}
+      if(!rows){box.innerHTML='<p class="empty">Loading the board…</p>';return;}
+      const codes=[...new Map(rows.map(d=>[d.route.id,d.route])).values()].sort((a,b)=>a.code.localeCompare(b.code));
+      if(st.route!=='all'&&!codes.some(c=>c.id===st.route))st.route='all';
+      fl.innerHTML=codes.length>1?[{id:'all',code:'All routes'},...codes].map(c=>`<button type="button" data-rt="${c.id}" aria-pressed="${st.route===c.id}" ${c.color?`style="--c:${esc(c.color)}"`:''}>${esc(c.code)}</button>`).join(''):'';
+      fl.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{st.route=b.dataset.rt;paint();});
+      const list=rows.filter(d=>st.route==='all'||d.route.id===st.route);
+      box.innerHTML=list.length?list.map(boardRow).join(''):`<p class="empty">No buses are timetabled ${st.day==='today'?'today':'tomorrow'}${st.route!=='all'?' on this route':''}.</p>`;
+      box.querySelectorAll('[data-dep]').forEach(b=>b.onclick=()=>pickDeparture(rows.find(d=>d.id===b.dataset.dep)));
+      // on today's board, bring the next bus into view the first time
+      if(st.day==='today'&&!st.scrolled){const nx=box.querySelector('.brow:not(.past)');if(nx&&nx.previousElementSibling){st.scrolled=1;nx.scrollIntoView({block:'center'});}}
+    }
+    async function load(){
+      const want=st.day;
+      try{const j=await SG.api('GET','/board?date='+dayStr());if(view.name!=='board'||st.day!==want)return;rows=j.departures;err='';}
+      catch(e){err=e.offline?'You’re offline. The board needs a connection.':e.message;}
+      if(view.name==='board')paint();
+    }
+    load();clearInterval(boardTimer);boardTimer=setInterval(()=>{if(view.name==='board'&&!document.hidden&&navigator.onLine)load();},30000);
+  }
+  async function pickDeparture(d){
+    if(!d)return;
+    const[txt]=bStatus(d);
+    const choice=await SG.choose({title:`${d.route.code} · ${d.from} → ${d.to} · ${d.departs}`,options:[
+      {value:'info',label:txt,sub:`Departs ${d.departs} · arrives ${d.status==='arrived'?d.arrivedAt:'~'+(d.estArrives||d.arrives)}${d.trip?' · '+d.trip.bus+(d.trip.at?' at '+d.trip.at:''):''}`,disabled:true},
+      {value:'buy',label:'Buy a ticket on this route',sub:'Choose your stops and pay from your wallet'},
+      {value:'pass',label:'Book this bus for several days',sub:'A pass: same bus, pay once'},
+    ]});
+    if(choice==='buy')go('buy',{route:d.route.id});
+    if(choice==='pass')go('buy',{mode:'pass',route:d.route.id});
+  }
+  // Home: the next few buses
+  async function homeBoard(v){
+    const slot=v.querySelector('#boardSlot');if(!slot||!navigator.onLine)return;
+    let j;try{j=await SG.api('GET','/board');}catch{return;}
+    if(view.name!=='home'||!slot.isConnected||!j.departures.length)return;
+    const next=j.departures.filter(d=>!['arrived','no_update'].includes(d.status)).slice(0,3);
+    slot.innerHTML=`<div class="sec-t"><h2>Departures today</h2><button id="hBoard">See all</button></div><div class="blist">${next.length?next.map(boardRow).join(''):'<p class="empty">No more buses today. See tomorrow’s on the board.</p>'}</div>`;
+    slot.querySelector('#hBoard').onclick=()=>go('board');
+    slot.querySelectorAll('[data-dep]').forEach(b=>b.onclick=()=>pickDeparture(next.find(d=>d.id===b.dataset.dep)));
   }
 
   // ---------- Live map on a ticket: the bus moving (from the driver's phone), the stops, and you ----------
