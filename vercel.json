@@ -64,5 +64,17 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/app/display",
+      "destination": "/display",
+      "permanent": false
+    },
+    {
+      "source": "/tv",
+      "destination": "/display",
+      "permanent": false
+    }
   ]
 }

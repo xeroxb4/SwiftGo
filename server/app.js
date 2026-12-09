@@ -76,6 +76,8 @@ app.use(
 );
 
 // A ticket someone was sent: /t/<private id> shows the ticket page
+// Easy-to-mistype addresses for the station TV board
+app.get(['/app/display', '/tv'], (req, res) => res.redirect(302, '/display'));
 app.get('/t/:id', (req, res) => {
   res.set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache');
   res.sendFile(path.join(clientDir, 't.html'));
