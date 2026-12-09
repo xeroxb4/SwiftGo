@@ -1,6 +1,6 @@
 // SwiftGo service worker: keeps the app screens available offline. API calls are never cached here
 // (the apps keep their own copies of tickets and scans for offline use).
-const CACHE = 'swiftgo-v27';
+const CACHE = 'swiftgo-v28';
 const SHELL = ['/app', '/driver', '/assets/sg.css?v=16', '/assets/sg.js?v=16', '/icons/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

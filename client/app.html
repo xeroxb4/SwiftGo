@@ -206,7 +206,7 @@ button.item:hover{border-color:var(--line2)}
 .opens span{font-size:.88rem;color:var(--muted)}
 /* Boarding guide, live bus, on-board progress */
 .fleet{display:grid;gap:.6rem}
-.fleet-row{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0B1D45}
+.fleet-row{position:relative;aspect-ratio:1280/853;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--s1);transition:height .8s ease}
 .fleet-row img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1s ease}
 .fleet-row img.on{opacity:1}
 .fleet-dots{display:flex;justify-content:center;gap:.4rem}.fleet-dots i{width:6px;height:6px;border-radius:99px;background:var(--line2);transition:all .3s}.fleet-dots i.on{width:18px;background:var(--go)}
@@ -1023,11 +1023,16 @@ button.item:hover{border-color:var(--line2)}
   let fleetT=null;
   function fleetShow(v){
     clearInterval(fleetT);let i=0;
+    // the frame takes the shape of the picture on show, so no picture gets side bars or is cut
+    const fit=()=>{const box=v.querySelector('#fleetShow'),im=box&&box.querySelectorAll('img')[i];if(!im||!im.naturalWidth)return;box.style.aspectRatio='auto';box.style.height=(box.clientWidth*im.naturalHeight/im.naturalWidth)+'px';};
+    const first=v.querySelector('#fleetShow img');if(first)first.complete?fit():first.addEventListener('load',fit,{once:true});
+    if(!window.__fleetFit){window.__fleetFit=1;addEventListener('resize',()=>{if(view.name==='home'&&window.__fleetRefit)window.__fleetRefit();});}
+    window.__fleetRefit=fit;
     fleetT=setInterval(()=>{
       const box=v.querySelector('#fleetShow');if(view.name!=='home'||!box||!box.isConnected){clearInterval(fleetT);return;}
       if(document.hidden)return;
       const im=box.querySelectorAll('img'),dots=v.querySelectorAll('.fleet-dots i');
-      im[i].classList.remove('on');dots[i]&&dots[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on');dots[i]&&dots[i].classList.add('on');
+      im[i].classList.remove('on');dots[i]&&dots[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on');dots[i]&&dots[i].classList.add('on');fit();
     },5000);
   }
   // Home: the next few buses
