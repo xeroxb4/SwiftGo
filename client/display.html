@@ -29,7 +29,7 @@ body.idle{cursor:none}
 .clock .t{font:800 2.1rem var(--display);color:#fff;font-variant-numeric:tabular-nums}
 .clock i{width:1px;height:2rem;background:rgba(255,255,255,.18)}
 /* body */
-.main{display:grid;grid-template-columns:minmax(0,1fr) 23rem;gap:1.6rem;min-height:0}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 27rem;gap:1.6rem;min-height:0}
 .board{display:grid;grid-template-rows:auto auto 1fr auto;gap:.9rem;min-height:0}
 .title{display:flex;align-items:center;gap:1.1rem}
 .title .ic{width:4.2rem;height:4.2rem;border-radius:1.1rem;display:grid;place-items:center;background:linear-gradient(135deg,#3D7BFF,#16C784)}
@@ -65,13 +65,20 @@ body.idle{cursor:none}
 .pages{display:flex;justify-content:center;align-items:center;gap:.5rem;min-height:1rem;font-size:1rem;color:#8FA3C4}
 .pages i{width:.7rem;height:.7rem;border-radius:50%;background:rgba(255,255,255,.2)}.pages i.on{background:#16C784;width:2rem;border-radius:99px}
 /* side */
-.side{display:grid;grid-template-rows:1fr auto;gap:1.2rem;min-height:0}
-.next{border-radius:1.6rem;padding:1.6rem;background:linear-gradient(160deg,rgba(61,123,255,.28),rgba(22,199,132,.18));border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:.7rem;min-height:0}
+.side{display:grid;grid-template-rows:auto minmax(0,1fr);gap:1.2rem;min-height:0}
+.pic{position:relative;border-radius:1.6rem;overflow:hidden;border:1px solid rgba(255,255,255,.1);min-height:0;background:#0D1424}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:var(--x,center) 40%;opacity:0;transition:opacity 1.2s ease}
+.pic img.on{opacity:1}
+.pic::after{content:'';position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(transparent,rgba(4,8,16,.85))}
+.qrb{position:absolute;z-index:1;left:1rem;right:1rem;bottom:1rem;display:flex;align-items:center;gap:1rem}
+.qrb img{position:static;opacity:1;width:7.5rem;height:7.5rem;border-radius:.8rem;background:#fff;padding:.45rem;flex:none}
+.qrb b{display:block;font:700 1.35rem/1.2 var(--display)}.qrb span{font-size:1.05rem;color:#C9D6EE}
+.next{border-radius:1.6rem;padding:1.3rem 1.6rem;background:linear-gradient(160deg,rgba(61,123,255,.28),rgba(22,199,132,.18));border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:.7rem;min-height:0}
 .next .lb{font:700 1rem var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#C9D6EE}
 .next .code{align-self:flex-start;font-size:1.2rem}
-.next h2{font:700 1.9rem/1.2 var(--display);margin:0}
-.next .big{margin-top:auto;font:800 4.6rem/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.next .big.w{font-size:2.9rem}
+.next h2{font:700 1.65rem/1.2 var(--display);margin:0}
+.next .big{margin-top:.3rem;font:800 4rem/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.next .big.w{font-size:2.6rem}
 .next .big small{font-size:1.6rem;font-weight:700;margin-left:.4rem;color:#C9D6EE}
 .next .sub{font-size:1.2rem;color:#C9D6EE}
 .qr{display:flex;gap:1.1rem;align-items:center;border-radius:1.6rem;padding:1.2rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
@@ -87,7 +94,7 @@ body.idle{cursor:none}
 .off{position:fixed;top:1rem;left:50%;transform:translateX(-50%);padding:.5rem 1rem;border-radius:99px;background:#F5A524;color:#1A1000;font:700 1rem var(--ui)}
 .hint{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);padding:.6rem 1.1rem;border-radius:99px;background:rgba(0,0,0,.7);font-size:1rem;color:#DCE6F7;transition:opacity 1s}
 /* screens standing upright */
-@media (max-aspect-ratio:1/1){html{font-size:2.05vw}.main{grid-template-columns:1fr;grid-template-rows:1fr auto}.side{grid-template-rows:none;grid-template-columns:1fr 1fr}.tag,.feat span:nth-of-type(n+3),.feat i:nth-of-type(n+2){display:none}
+@media (max-aspect-ratio:1/1){html{font-size:2.05vw}.main{grid-template-columns:1fr;grid-template-rows:1fr auto}.side{grid-template-rows:none;grid-template-columns:1fr 1fr}.pic{min-height:16rem}.tag,.feat span:nth-of-type(n+3),.feat i:nth-of-type(n+2){display:none}
   .cols,.r{grid-template-columns:minmax(0,3fr) .85fr .95fr 1.25fr}.cols span:nth-child(4),.r .seats{display:none}.clock span:first-child,.clock i{display:none}}
 </style>
 </head>
@@ -118,7 +125,8 @@ body.idle{cursor:none}
     </section>
     <aside class="side">
       <div class="next" id="next" hidden></div>
-      <div class="qr"><img src="/assets/qr-passenger.svg" alt=""><div><b>Scan to get the SwiftGo app</b><span>Buy your ticket on your phone. No cash needed.</span></div></div>
+      <div class="pic" id="pic"><img class="on" src="/img/bus-white.jpg" alt="" style="--x:78%"><img src="/img/bus-red.jpg" alt="" style="--x:78%"><img src="/img/fleet.jpg" alt="" style="--x:45%">
+        <div class="qrb"><img src="/assets/qr-passenger.svg" alt=""><div><b>Scan to get the SwiftGo app</b><span>Buy your ticket on your phone. No cash needed.</span></div></div></div>
     </aside>
   </div>
 
@@ -201,7 +209,8 @@ function tick(){const n=now();$('#time').textContent=n.toISOString().slice(11,16
 $('#cta').textContent='Get the app: '+location.host.replace(/^www\./,'')+'/get';
 tick();setInterval(tick,1000);
 load();setInterval(load,30000);
-setInterval(()=>{if(pages>1){page=(page+1)%pages;paint(true);}},12000); // turn the page every 12 s
+setInterval(()=>{if(pages>1){page=(page+1)%pages;paint(true);}},12000);
+let pic=0;setInterval(()=>{const im=document.querySelectorAll('#pic>img');im[pic].classList.remove('on');pic=(pic+1)%im.length;im[pic].classList.add('on');},9000); // the buses take turns // turn the page every 12 s
 addEventListener('resize',()=>paint());
 setTimeout(()=>location.reload(),6*3600e3+Math.random()*600e3); // pick up app updates a few times a day
 // full screen, keep the screen awake, hide the mouse

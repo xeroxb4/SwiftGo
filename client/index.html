@@ -54,6 +54,13 @@ section{padding-block:clamp(4rem,9vw,7rem)}
 .step{padding:1.8rem;border-radius:22px;background:var(--s1);border:1px solid var(--line);counter-increment:s;display:grid;gap:.8rem;align-content:start}
 .step::before{content:counter(s);font-family:var(--display);font-weight:700;font-size:1.1rem;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--grad);color:#fff}
 .step h3{font-size:1.3rem}.step p{color:var(--muted)}
+.fleet-main{margin:0;border-radius:26px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+.fleet-main img,.fleet-two img{display:block;width:100%;height:auto}
+.fleet-two{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:1.2rem}
+.fleet-two figure{margin:0;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
+.fleet-two figcaption{padding:.9rem 1.1rem;font-weight:600;display:flex;align-items:center;gap:.6rem}
+.fleet-two figcaption i{width:.85rem;height:.85rem;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.35)}
+@media (max-width:700px){.fleet-two{grid-template-columns:1fr}}
 .feats{display:grid;grid-template-columns:repeat(2,1fr);gap:1.2rem}
 .feat{padding:1.8rem;border-radius:22px;background:linear-gradient(180deg,var(--s1),rgba(13,20,36,.4));border:1px solid var(--line);display:grid;gap:.7rem}
 .feat .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(61,123,255,.12);color:var(--swift-2)}
@@ -85,7 +92,7 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 <body>
 <header class="nav"><div class="wrap">
   <a href="/" id="logo" aria-label="SwiftGo home"></a>
-  <nav><a class="lnk" href="#how">How it works</a><a class="lnk" href="#operators">For operators</a><a class="lnk" href="/app">Open the app</a><a class="btn primary sm" href="/get"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Get the app</a></nav>
+  <nav><a class="lnk" href="#fleet">Our buses</a><a class="lnk" href="#how">How it works</a><a class="lnk" href="#operators">For operators</a><a class="lnk" href="/app">Open the app</a><a class="btn primary sm" href="/get"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Get the app</a></nav>
 </div></header>
 
 <main>
@@ -109,6 +116,15 @@ footer a{text-decoration:none}footer a:hover{color:var(--text)}
 </div><div class="meta">Show this to the driver</div></div>
       <div class="ok-chip"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>Fare paid from wallet</div>
     </div>
+  </div>
+</div></section>
+
+<section id="fleet"><div class="wrap">
+  <div class="head"><span class="eyebrow">Our buses</span><h2>Meet the SwiftGo fleet</h2><p>Comfortable buses in SwiftGo colours, running fixed routes on a published timetable.</p></div>
+  <figure class="fleet-main"><img src="/img/fleet.jpg" width="1280" height="853" loading="lazy" alt="Three SwiftGo buses in white, red and black"></figure>
+  <div class="fleet-two">
+    <figure><img src="/img/bus-white.jpg" width="1280" height="720" loading="lazy" alt="White SwiftGo bus"><figcaption><i style="background:#fff"></i>SwiftGo white</figcaption></figure>
+    <figure><img src="/img/bus-red.jpg" width="1280" height="720" loading="lazy" alt="Red SwiftGo bus"><figcaption><i style="background:#E0201B"></i>SwiftGo red</figcaption></figure>
   </div>
 </div></section>
 

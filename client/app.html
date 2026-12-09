@@ -203,6 +203,11 @@ button.item:hover{border-color:var(--line2)}
 .opens b{font-family:var(--display);font-weight:600;font-size:1.05rem}
 .opens span{font-size:.88rem;color:var(--muted)}
 /* Boarding guide, live bus, on-board progress */
+.fleet{display:grid;gap:.6rem}
+.fleet-row{display:grid;grid-auto-flow:column;grid-auto-columns:86%;gap:.7rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -1rem;padding:0 1rem}
+.fleet-row::-webkit-scrollbar{display:none}
+.fleet-row img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;border:1px solid var(--line);scroll-snap-align:center;display:block;background:var(--s1)}
+.hire-pic{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;object-position:center 60%;border-radius:18px;border:1px solid var(--line);margin:.2rem 0 .4rem}
 .howto{border-radius:18px;background:var(--s1);border:1px solid var(--line);padding:1.1rem 1.1rem .6rem;display:grid;gap:.2rem}
 .howto h2{font-size:1.02rem;margin-bottom:.5rem}
 .howto ol{list-style:none;margin:0;padding:0;counter-reset:h;display:grid;gap:.75rem}
@@ -528,6 +533,8 @@ button.item:hover{border-color:var(--line2)}
       <button class="item passpromo" id="hGroup"><span class="ic" style="background:rgba(61,123,255,.14);color:var(--swift-2)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.8 5.2"/></svg></span><span class="t"><b>Travelling together? Book for others</b><span>Friends, family or workmates, each with their own stops. Pay once.</span></span><span class="r" style="color:var(--swift-2)">›</span></button>
       <button class="item passpromo" id="hHire"><span class="ic" style="background:rgba(245,165,36,.14);color:#F5B83D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17h14M6 17V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v10M6 11h12"/><circle cx="8.5" cy="19.5" r="1.5"/><circle cx="15.5" cy="19.5" r="1.5"/></svg></span><span class="t"><b>Hire a whole bus</b><span>For weddings, funerals, church, school or office trips.</span></span><span class="r" style="color:#F5B83D">›</span></button>
       ${again.length?`<div class="sec-t"><h2>Ride again</h2></div><div class="list">${again.map((a,i)=>`<button class="item" data-again="${i}"><span class="ic" style="background:${esc(a.color)}22;color:${esc(a.color)}">${esc(a.code)}</span><span class="t"><b>${esc(a.fromN)} → ${esc(a.toN)}</b><span>${a.fare!=null?money(a.fare)+' · ':''}tap to buy again</span></span><span class="r">›</span></button>`).join('')}</div>`:''}
+      <div class="fleet"><div class="sec-t"><h2>Our buses</h2></div><div class="fleet-row">
+        <img src="/img/fleet.jpg" alt="SwiftGo buses in white, red and black" loading="lazy"><img src="/img/bus-white.jpg" alt="White SwiftGo bus" loading="lazy"><img src="/img/bus-red.jpg" alt="Red SwiftGo bus" loading="lazy"></div></div>
       ${!S.tickets.length?`<div class="howto"><h2>How SwiftGo works</h2><ol>
         <li><div><b>Top up your wallet</b><span>With MTN MoMo, Telecel Cash or AirtelTigo Money.</span></div></li>
         <li><div><b>Choose your stops</b><span>Where you get on and where you get off. You see the exact fare.</span></div></li>
@@ -654,7 +661,7 @@ button.item:hover{border-color:var(--line2)}
     const STC={requested:['Waiting for the operator','warn'],confirmed:['Confirmed','ok'],declined:['Declined · refunded','bad'],cancelled:['Cancelled · refunded',''],done:['Done','']};
     const paint=()=>{
       const r=st.route&&routeById(st.route),first=r&&r.stops[0],last=r&&r.stops[r.stops.length-1],ready=r&&q&&st.date&&st.time,short=q&&S.user.balance<q.price;
-      v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Hire a whole bus</h1><p class="sub">For a wedding, funeral, church, school or office trip: the bus is yours for one run of a route.</p>
+      v.innerHTML=`<button class="back" id="bk">‹ Back</button><h1 class="h1">Hire a whole bus</h1><img class="hire-pic" src="/img/bus-red.jpg" alt="A SwiftGo bus"><p class="sub">For a wedding, funeral, church, school or office trip: the bus is yours for one run of a route.</p>
         <button class="stopbtn" id="cRoute" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Route</small><b class="${r?'':'ph'}">${r?esc(r.code+' · '+r.name):'Choose a route'}</b></span></button>
         ${r?`<div class="modes" role="tablist" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><button data-dir="up" aria-pressed="${st.direction==='up'}">${esc(first.name)} → ${esc(last.name)}</button><button data-dir="down" aria-pressed="${st.direction==='down'}">${esc(last.name)} → ${esc(first.name)}</button></div>`:''}
         <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.7rem"><button class="stopbtn" id="cDate" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Date</small><b class="${st.date?'':'ph'}">${st.date?dateLabel(st.date):'Choose'}</b></span></button><button class="stopbtn" id="cTime" style="border:1px solid var(--line2);border-radius:var(--r)"><i></i><span class="t"><small>Leaves at</small><b class="${st.time?'':'ph'}">${st.time||'Choose'}</b></span></button></div>
